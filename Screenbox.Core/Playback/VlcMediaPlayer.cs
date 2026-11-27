@@ -183,7 +183,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         set
         {
             _subtitleTextScale = value;
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "sub-text-scale", value);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetTextScale(VlcPlayer.NativeReference, value);
         }
     }
 
@@ -193,7 +193,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         set
         {
             _subtitleMargin = value;
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "sub-margin", value, propagateToChildren: true);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetMargin(VlcPlayer.NativeReference, value);
         }
     }
 
@@ -203,7 +203,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         set
         {
             _subtitleColor = value;
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "freetype-color", value);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetColor(VlcPlayer.NativeReference, value);
         }
     }
 
@@ -213,7 +213,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         set
         {
             _subtitleOutlineThickness = value;
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "freetype-outline-thickness", value);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetOutlineThickness(VlcPlayer.NativeReference, value);
         }
     }
 
@@ -223,7 +223,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         set
         {
             _subtitleBackgroundOpacity = value;
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "freetype-background-opacity", value);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetBackgroundOpacity(VlcPlayer.NativeReference, value);
         }
     }
 
@@ -233,7 +233,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         set
         {
             _subtitleBackgroundColor = value;
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "freetype-background-color", value);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetBackgroundColor(VlcPlayer.NativeReference, value);
         }
     }
 
@@ -458,7 +458,7 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         PlaybackState = MediaPlaybackState.Playing;
         if (_subtitleMargin != 0)
         {
-            LibVlcObjectVariables.SetIntegerVariable(VlcPlayer.NativeReference, "sub-margin", _subtitleMargin, propagateToChildren: true);
+            Interop.LibVLC.MediaPlayer.LibVLCCoreSubtitleSetMargin(VlcPlayer.NativeReference, _subtitleMargin);
         }
 
         if (!_updateMediaProperties) return;
