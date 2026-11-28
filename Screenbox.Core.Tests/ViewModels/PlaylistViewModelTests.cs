@@ -341,6 +341,39 @@ public class PlaylistViewModelTests
         await Assert.That(thumbnails.DeletedIds.Count).IsEqualTo(0);
     }
 
+    [Test]
+    public async Task LoadThumbnailAsync_WhileRefreshInFlight_AwaitsRefreshWithoutCanceling()
+    {
+        var refreshStarted = new TaskCompletionSource();
+        var refreshGate = new TaskCompletionSource<byte[]?>();
+        bool refreshCanceled = false;
+
+        var thumbnails = new FakePlaylistThumbnailService
+        {
+            OnBuild = async (_, _, ct) =>
+            {
+                refreshStarted.TrySetResult();
+                using var registration = ct.Register(() => refreshCanceled = true);
+                return await refreshGate.Task;
+            }
+        };
+
+        var playlist = CreatePlaylist(thumbnails);
+        playlist.Items.Add(new PlaylistItemViewModel(CreateDummyMedia("song1")));
+
+        Task refreshTask = playlist.RefreshThumbnailAsync();
+        await refreshStarted.Task;
+
+        Task loadTask = playlist.LoadThumbnailAsync();
+        refreshGate.SetResult(null);
+
+        await Task.WhenAll(refreshTask, loadTask);
+
+        await Assert.That(refreshCanceled).IsFalse();
+        await Assert.That(thumbnails.ReadCallCount).IsEqualTo(0);
+        await Assert.That(thumbnails.BuildCallCount).IsEqualTo(1);
+    }
+
     private static Task RunOnDispatcherAsync(DispatcherQueue queue, Action action)
     {
         var tcs = new TaskCompletionSource();

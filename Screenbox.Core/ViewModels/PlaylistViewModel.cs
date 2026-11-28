@@ -47,7 +47,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     private bool _isLoading;
     private int _thumbnailVersion;
     private CancellationTokenSource? _thumbnailCts;
-    private Task? _thumbnailLoadTask;
+    private Task? _activeThumbnailTask;
 
     private readonly IPlaylistService _playlistService;
     private readonly IPlaylistThumbnailService _thumbnailService;
@@ -190,11 +190,11 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         if (Thumbnail is not null)
             return Task.CompletedTask;
 
-        if (_thumbnailLoadTask is { IsCompleted: false } existingTask)
+        if (_activeThumbnailTask is { IsCompleted: false } existingTask)
             return existingTask;
 
         Task loadTask = LoadThumbnailCoreAsync();
-        _thumbnailLoadTask = loadTask;
+        _activeThumbnailTask = loadTask;
 
         return loadTask;
     }
@@ -338,7 +338,15 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     /// or deletes the cached thumbnail when the playlist has no items or readable artwork.
     /// </summary>
     /// <returns>A task that represents the asynchronous refresh operation.</returns>
-    public async Task RefreshThumbnailAsync()
+    public Task RefreshThumbnailAsync()
+    {
+        Task refreshTask = RefreshThumbnailCoreAsync();
+        _activeThumbnailTask = refreshTask;
+
+        return refreshTask;
+    }
+
+    private async Task RefreshThumbnailCoreAsync()
     {
         (int version, CancellationToken ct) = BeginThumbnailOperation();
 
