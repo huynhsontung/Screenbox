@@ -1,0 +1,48 @@
+name: WinGet submission
+
+on:
+  release:
+    types: [released]
+
+jobs:
+  winget-submission:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Install Windows Package Manager Manifest Creator
+        run: |
+          # Download Visual C++ Redistributable package
+          Invoke-WebRequest 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutFile 'Microsoft.VCLibs.x64.14.00.Desktop.appx'
+
+          # Download the latest wingetcreate package
+          $wingetcreateUrl = 'https://aka.ms/wingetcreate/latest/msixbundle'
+          $response = Invoke-WebRequest -Uri $wingetcreateUrl -Method 'HEAD'
+          $wingetcreateFilename = $response.Headers['Content-Disposition'].Split('=')[1]
+          Invoke-WebRequest $wingetcreateUrl -OutFile $wingetcreateFilename
+
+          # Install the packages
+          Add-AppxPackage Microsoft.VCLibs.x64.14.00.Desktop.appx
+          Add-AppxPackage $wingetcreateFilename
+
+      - name: Submit package to WinGet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          # Get release info for the tag
+          $assets = '${{ toJSON(github.event.release.assets) }}' | ConvertFrom-Json
+          $version = (${{ toJSON(github.event.release.tag_name) }}).Trim('v')
+
+          # Find the download URL for the package
+          $packageUrl = $assets | Where-Object -Property name -like '*.msixbundle' | Select-Object -ExpandProperty browser_download_url
+
+          if (-not $packageUrl) {
+            throw "No .msixbundle asset found."
+          }
+
+          # Update package using wingetcreate
+          wingetcreate.exe update Starpine.Screenbox `
+            --urls $packageUrl `
+            --version $version `
+            --submit
