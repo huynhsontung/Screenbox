@@ -55,6 +55,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     private CancellationTokenSource? _collageCts;
 
     private readonly IPlaylistService _playlistService;
+    private readonly IMediaThumbnailService? _mediaThumbnailService;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _playlistSaveTimer;
@@ -63,9 +64,10 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
 
     public PlaylistViewModel(
         IPlaylistService playlistService,
+        IMediaThumbnailService mediaThumbnailService,
         MediaViewModelFactory mediaFactory,
         ILogger<PlaylistViewModel> logger)
-        : this(playlistService, mediaFactory, logger, WeakReferenceMessenger.Default)
+        : this(playlistService, mediaFactory, logger, WeakReferenceMessenger.Default, mediaThumbnailService)
     {
     }
 
@@ -73,10 +75,12 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         IPlaylistService playlistService,
         MediaViewModelFactory mediaFactory,
         ILogger<PlaylistViewModel> logger,
-        IMessenger messenger)
+        IMessenger messenger,
+        IMediaThumbnailService? mediaThumbnailService = null)
         : base(messenger)
     {
         _playlistService = playlistService;
+        _mediaThumbnailService = mediaThumbnailService;
         _mediaFactory = mediaFactory;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -335,7 +339,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
 
     private async Task<byte[]?> BuildThumbnailCollageAsync(CancellationToken cancellationToken)
     {
-        MediaViewModel[] sources = Items.Take(ThumbnailCellCount).ToArray();
+        MediaViewModel[] sources = Items.Take(ThumbnailCellCount).Select(item => item.Media).ToArray();
 
         byte[]?[] cells = await Task.WhenAll(
             sources.Select(item => DecodeThumbnailCellAsync(item, ThumbnailCellSize, cancellationToken)));
@@ -452,11 +456,16 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         return media;
     }
 
-    private static async Task<byte[]?> DecodeThumbnailCellAsync(MediaViewModel item, int size, CancellationToken cancellationToken)
+    private async Task<byte[]?> DecodeThumbnailCellAsync(MediaViewModel item, int size, CancellationToken cancellationToken)
     {
+        if (_mediaThumbnailService is null)
+            return null;
+
         try
         {
-            using IRandomAccessStream? stream = await item.GetThumbnailSourceAsync();
+            using IRandomAccessStream? stream = await _mediaThumbnailService.GetThumbnailStreamAsync(
+                item.Source,
+                cancellationToken: cancellationToken);
             if (stream is null)
                 return null;
 
