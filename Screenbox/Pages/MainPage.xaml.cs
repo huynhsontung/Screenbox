@@ -139,11 +139,7 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.IsSettingsSelected)
-        {
-            NavView_Navigate("settings");
-        }
-        else if (args.SelectedItemContainer?.Tag is string navItemTag)
+        if (args.SelectedItemContainer?.Tag is string navItemTag)
         {
             NavView_Navigate(navItemTag);
         }
@@ -151,15 +147,9 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private void NavView_OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItemContainer is not { Tag: string navItemTag }
-            || !Equals(sender.SelectedItem, args.InvokedItemContainer)
-            || !_pages.TryGetValue(navItemTag, out Type? pageType))
-        {
-            return;
-        }
-
         // SelectionChanged isn't raised when the selected item is invoked again.
-        if (ContentFrame.CurrentSourcePageType != pageType)
+        if (args.InvokedItemContainer is { Tag: string navItemTag }
+            && Equals(sender.SelectedItem, args.InvokedItemContainer))
         {
             NavView_Navigate(navItemTag);
         }
@@ -167,13 +157,13 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private void NavView_Navigate(string navItemTag)
     {
-        Type? pageType = navItemTag == "settings" ? typeof(SettingsPage) : _pages.GetValueOrDefault(navItemTag);
+        Type? pageType = _pages.GetValueOrDefault(navItemTag);
         // Get the page type before navigation so you can prevent duplicate
         // entries in the backstack.
         Type? preNavPageType = ContentFrame.CurrentSourcePageType;
 
         // Only navigate if the selected page isn't currently loaded.
-        if (!(pageType is null) && !Type.Equals(preNavPageType, pageType))
+        if (pageType is not null && !Type.Equals(preNavPageType, pageType))
         {
             ContentFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
         }
