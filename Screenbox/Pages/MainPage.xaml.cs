@@ -246,12 +246,7 @@ public sealed partial class MainPage : Page, IContentFrame
     {
         NavView.IsBackEnabled = ContentFrame.CanGoBack;
 
-        if (ContentFrame.SourcePageType == typeof(SettingsPage))
-        {
-            // SettingsItem is not part of NavView.MenuItems, and doesn't have a Tag.
-            NavView.SelectedItem = (NavigationViewItem)NavView.SettingsItem;
-        }
-        else if (ContentFrame.SourcePageType != null)
+        if (ContentFrame.SourcePageType != null)
         {
             NavigationViewItem? selectedItem = GetNavigationItemForPageType(e.SourcePageType);
 
@@ -268,7 +263,9 @@ public sealed partial class MainPage : Page, IContentFrame
     {
         KeyValuePair<string, Type> item = _pages.FirstOrDefault(p => p.Value == pageType);
 
+        // Settings lives in FooterMenuItems, so search both lists to find its selectable item.
         NavigationViewItem? selectedItem = NavView.MenuItems
+            .Concat(NavView.FooterMenuItems)
             .OfType<NavigationViewItem>()
             .FirstOrDefault(n => n.Tag.Equals(item.Key));
 
