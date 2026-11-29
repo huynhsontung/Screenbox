@@ -271,7 +271,7 @@ Available contexts:
 - **`LibraryContext`**: Holds library state including the `StorageLibrary` handles (`MusicStorageLibrary`, `VideosStorageLibrary`), loading flags, and the current `MusicLibrary` and `VideosLibrary` container objects. Written atomically by `LibraryCoordinator` after each fetch batch or on completion.
 - **`PlaylistsContext`**: Holds the application-wide collection of user playlists
 - **`RecentContext`**: Holds the application-wide snapshot of recent media items (`IReadOnlyList<IRecentItem>`, capped at `MaxRecentItems = 100`, with `[NotifyPropertyChangedRecipients]`). Written atomically by `RecentMediaCoordinator`; observed and synced via `SyncItems()` in `HomePageViewModel`.
-- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<MediaViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
+- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<QueueItemViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
 
 #### Stateful Coordinators
 
@@ -369,6 +369,10 @@ The following table summarizes the allowed dependency directions between layers:
 - **Stateless services** (e.g., `LibraryService`, `CastService`): execute operations and **return data** to the caller. They do not own long-lived observable state, and must not read from or write to a `Context` directly. Results are returned as plain models (e.g., `MusicLibrary`) and applied to the context by the coordinator.
 - **Stateful coordinators** (e.g., `LibraryCoordinator`): own watchers/timers and manage subscriptions/lifetimes. Register as singletons and implement `IDisposable`.
 - **Stateful services** (e.g., `PlaybackProgressTracker`): own in-memory state but no platform subscriptions. Prefer a service interface; register as singletons.
+
+### Architecture Decision Records
+
+Cross-cutting, hard-to-reverse architectural decisions and their rejected alternatives are recorded as lightweight, immutable ADRs in [`docs/adr/`](adr/README.md). Consult the index before changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries).
 
 ## 🧰 Technology Stack
 

@@ -23,3 +23,7 @@ When viewing, writing, or modifying XAML markup (`**/*.xaml`), strictly follow [
 - **Data Binding**: Compiled bindings (`{x:Bind}`), explicit modes (`OneWay`, `TwoWay`, `OneTime`), `x:DataType` on templates, and fallback handling.
 - **Localization**: ReswPlus strongly-typed strings in `Screenbox/Strings/en-US/`, with strict View-layer-only string access (never from ViewModels).
 - **Accessibility & Theming**: WCAG contrast, `AutomationProperties`, `{ThemeResource}` vs `{StaticResource}`, and UI collection virtualization (`ListView`/`GridView`, `ISupportIncrementalLoading`).
+
+## 🏛️ Architecture Decision Records (ADRs)
+
+Before making cross-cutting refactors or changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries), consult [`docs/adr/README.md`](docs/adr/README.md) for the rationale behind existing invariants. When a PR introduces a new hard-to-reverse architectural decision or supersedes an existing one, add a short ADR using [`docs/adr/template.md`](docs/adr/template.md).
