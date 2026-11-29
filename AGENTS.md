@@ -26,4 +26,4 @@ When viewing, writing, or modifying XAML markup (`**/*.xaml`), strictly follow [
 
 ## 🏛️ Architecture Decision Records (ADRs)
 
-Before making cross-cutting refactors or changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries), consult [`docs/adr/README.md`](docs/adr/README.md) for the rationale behind existing invariants. When a PR introduces a new hard-to-reverse architectural decision or supersedes an existing one, add a short ADR using [`docs/adr/template.md`](docs/adr/template.md).
+Before making cross-cutting refactors or changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries), consult [`docs/adr/README.md`](docs/adr/README.md) for the rationale behind existing invariants. When a PR introduces a new hard-to-reverse architectural decision or supersedes an existing one, prompt the developer to decide whether to draft or supersede an ADR using [`docs/adr/template.md`](docs/adr/template.md).
