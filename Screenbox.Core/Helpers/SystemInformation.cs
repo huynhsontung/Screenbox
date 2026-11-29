@@ -8,13 +8,13 @@ public static class SystemInformation
 {
     public static readonly string DeviceFamily = AnalyticsInfo.VersionInfo.DeviceFamily;
 
-    [SupportedOSPlatformGuard("windows10.0.19041")]
+    [SupportedOSPlatformGuard("windows10.0.19041.0")]
     public static bool IsKnownFolderRequestAccessSupported =>
         ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 10);
 
     [SupportedOSPlatformGuard("windows10.0.20348.0")]
     public static bool IsKnownFolderAllowedPerAppFolderSupported =>
-        ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 13);
+        ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 11);
 
     [SupportedOSPlatformGuard("windows10.0.20348.0")]
     public static bool IsStorageLibraryLastChangeIdSupported =>
