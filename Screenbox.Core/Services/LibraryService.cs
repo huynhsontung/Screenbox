@@ -12,7 +12,6 @@ using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
-using Windows.Foundation.Metadata;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Search;
@@ -165,7 +164,9 @@ public sealed class LibraryService : ILibraryService
                 if (SystemInformation.IsKnownFolderRequestAccessSupported)
                 {
                     var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-                    hasAccess = accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+                    hasAccess = accessStatus == KnownFoldersAccessStatus.Allowed ||
+                                (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                                 accessStatus == KnownFoldersAccessStatus.AllowedPerAppFolder);
                 }
 
                 if (hasAccess)
@@ -269,7 +270,9 @@ public sealed class LibraryService : ILibraryService
                 if (SystemInformation.IsKnownFolderRequestAccessSupported)
                 {
                     var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-                    hasAccess = accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+                    hasAccess = accessStatus == KnownFoldersAccessStatus.Allowed ||
+                                (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                                 accessStatus == KnownFoldersAccessStatus.AllowedPerAppFolder);
                 }
 
                 if (hasAccess)
@@ -625,8 +628,7 @@ public sealed class LibraryService : ILibraryService
 
     private Task<bool> TryResolveLibraryChangeAsync(List<MediaViewModel> items, StorageLibraryChangeReader changeReader)
     {
-        if (ApiInformation.IsMethodPresent("Windows.Storage.StorageLibraryChangeReader",
-                "GetLastChangeId"))
+        if (SystemInformation.IsStorageLibraryLastChangeIdSupported)
         {
             var changeId = changeReader.GetLastChangeId();
             if (changeId == StorageLibraryLastChangeId.Unknown)
