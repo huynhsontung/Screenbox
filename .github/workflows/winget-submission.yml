@@ -18,18 +18,7 @@ jobs:
     steps:
       - name: Install Windows Package Manager Manifest Creator
         run: |
-          # Download Visual C++ Redistributable package
-          Invoke-WebRequest 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutFile 'Microsoft.VCLibs.x64.14.00.Desktop.appx'
-
-          # Download the latest wingetcreate package
-          $wingetcreateUrl = 'https://aka.ms/wingetcreate/latest/msixbundle'
-          $response = Invoke-WebRequest -Uri $wingetcreateUrl -Method 'HEAD'
-          $wingetcreateFilename = $response.Headers['Content-Disposition'].Split('=')[1]
-          Invoke-WebRequest $wingetcreateUrl -OutFile $wingetcreateFilename
-
-          # Install the packages
-          Add-AppxPackage Microsoft.VCLibs.x64.14.00.Desktop.appx
-          Add-AppxPackage $wingetcreateFilename
+          winget install --id Microsoft.WingetCreate --exact --source winget
 
       - name: Submit package to WinGet
         env:
@@ -48,7 +37,7 @@ jobs:
           }
 
           # Update package using wingetcreate
-          wingetcreate.exe update Starpine.Screenbox `
+          .\wingetcreate.exe update Starpine.Screenbox `
             --urls $packageUrl `
             --version $version `
             --submit
