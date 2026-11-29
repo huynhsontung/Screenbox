@@ -22,6 +22,7 @@ using NavigationViewBackRequestedEventArgs = Microsoft.UI.Xaml.Controls.Navigati
 using NavigationViewDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode;
 using NavigationViewDisplayModeChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewDisplayModeChangedEventArgs;
 using NavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
+using NavigationViewItemInvokedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewItemInvokedEventArgs;
 using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs;
 
 namespace Screenbox.Pages;
@@ -143,6 +144,22 @@ public sealed partial class MainPage : Page, IContentFrame
             NavView_Navigate("settings");
         }
         else if (args.SelectedItemContainer?.Tag is string navItemTag)
+        {
+            NavView_Navigate(navItemTag);
+        }
+    }
+
+    private void NavView_OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is not { Tag: string navItemTag }
+            || !Equals(sender.SelectedItem, args.InvokedItemContainer)
+            || !_pages.TryGetValue(navItemTag, out Type? pageType))
+        {
+            return;
+        }
+
+        // SelectionChanged isn't raised when the selected item is invoked again.
+        if (ContentFrame.CurrentSourcePageType != pageType)
         {
             NavView_Navigate(navItemTag);
         }
