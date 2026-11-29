@@ -208,50 +208,176 @@ public sealed partial class DatabaseService
             connection.Open();
 
             var playlistsById = new Dictionary<string, PlaylistRecordDto>(StringComparer.Ordinal);
-            using (var cmd = connection.CreateCommand())
+            try
             {
+                using var cmd = connection.CreateCommand();
                 cmd.CommandText = "SELECT id, display_name, last_updated FROM playlists;";
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
-                    string id = reader.GetString(0);
-                    if (playlistsById.ContainsKey(id))
+                    try
                     {
-                        continue;
-                    }
+                        if (reader.IsDBNull(0))
+                        {
+                            continue;
+                        }
 
-                    var playlist = new PlaylistRecordDto
+                        string id = reader.GetString(0);
+                        if (string.IsNullOrWhiteSpace(id) || playlistsById.ContainsKey(id))
+                        {
+                            continue;
+                        }
+
+                        string? rawDisplayName = TryReadString(reader, 1);
+                        string displayName = string.IsNullOrWhiteSpace(rawDisplayName) ? id : rawDisplayName;
+
+                        var playlist = new PlaylistRecordDto
+                        {
+                            Id = id,
+                            DisplayName = displayName,
+                            LastUpdated = TryReadUtcTimestamp(reader, 2),
+                        };
+                        playlists.Add(playlist);
+                        playlistsById[id] = playlist;
+                    }
+                    catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or ArgumentOutOfRangeException)
                     {
-                        Id = id,
-                        DisplayName = reader.GetString(1),
-                        LastUpdated = new DateTimeOffset(reader.GetInt64(2), TimeSpan.Zero),
-                    };
-                    playlists.Add(playlist);
-                    playlistsById[id] = playlist;
+                        _logger.LogWarning(ex, "Skipped damaged playlist row during salvage.");
+                    }
                 }
             }
-
-            using (var cmd = connection.CreateCommand())
+            catch (Exception ex) when (ex is SqliteException or IOException)
             {
-                cmd.CommandText = "SELECT playlist_id, path FROM playlist_items ORDER BY sort_order, id;";
+                _logger.LogWarning(ex, "Failed to read all playlist rows from corrupt database.");
+            }
+
+            if (playlistsById.Count == 0)
+            {
+                return playlists;
+            }
+
+            var itemsByPlaylistId = new Dictionary<string, List<(string Path, long SortOrder, long RowId)>>(StringComparer.Ordinal);
+            try
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = "SELECT playlist_id, path, sort_order, id FROM playlist_items;";
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
-                    string playlistId = reader.GetString(0);
-                    string path = reader.GetString(1);
-                    if (playlistsById.TryGetValue(playlistId, out PlaylistRecordDto? playlist))
+                    try
                     {
-                        playlist.Items.Add(new RawMediaRecordDto { Path = path });
+                        if (reader.IsDBNull(0) || reader.IsDBNull(1))
+                        {
+                            continue;
+                        }
+
+                        string playlistId = reader.GetString(0);
+                        string path = reader.GetString(1);
+                        if (string.IsNullOrWhiteSpace(playlistId) || string.IsNullOrWhiteSpace(path) || !playlistsById.ContainsKey(playlistId))
+                        {
+                            continue;
+                        }
+
+                        long sortOrder = TryReadInt64OrDefault(reader, 2, long.MaxValue);
+                        long rowId = TryReadInt64OrDefault(reader, 3, long.MaxValue);
+
+                        if (!itemsByPlaylistId.TryGetValue(playlistId, out List<(string Path, long SortOrder, long RowId)>? items))
+                        {
+                            items = [];
+                            itemsByPlaylistId[playlistId] = items;
+                        }
+
+                        items.Add((path, sortOrder, rowId));
                     }
+                    catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)
+                    {
+                        _logger.LogWarning(ex, "Skipped damaged playlist item row during salvage.");
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException)
+            {
+                _logger.LogWarning(ex, "Failed to read all playlist item rows from corrupt database.");
+            }
+
+            foreach ((string playlistId, List<(string Path, long SortOrder, long RowId)> items) in itemsByPlaylistId)
+            {
+                items.Sort(static (a, b) =>
+                {
+                    int sortComparison = a.SortOrder.CompareTo(b.SortOrder);
+                    return sortComparison != 0 ? sortComparison : a.RowId.CompareTo(b.RowId);
+                });
+
+                PlaylistRecordDto playlist = playlistsById[playlistId];
+                foreach ((string path, _, _) in items)
+                {
+                    playlist.Items.Add(new RawMediaRecordDto { Path = path });
                 }
             }
         }
         catch (Exception ex) when (ex is SqliteException or IOException)
         {
-            _logger.LogWarning(ex, "Failed to salvage all playlists from corrupt database.");
+            _logger.LogWarning(ex, "Failed to open corrupt database for playlist salvage.");
         }
 
         return playlists;
+    }
+
+    private static string? TryReadString(SqliteDataReader reader, int ordinal)
+    {
+        if (reader.IsDBNull(ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            return reader.GetString(ordinal);
+        }
+        catch (Exception ex) when (ex is InvalidCastException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static DateTimeOffset TryReadUtcTimestamp(SqliteDataReader reader, int ordinal)
+    {
+        if (reader.IsDBNull(ordinal))
+        {
+            return DateTimeOffset.UtcNow;
+        }
+
+        try
+        {
+            long ticks = reader.GetInt64(ordinal);
+            if (ticks < DateTimeOffset.MinValue.UtcTicks || ticks > DateTimeOffset.MaxValue.UtcTicks)
+            {
+                return DateTimeOffset.UtcNow;
+            }
+
+            return new DateTimeOffset(ticks, TimeSpan.Zero);
+        }
+        catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)
+        {
+            return DateTimeOffset.UtcNow;
+        }
+    }
+
+    private static long TryReadInt64OrDefault(SqliteDataReader reader, int ordinal, long defaultValue)
+    {
+        if (reader.IsDBNull(ordinal))
+        {
+            return defaultValue;
+        }
+
+        try
+        {
+            return reader.GetInt64(ordinal);
+        }
+        catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)
+        {
+            return defaultValue;
+        }
     }
 
     private static void RestorePlaylists(SqliteConnection connection, IReadOnlyList<PlaylistRecordDto> playlists)
@@ -479,15 +605,9 @@ public sealed partial class DatabaseService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _logger.LogWarning(ex, "Failed to move corrupt database file of type '{FileType}'. Attempting delete.", Path.GetExtension(dbPath));
-                try
-                {
-                    File.Delete(dbPath);
-                }
-                catch (Exception deleteEx) when (deleteEx is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogWarning(deleteEx, "Failed to delete database file of type '{FileType}'.", Path.GetExtension(dbPath));
-                }
+                _logger.LogWarning(ex, "Failed to overwrite corrupt database backup of type '{FileType}'. Trying timestamped backup.", Path.GetExtension(corruptBackupPath));
+                string fallbackBackupPath = $"{corruptBackupPath}.{DateTimeOffset.UtcNow.UtcTicks}";
+                File.Move(dbPath, fallbackBackupPath, overwrite: false);
             }
         }
 
