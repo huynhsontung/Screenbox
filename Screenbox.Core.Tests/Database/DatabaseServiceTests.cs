@@ -394,4 +394,203 @@ public sealed class DatabaseServiceTests
         loaded = await dbService.LoadRecentEntriesAsync();
         await Assert.That(loaded).IsEmpty();
     }
+
+    [Test]
+    public async Task InitializeAsync_SetsDurableSchemaUserVersion()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var dbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+
+        await dbService.InitializeAsync();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        using var connection = OpenNonPooledConnection(dbPath);
+        long userVersion = ReadUserVersion(connection);
+        await Assert.That(userVersion).IsEqualTo(1L);
+    }
+
+    [Test]
+    public async Task InitializeAsync_CacheTableSchemaDrift_PreservesPlaylistsAndItems()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await initialDbService.InitializeAsync();
+        await initialDbService.SavePlaylistAsync(CreateSamplePlaylist("pl_keep", "Keep Me"));
+        SqliteConnection.ClearAllPools();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            ExecuteNonQuery(connection, "DROP TABLE media_records;");
+            ExecuteNonQuery(connection, "CREATE TABLE media_records (path TEXT PRIMARY KEY);");
+        }
+
+        var reloadedDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await reloadedDbService.InitializeAsync();
+
+        PlaylistRecordDto? playlist = await reloadedDbService.LoadPlaylistAsync("pl_keep");
+        await Assert.That(playlist).IsNotNull();
+        await Assert.That(playlist!.DisplayName).IsEqualTo("Keep Me");
+        await Assert.That(playlist.Items.Count).IsEqualTo(2);
+        await Assert.That(playlist.Items[0].Path).IsEqualTo(@"C:\Media\track1.mp3");
+        await Assert.That(playlist.Items[1].Path).IsEqualTo(@"C:\Media\track2.mp3");
+
+        using var verifyConnection = OpenNonPooledConnection(dbPath);
+        using var columnCmd = verifyConnection.CreateCommand();
+        columnCmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('media_records') WHERE name='title';";
+        long hasTitleColumn = (long)(columnCmd.ExecuteScalar() ?? 0L);
+        await Assert.That(hasTitleColumn).IsEqualTo(1L);
+    }
+
+    [Test]
+    public async Task InitializeAsync_PlaylistsTableWithExtraColumn_DoesNotDropPlaylistData()
+    {
+        foreach (int initialVersion in new[] { 0, 2 })
+        {
+            using var fixture = new TestDirectoryFixture();
+            var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+            {
+                DbFolderPath = fixture.DirectoryPath,
+            };
+            await initialDbService.InitializeAsync();
+            await initialDbService.SavePlaylistAsync(CreateSamplePlaylist("pl_drift", "Durable Playlist"));
+            SqliteConnection.ClearAllPools();
+
+            string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+            using (var connection = OpenNonPooledConnection(dbPath))
+            {
+                ExecuteNonQuery(connection, "ALTER TABLE playlists ADD COLUMN notes TEXT;");
+                ExecuteNonQuery(connection, $"PRAGMA user_version = {initialVersion};");
+            }
+
+            var reloadedDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+            {
+                DbFolderPath = fixture.DirectoryPath,
+            };
+            await reloadedDbService.InitializeAsync();
+
+            PlaylistRecordDto? playlist = await reloadedDbService.LoadPlaylistAsync("pl_drift");
+            await Assert.That(playlist).IsNotNull();
+            await Assert.That(playlist!.DisplayName).IsEqualTo("Durable Playlist");
+            await Assert.That(playlist.Items.Count).IsEqualTo(2);
+
+            using var verifyConnection = OpenNonPooledConnection(dbPath);
+            long expectedVersion = initialVersion == 0 ? 1L : 2L;
+            await Assert.That(ReadUserVersion(verifyConnection)).IsEqualTo(expectedVersion);
+        }
+    }
+
+    [Test]
+    public async Task InitializeAsync_CorruptDatabaseFile_QuarantinesBackupAndRecreatesDatabase()
+    {
+        using var fixture = new TestDirectoryFixture();
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        byte[] corruptBytes = "not a sqlite database"u8.ToArray();
+        await File.WriteAllBytesAsync(dbPath, corruptBytes);
+
+        var dbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await dbService.InitializeAsync();
+
+        string corruptBackupPath = dbPath + ".corrupt";
+        await Assert.That(File.Exists(corruptBackupPath)).IsTrue();
+        byte[] backupBytes = await File.ReadAllBytesAsync(corruptBackupPath);
+        await Assert.That(backupBytes.SequenceEqual(corruptBytes)).IsTrue();
+
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            await Assert.That(ReadUserVersion(connection)).IsEqualTo(1L);
+        }
+
+        await dbService.SavePlaylistAsync(CreateSamplePlaylist("pl_after_corrupt", "Recovered DB"));
+        PlaylistRecordDto? loaded = await dbService.LoadPlaylistAsync("pl_after_corrupt");
+        await Assert.That(loaded).IsNotNull();
+        await Assert.That(loaded!.Items.Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task InitializeAsync_TransientFileLock_PreservesDatabaseAndAllowsRetry()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await initialDbService.InitializeAsync();
+        await initialDbService.SavePlaylistAsync(CreateSamplePlaylist("pl_locked", "Locked DB Playlist"));
+        SqliteConnection.ClearAllPools();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        var retryDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+
+        using (new FileStream(dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await Assert.That(async () => await retryDbService.InitializeAsync()).Throws<SqliteException>();
+            await Assert.That(File.Exists(dbPath)).IsTrue();
+            await Assert.That(File.Exists(dbPath + ".corrupt")).IsFalse();
+        }
+
+        await retryDbService.InitializeAsync();
+
+        PlaylistRecordDto? loaded = await retryDbService.LoadPlaylistAsync("pl_locked");
+        await Assert.That(loaded).IsNotNull();
+        await Assert.That(loaded!.DisplayName).IsEqualTo("Locked DB Playlist");
+        await Assert.That(loaded.Items.Count).IsEqualTo(2);
+    }
+
+    private static SqliteConnection OpenNonPooledConnection(string dbPath)
+    {
+        string connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = dbPath,
+            Pooling = false,
+        }.ToString();
+
+        var connection = new SqliteConnection(connectionString);
+        connection.Open();
+        return connection;
+    }
+
+    private static void ExecuteNonQuery(SqliteConnection connection, string sql)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private static long ReadUserVersion(SqliteConnection connection)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version;";
+        return (long)(cmd.ExecuteScalar() ?? 0L);
+    }
+
+    private static PlaylistRecordDto CreateSamplePlaylist(string id, string displayName)
+    {
+        return new PlaylistRecordDto
+        {
+            Id = id,
+            DisplayName = displayName,
+            LastUpdated = DateTimeOffset.UtcNow,
+            Items =
+            [
+                new RawMediaRecordDto { Path = @"C:\Media\track1.mp3", Title = "Track 1" },
+                new RawMediaRecordDto { Path = @"C:\Media\track2.mp3", Title = "Track 2" },
+            ],
+        };
+    }
 }

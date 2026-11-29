@@ -18,7 +18,7 @@
 
 ## Persistence boundaries
 
-- Treat `library_folders`, `media_records`, and `playback_progress` as rebuildable cache data.
+- Treat `library_folders`, `media_records`, `playback_progress`, and `recent_entries` as rebuildable cache data.
 - Treat `playlists` and `playlist_items` as durable user data and preserve them during schema changes or recovery work.
 - Prefer per-table recovery or migration over recreating the whole database file when playlist data is involved.
 - For library cache refreshes, prefer replacing the cached rows for the affected media type over incremental stale-record cleanup logic unless there is a clear performance need.

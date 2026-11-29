@@ -12,9 +12,14 @@ namespace Screenbox.Core.Services;
 
 public sealed partial class DatabaseService
 {
+    private const int CurrentDurableSchemaVersion = 1;
+    private const int SqliteCorruptErrorCode = 11;
+    private const int SqliteNotADbErrorCode = 26;
+    private const string CorruptBackupSuffix = ".corrupt";
+
     private async Task EnsureInitializedAsync()
     {
-        Task? initializationTask;
+        Task initializationTask;
 
         lock (_initLock)
         {
@@ -22,7 +27,22 @@ public sealed partial class DatabaseService
             initializationTask = _initializationTask;
         }
 
-        await initializationTask;
+        try
+        {
+            await initializationTask;
+        }
+        catch
+        {
+            lock (_initLock)
+            {
+                if (ReferenceEquals(_initializationTask, initializationTask))
+                {
+                    _initializationTask = null;
+                }
+            }
+
+            throw;
+        }
     }
 
     private async Task InitializeCoreAsync()
@@ -32,24 +52,25 @@ public sealed partial class DatabaseService
         {
             DataSource = dbPath,
             Mode = SqliteOpenMode.ReadWriteCreate,
+            DefaultTimeout = 5,
         }.ToString();
-
-        _connectionString = connectionString;
 
         try
         {
-            await EnsureSchemaAsync();
+            await EnsureSchemaAsync(connectionString);
         }
-        catch (Exception ex) when (ex is SqliteException or IOException)
+        catch (SqliteException ex) when (IsDatabaseCorrupt(ex))
         {
-            _logger.LogError(ex, "Failed to initialize the database schema. Recreating the database file.");
-            RecreateDatabaseFile(dbPath, connectionString);
+            _logger.LogError(ex, "Database corruption detected (SQLite error {ErrorCode}). Attempting playlist salvage and database recovery.", ex.SqliteErrorCode);
+            await RecoverCorruptDatabaseAsync(dbPath, connectionString);
         }
+
+        _connectionString = connectionString;
     }
 
-    private async Task EnsureSchemaAsync()
+    private async Task EnsureSchemaAsync(string connectionString)
     {
-        using var connection = new SqliteConnection(_connectionString);
+        using var connection = new SqliteConnection(connectionString);
         connection.Open();
 
         ExecuteNonQuery(connection, "PRAGMA journal_mode=WAL;");
@@ -65,8 +86,7 @@ public sealed partial class DatabaseService
         EnsureReplaceableTable(connection, "playback_progress", CreatePlaybackProgressSql, "location", "position_ticks");
         EnsureReplaceableTable(connection, "recent_entries", CreateRecentEntriesSql,
             "id", "kind", "source_id", "title", "subtitle", "token", "last_played");
-        EnsurePlaylistsTable(connection);
-        EnsurePlaylistItemsTable(connection);
+        EnsureDurableSchema(connection);
         migrationComplete = await TryImportLegacyPlaylistsAsync(connection);
         transaction.Commit();
         ExecuteNonQuery(connection, "PRAGMA foreign_keys=ON;");
@@ -77,17 +97,17 @@ public sealed partial class DatabaseService
         }
     }
 
-    private void RecreateDatabaseFile(string dbPath, string connectionString)
+    private async Task RecoverCorruptDatabaseAsync(string dbPath, string connectionString)
     {
-        _connectionString = null;
-        TryDeleteDatabase(dbPath);
-        _connectionString = connectionString;
+        List<PlaylistRecordDto> salvagedPlaylists = TrySalvagePlaylists(dbPath);
+        QuarantineCorruptDatabase(dbPath);
 
-        using var connection = new SqliteConnection(_connectionString);
+        using var connection = new SqliteConnection(connectionString);
         connection.Open();
         ExecuteNonQuery(connection, "PRAGMA journal_mode=WAL;");
         ExecuteNonQuery(connection, "PRAGMA foreign_keys=OFF;");
 
+        bool migrationComplete;
         using var transaction = connection.BeginTransaction();
         ExecuteNonQuery(connection, CreateLibraryFoldersSql);
         ExecuteNonQuery(connection, CreateMediaRecordsSql);
@@ -95,8 +115,31 @@ public sealed partial class DatabaseService
         ExecuteNonQuery(connection, CreateRecentEntriesSql);
         ExecuteNonQuery(connection, CreatePlaylistsSql);
         ExecuteNonQuery(connection, CreatePlaylistItemsSql);
+        ExecuteNonQuery(connection, $"PRAGMA user_version = {CurrentDurableSchemaVersion};");
+
+        if (salvagedPlaylists.Count > 0)
+        {
+            RestorePlaylists(connection, salvagedPlaylists);
+            _logger.LogInformation("Restored {PlaylistCount} salvaged playlists after database recovery.", salvagedPlaylists.Count);
+            migrationComplete = false;
+        }
+        else
+        {
+            migrationComplete = await TryImportLegacyPlaylistsAsync(connection);
+        }
+
         transaction.Commit();
         ExecuteNonQuery(connection, "PRAGMA foreign_keys=ON;");
+
+        if (migrationComplete)
+        {
+            TryDeleteLegacyMigrationArtifacts();
+        }
+    }
+
+    private static bool IsDatabaseCorrupt(SqliteException ex)
+    {
+        return ex.SqliteErrorCode is SqliteCorruptErrorCode or SqliteNotADbErrorCode;
     }
 
     private static void EnsureReplaceableTable(SqliteConnection connection, string tableName, string createSql, params string[] expectedColumns)
@@ -115,54 +158,164 @@ public sealed partial class DatabaseService
         }
     }
 
-    private static void EnsurePlaylistsTable(SqliteConnection connection)
+    private void EnsureDurableSchema(SqliteConnection connection)
     {
-        HashSet<string> actualColumns = ReadTableColumns(connection, "playlists");
-        string[] expectedColumns = ["id", "display_name", "last_updated"];
-        if (actualColumns.Count is 0)
-        {
-            ExecuteNonQuery(connection, CreatePlaylistsSql);
-            return;
-        }
-
-        if (!HasSchemaDrift(actualColumns, expectedColumns))
-        {
-            return;
-        }
-
-        ExecuteNonQuery(connection, "DROP TABLE playlists;");
         ExecuteNonQuery(connection, CreatePlaylistsSql);
+        ExecuteNonQuery(connection, CreatePlaylistItemsSql);
+
+        int currentVersion = ReadUserVersion(connection);
+        if (currentVersion < CurrentDurableSchemaVersion)
+        {
+            // Future durable schema migrations for playlists/playlist_items must run sequentially
+            // here using ALTER TABLE or SQLite's temp-table copy-and-rename pattern (never DROP TABLE).
+            ExecuteNonQuery(connection, $"PRAGMA user_version = {CurrentDurableSchemaVersion};");
+        }
+        else if (currentVersion > CurrentDurableSchemaVersion)
+        {
+            _logger.LogWarning(
+                "Database schema version {ActualVersion} is newer than supported version {SupportedVersion}. Leaving durable tables untouched.",
+                currentVersion,
+                CurrentDurableSchemaVersion);
+        }
     }
 
-    private static void EnsurePlaylistItemsTable(SqliteConnection connection)
+    private static int ReadUserVersion(SqliteConnection connection)
     {
-        HashSet<string> actualColumns = ReadTableColumns(connection, "playlist_items");
-        string[] expectedColumns = ["id", "playlist_id", "path", "sort_order"];
-        if (actualColumns.Count is 0)
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version;";
+        object? result = cmd.ExecuteScalar();
+        return result is long version ? (int)version : 0;
+    }
+
+    private List<PlaylistRecordDto> TrySalvagePlaylists(string dbPath)
+    {
+        var playlists = new List<PlaylistRecordDto>();
+        if (!File.Exists(dbPath))
         {
-            ExecuteNonQuery(connection, CreatePlaylistItemsSql);
-            return;
+            return playlists;
         }
 
-        if (!HasSchemaDrift(actualColumns, expectedColumns))
+        string salvageConnectionString = new SqliteConnectionStringBuilder
         {
-            return;
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+        }.ToString();
+
+        try
+        {
+            using var connection = new SqliteConnection(salvageConnectionString);
+            connection.Open();
+
+            var playlistsById = new Dictionary<string, PlaylistRecordDto>(StringComparer.Ordinal);
+            using (var cmd = connection.CreateCommand())
+            {
+                cmd.CommandText = "SELECT id, display_name, last_updated FROM playlists;";
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    string id = reader.GetString(0);
+                    if (playlistsById.ContainsKey(id))
+                    {
+                        continue;
+                    }
+
+                    var playlist = new PlaylistRecordDto
+                    {
+                        Id = id,
+                        DisplayName = reader.GetString(1),
+                        LastUpdated = new DateTimeOffset(reader.GetInt64(2), TimeSpan.Zero),
+                    };
+                    playlists.Add(playlist);
+                    playlistsById[id] = playlist;
+                }
+            }
+
+            using (var cmd = connection.CreateCommand())
+            {
+                cmd.CommandText = "SELECT playlist_id, path FROM playlist_items ORDER BY sort_order, id;";
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    string playlistId = reader.GetString(0);
+                    string path = reader.GetString(1);
+                    if (playlistsById.TryGetValue(playlistId, out PlaylistRecordDto? playlist))
+                    {
+                        playlist.Items.Add(new RawMediaRecordDto { Path = path });
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException)
+        {
+            _logger.LogWarning(ex, "Failed to salvage all playlists from corrupt database.");
         }
 
-        ExecuteNonQuery(connection, "DROP TABLE playlist_items;");
-        ExecuteNonQuery(connection, CreatePlaylistItemsSql);
+        return playlists;
+    }
+
+    private static void RestorePlaylists(SqliteConnection connection, IReadOnlyList<PlaylistRecordDto> playlists)
+    {
+        using var upsertPlaylistCommand = connection.CreateCommand();
+        upsertPlaylistCommand.CommandText = """
+            INSERT OR REPLACE INTO playlists (id, display_name, last_updated)
+            VALUES (@id, @name, @updated);
+            """;
+        var playlistIdParameter = upsertPlaylistCommand.Parameters.Add("@id", SqliteType.Text);
+        var playlistNameParameter = upsertPlaylistCommand.Parameters.Add("@name", SqliteType.Text);
+        var playlistUpdatedParameter = upsertPlaylistCommand.Parameters.Add("@updated", SqliteType.Integer);
+
+        using var insertItemCommand = connection.CreateCommand();
+        insertItemCommand.CommandText = """
+            INSERT INTO playlist_items (playlist_id, path, sort_order)
+            VALUES (@pid, @path, @order);
+            """;
+        var itemPlaylistIdParameter = insertItemCommand.Parameters.Add("@pid", SqliteType.Text);
+        var itemPathParameter = insertItemCommand.Parameters.Add("@path", SqliteType.Text);
+        var itemOrderParameter = insertItemCommand.Parameters.Add("@order", SqliteType.Integer);
+
+        foreach (PlaylistRecordDto playlist in playlists)
+        {
+            playlistIdParameter.Value = playlist.Id;
+            playlistNameParameter.Value = playlist.DisplayName;
+            playlistUpdatedParameter.Value = playlist.LastUpdated.UtcTicks;
+            upsertPlaylistCommand.ExecuteNonQuery();
+
+            for (int i = 0; i < playlist.Items.Count; i++)
+            {
+                itemPlaylistIdParameter.Value = playlist.Id;
+                itemPathParameter.Value = playlist.Items[i].Path;
+                itemOrderParameter.Value = i;
+                insertItemCommand.ExecuteNonQuery();
+            }
+        }
     }
 
     private async Task<bool> TryImportLegacyPlaylistsAsync(SqliteConnection connection)
     {
         // Legacy playlists are stored in a folder named "Playlists" within the local app data folder, same as DB folder path.
-        string playlistsDirPath = Path.Combine(DbFolderPath, LegacyPlaylistsFolderName);
-        if (TableHasRows(connection, "playlists") || !Directory.Exists(playlistsDirPath))
+        if (TableHasRows(connection, "playlists"))
         {
             return true;
         }
 
-        string[] jsonPlaylistFiles = Directory.GetFiles(playlistsDirPath, "*.json");
+        string playlistsDirPath = Path.Combine(DbFolderPath, LegacyPlaylistsFolderName);
+        string[] jsonPlaylistFiles;
+        try
+        {
+            if (!Directory.Exists(playlistsDirPath))
+            {
+                return true;
+            }
+
+            jsonPlaylistFiles = Directory.GetFiles(playlistsDirPath, "*.json");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Failed to enumerate legacy playlist files.");
+            return false;
+        }
+
         if (jsonPlaylistFiles.Length is 0)
         {
             return true;
@@ -313,20 +466,43 @@ public sealed partial class DatabaseService
         cmd.ExecuteNonQuery();
     }
 
-    private void TryDeleteDatabase(string dbPath)
+    private void QuarantineCorruptDatabase(string dbPath)
     {
-        foreach (string file in new[] { dbPath, dbPath + "-shm", dbPath + "-wal" })
+        SqliteConnection.ClearAllPools();
+
+        if (File.Exists(dbPath))
+        {
+            string corruptBackupPath = dbPath + CorruptBackupSuffix;
+            try
+            {
+                File.Move(dbPath, corruptBackupPath, overwrite: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Failed to move corrupt database file of type '{FileType}'. Attempting delete.", Path.GetExtension(dbPath));
+                try
+                {
+                    File.Delete(dbPath);
+                }
+                catch (Exception deleteEx) when (deleteEx is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogWarning(deleteEx, "Failed to delete database file of type '{FileType}'.", Path.GetExtension(dbPath));
+                }
+            }
+        }
+
+        foreach (string sidecarPath in new[] { dbPath + "-wal", dbPath + "-shm" })
         {
             try
             {
-                if (File.Exists(file))
+                if (File.Exists(sidecarPath))
                 {
-                    File.Delete(file);
+                    File.Delete(sidecarPath);
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _logger.LogWarning(ex, "Failed to delete database file of type '{FileType}'.", Path.GetExtension(file));
+                _logger.LogWarning(ex, "Failed to delete database file of type '{FileType}'.", Path.GetExtension(sidecarPath));
             }
         }
     }
