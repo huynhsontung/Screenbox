@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
@@ -9,6 +10,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
@@ -323,5 +325,103 @@ public sealed partial class PlayQueueCoordinatorTests
         await Assert.That(context.ActiveOrigin).IsEqualTo(expectedCollectionOrigin);
         await Assert.That(received.Count).IsEqualTo(2);
         await Assert.That(received[1].Origin).IsEqualTo(expectedCollectionOrigin);
+    }
+
+    [Test]
+    public async Task CanNavigateChanged_RaisedWhenAddingViaMessenger_AndRemovingToSingleItem()
+    {
+        var (coordinator, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
+        using var _ = smtc;
+
+        int canNavigateChangedCount = 0;
+        messenger.Register<QueueCanNavigateChangedMessage>(this, (_, _) => canNavigateChangedCount++);
+
+        var track1 = CreateDummyMedia("track1");
+        var track2 = CreateDummyMedia("track2");
+
+        messenger.Send(new SetQueueMessage(new QueueSession(track1), shouldPlay: false));
+        await Assert.That(coordinator.CanNext()).IsFalse();
+        await Assert.That(coordinator.CanPrevious()).IsTrue();
+        await Assert.That(smtc.TransportControls.IsNextEnabled).IsFalse();
+        await Assert.That(smtc.TransportControls.IsPreviousEnabled).IsTrue();
+
+        canNavigateChangedCount = 0;
+        messenger.SendAddToQueue(track2);
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(coordinator.CanNext()).IsTrue();
+        await Assert.That(smtc.TransportControls.IsNextEnabled).IsTrue();
+
+        canNavigateChangedCount = 0;
+        coordinator.Remove(context.Items[1]);
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(coordinator.CanNext()).IsFalse();
+        await Assert.That(smtc.TransportControls.IsNextEnabled).IsFalse();
+
+        canNavigateChangedCount = 0;
+        messenger.SendPlayNext(track2);
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(coordinator.CanNext()).IsTrue();
+        await Assert.That(smtc.TransportControls.IsNextEnabled).IsTrue();
+
+        canNavigateChangedCount = 0;
+        coordinator.Remove(context.Items[0]);
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(coordinator.CanNext()).IsFalse();
+        await Assert.That(coordinator.CanPrevious()).IsFalse();
+        await Assert.That(smtc.TransportControls.IsNextEnabled).IsFalse();
+        await Assert.That(smtc.TransportControls.IsPreviousEnabled).IsFalse();
+    }
+
+    [Test]
+    public async Task Remove_FromTwoItemsToOne_ClearsNeighboringFilesQuery_AndDisablesCanNext()
+    {
+        var (coordinator, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
+        using var _ = smtc;
+
+        var track1 = CreateDummyMedia("track1");
+        var track2 = CreateDummyMedia("track2");
+        var session = new QueueSession(0, new[] { track1, track2 })
+        {
+            NeighboringFilesQuery = Unsafe.As<StorageFileQueryResult>(
+                RuntimeHelpers.GetUninitializedObject(typeof(StorageFileQueryResult)))
+        };
+
+        messenger.Send(new SetQueueMessage(session, shouldPlay: false));
+        await Assert.That(coordinator.CanNext()).IsTrue();
+
+        int canNavigateChangedCount = 0;
+        messenger.Register<QueueCanNavigateChangedMessage>(this, (_, _) => canNavigateChangedCount++);
+
+        coordinator.Remove(context.Items[1]);
+
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(context.Items.Count).IsEqualTo(1);
+        await Assert.That(coordinator.CanNext()).IsFalse();
+        await Assert.That(smtc.TransportControls.IsNextEnabled).IsFalse();
+    }
+
+    [Test]
+    public async Task ShuffleModeChanged_RaisesCanNavigateChanged()
+    {
+        var (coordinator, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
+        using var _ = smtc;
+
+        var track1 = CreateDummyMedia("track1");
+        var track2 = CreateDummyMedia("track2");
+
+        messenger.Send(new SetQueueMessage(new QueueSession(1, new[] { track1, track2 }), shouldPlay: false));
+        await Assert.That(coordinator.CanNext()).IsFalse();
+
+        int canNavigateChangedCount = 0;
+        messenger.Register<QueueCanNavigateChangedMessage>(this, (_, _) => canNavigateChangedCount++);
+
+        context.ShuffleMode = true;
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(coordinator.CanNext()).IsTrue();
+
+        canNavigateChangedCount = 0;
+        context.ShuffleMode = false;
+        await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
+        await Assert.That(coordinator.CanNext()).IsFalse();
     }
 }
