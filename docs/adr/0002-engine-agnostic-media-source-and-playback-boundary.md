@@ -11,7 +11,7 @@ Previously, `MediaViewModel` and `PlayQueueCoordinator` held direct references t
 ## Decision
 
 1. **Engine-neutral core contracts**: Core domain types (`IMediaSource`, `IFileMediaSource`, `IUriMediaSource`, `IExpandableMediaSource`, `IMediaPlayer`, `IPlaybackItem : IDisposable`, `MediaTrack`, `AudioTrack`, `VideoTrack`, `SubtitleTrack`, `ChapterCue`) must have zero `LibVLCSharp` dependencies.
-2. **Isolate LibVLC behind playback implementations**: All `LibVLCSharp.Shared` types remain encapsulated in `VlcMediaPlayer`, `VlcPlaybackItem`, and `Vlc*TrackList` / `VlcChapterList`.
+2. **Isolate LibVLC behind engine-specific implementations**: All `LibVLCSharp.Shared` types remain encapsulated in engine-specific playback and service implementations (`VlcMediaPlayer`, `VlcPlaybackItem`, `Vlc*TrackList` / `VlcChapterList`, `PlayerService`, `VlcMetadataService`, and `CastService` / `RendererWatcher`) behind engine-neutral interfaces.
 3. **Encapsulate native buffering**: Sliding-window thumbnail prefetching and `IPlaybackItem` caching/disposal live in `PlayQueueBufferManager`, keeping `IPlayerService` and native handle ownership out of `PlayQueueCoordinator`.
 4. **Decouple options updates via messaging**: Playback option changes are dispatched via `UpdateMediaOptionsMessage` (`IMessenger`) instead of C# events on `MediaViewModel`, keeping `MediaViewModel.SetOptions` a passive state store without abruptly stopping active playback.
 

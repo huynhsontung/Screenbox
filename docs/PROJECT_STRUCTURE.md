@@ -245,7 +245,7 @@ Screenbox implements a comprehensive service-oriented architecture using [Micros
 
 **Persistence Services**
 
-- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. The library tables are rebuildable cache data, but playlists are durable user data. If schema initialization fails with a SQLite or I/O error, the current fallback deletes and recreates the database file, which can also erase playlists. Registered as a singleton and initialized early at app startup.
+- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. The library and recent tables are rebuildable cache data, while `playlists` and `playlist_items` are durable user data protected by non-destructive `PRAGMA user_version` schema checks; only true corruption (`SQLITE_CORRUPT`/`SQLITE_NOTADB`) triggers best-effort playlist salvage, quarantine (`screenbox.db.corrupt`), and recreation. Registered as a singleton and initialized early at app startup.
 - **`IPlaybackProgressTracker`**: Tracks and persists the playback progress for each media item, enabling resume-from-position functionality. Handles the `SuspendingMessage` to flush state to the database on app suspension.
 
 **System Integration Services**
@@ -333,7 +333,7 @@ The playback engine provides a clean interface for the ViewModel layer while abs
 
 #### SQLite Database Schema
 
-The library tables in `screenbox.db` (SQLite, `LocalFolder`) are rebuildable cache data. The `playlists` and `playlist_items` tables contain durable user data and are not disposable. A missing database is created on startup; if schema initialization fails with a SQLite or I/O error, the current fallback recreates the whole file, which can also erase playlists.
+The library and recent tables in `screenbox.db` (SQLite, `LocalFolder`) are rebuildable cache data. The `playlists` and `playlist_items` tables contain durable user data and are preserved across schema changes (`PRAGMA user_version`) and transient errors; on true database corruption (`SQLITE_CORRUPT`/`SQLITE_NOTADB`), `DatabaseService` attempts to salvage playlists and quarantines the corrupt file as `screenbox.db.corrupt` before recreating the database.
 
 | Table | Purpose |
 |---|---|
