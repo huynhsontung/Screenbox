@@ -4,6 +4,7 @@
 - Use conventional prefixes for pull request titles to summarize changes effectively.
 - Reference relevant issues or user stories in the pull requests.
 - When describing changes, include the context, motivation, and impact of the changes. Do not just list the changes made.
+- **Architecture Decision Records (ADRs)**: Consult [`docs/adr/README.md`](../docs/adr/README.md) before changing core architectural boundaries. If a PR introduces a new hard-to-reverse architectural invariant or conflicts with an existing ADR, prompt the developer to draft or supersede an ADR using [`docs/adr/template.md`](../docs/adr/template.md).
 - **GitHub CLI (`gh`) on Windows**: When creating or updating pull requests, issues, or releases via `gh` CLI, **always pass `--body-file` (or `-F`)** pointing to a markdown file instead of inline `--body` / `-b`. Inline markdown strings in Windows shells frequently suffer from broken quoting, mangled newlines, and character escape artifacts.
 
 ## Build and test
@@ -17,6 +18,8 @@
 - Run the full automated test suite: `dotnet run --project Screenbox.Core.Tests/Screenbox.Core.Tests.csproj`
 
 ## Persistence boundaries
+
+See [`docs/adr/0001-sqlite-persistence-and-cache-boundaries.md`](../docs/adr/0001-sqlite-persistence-and-cache-boundaries.md) for rationale.
 
 - Treat `library_folders`, `media_records`, `playback_progress`, and `recent_entries` as rebuildable cache data.
 - Treat `playlists` and `playlist_items` as durable user data and preserve them during schema changes or recovery work.

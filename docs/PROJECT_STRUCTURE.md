@@ -245,7 +245,7 @@ Screenbox implements a comprehensive service-oriented architecture using [Micros
 
 **Persistence Services**
 
-- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. The library tables are rebuildable cache data, but playlists are durable user data. If schema initialization fails with a SQLite or I/O error, the current fallback deletes and recreates the database file, which can also erase playlists. Registered as a singleton and initialized early at app startup.
+- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. The library and recent tables are rebuildable cache data, while `playlists` and `playlist_items` are durable user data protected by non-destructive `PRAGMA user_version` schema checks; only true corruption (`SQLITE_CORRUPT`/`SQLITE_NOTADB`) triggers best-effort playlist salvage, quarantine (`screenbox.db.corrupt`), and recreation. Registered as a singleton and initialized early at app startup.
 - **`IPlaybackProgressTracker`**: Tracks and persists the playback progress for each media item, enabling resume-from-position functionality. Handles the `SuspendingMessage` to flush state to the database on app suspension.
 
 **System Integration Services**
@@ -271,7 +271,7 @@ Available contexts:
 - **`LibraryContext`**: Holds library state including the `StorageLibrary` handles (`MusicStorageLibrary`, `VideosStorageLibrary`), loading flags, and the current `MusicLibrary` and `VideosLibrary` container objects. Written atomically by `LibraryCoordinator` after each fetch batch or on completion.
 - **`PlaylistsContext`**: Holds the application-wide collection of user playlists
 - **`RecentContext`**: Holds the application-wide snapshot of recent media items (`IReadOnlyList<IRecentItem>`, capped at `MaxRecentItems = 100`, with `[NotifyPropertyChangedRecipients]`). Written atomically by `RecentMediaCoordinator`; observed and synced via `SyncItems()` in `HomePageViewModel`.
-- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<MediaViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
+- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<QueueItemViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
 
 #### Stateful Coordinators
 
@@ -333,7 +333,7 @@ The playback engine provides a clean interface for the ViewModel layer while abs
 
 #### SQLite Database Schema
 
-The library tables in `screenbox.db` (SQLite, `LocalFolder`) are rebuildable cache data. The `playlists` and `playlist_items` tables contain durable user data and are not disposable. A missing database is created on startup; if schema initialization fails with a SQLite or I/O error, the current fallback recreates the whole file, which can also erase playlists.
+The library and recent tables in `screenbox.db` (SQLite, `LocalFolder`) are rebuildable cache data. The `playlists` and `playlist_items` tables contain durable user data and are preserved across schema changes (`PRAGMA user_version`) and transient errors; on true database corruption (`SQLITE_CORRUPT`/`SQLITE_NOTADB`), `DatabaseService` attempts to salvage playlists and quarantines the corrupt file as `screenbox.db.corrupt` before recreating the database.
 
 | Table | Purpose |
 |---|---|
@@ -369,6 +369,10 @@ The following table summarizes the allowed dependency directions between layers:
 - **Stateless services** (e.g., `LibraryService`, `CastService`): execute operations and **return data** to the caller. They do not own long-lived observable state, and must not read from or write to a `Context` directly. Results are returned as plain models (e.g., `MusicLibrary`) and applied to the context by the coordinator.
 - **Stateful coordinators** (e.g., `LibraryCoordinator`): own watchers/timers and manage subscriptions/lifetimes. Register as singletons and implement `IDisposable`.
 - **Stateful services** (e.g., `PlaybackProgressTracker`): own in-memory state but no platform subscriptions. Prefer a service interface; register as singletons.
+
+### Architecture Decision Records
+
+Cross-cutting, hard-to-reverse architectural decisions and their rejected alternatives are recorded as lightweight, immutable ADRs in [`docs/adr/`](adr/README.md). Consult the index before changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries).
 
 ## 🧰 Technology Stack
 
