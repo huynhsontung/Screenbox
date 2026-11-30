@@ -270,25 +270,25 @@
                         CommandParameter="{x:Bind vm:PlaybackSessionViewModel.Rotation0}"
                         GroupName="VideoRotationGroup"
                         IsChecked="{x:Bind IsRotationSelected(PlaybackSession.VideoRotation, vm:PlaybackSessionViewModel.Rotation0), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.VideoTransformDegrees(vm:PlaybackSessionViewModel.Rotation0)}" />
+                        Text="0°" />
                     <muxc:RadioMenuFlyoutItem
                         Command="{x:Bind PlaybackSession.SetVideoRotationCommand}"
                         CommandParameter="{x:Bind vm:PlaybackSessionViewModel.Rotation90}"
                         GroupName="VideoRotationGroup"
                         IsChecked="{x:Bind IsRotationSelected(PlaybackSession.VideoRotation, vm:PlaybackSessionViewModel.Rotation90), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.VideoTransformDegrees(vm:PlaybackSessionViewModel.Rotation90)}" />
+                        Text="90°" />
                     <muxc:RadioMenuFlyoutItem
                         Command="{x:Bind PlaybackSession.SetVideoRotationCommand}"
                         CommandParameter="{x:Bind vm:PlaybackSessionViewModel.Rotation180}"
                         GroupName="VideoRotationGroup"
                         IsChecked="{x:Bind IsRotationSelected(PlaybackSession.VideoRotation, vm:PlaybackSessionViewModel.Rotation180), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.VideoTransformDegrees(vm:PlaybackSessionViewModel.Rotation180)}" />
+                        Text="180°" />
                     <muxc:RadioMenuFlyoutItem
                         Command="{x:Bind PlaybackSession.SetVideoRotationCommand}"
                         CommandParameter="{x:Bind vm:PlaybackSessionViewModel.Rotation270}"
                         GroupName="VideoRotationGroup"
                         IsChecked="{x:Bind IsRotationSelected(PlaybackSession.VideoRotation, vm:PlaybackSessionViewModel.Rotation270), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.VideoTransformDegrees(vm:PlaybackSessionViewModel.Rotation270)}" />
+                        Text="270°" />
                     <MenuFlyoutSeparator />
                     <ToggleMenuFlyoutItem
                         Command="{x:Bind PlaybackSession.ToggleFlipVideoHorizontalCommand}"
