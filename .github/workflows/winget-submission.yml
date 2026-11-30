@@ -33,7 +33,7 @@ jobs:
             --json assets `
             --jq '.assets[] | select(.name | endswith(".msixbundle")) | .url')
 
-          .\wingetcreate.exe update Starpine.Screenbox `
+          wingetcreate.exe update Starpine.Screenbox `
             --urls $packageUrl `
             --version $version `
             --submit
