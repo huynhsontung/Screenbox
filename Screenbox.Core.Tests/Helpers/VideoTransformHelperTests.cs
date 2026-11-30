@@ -68,4 +68,18 @@ public class VideoTransformHelperTests
         VideoTransform actual = VideoTransformHelper.Compose(rotation, flipHorizontal, flipVertical);
         await Assert.That(actual).IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments(VideoTransform.Normal, false)]
+    [Arguments(VideoTransform.FlipHorizontal, false)]
+    [Arguments(VideoTransform.FlipVertical, false)]
+    [Arguments(VideoTransform.Rotate180, false)]
+    [Arguments(VideoTransform.Transpose, true)]
+    [Arguments(VideoTransform.Rotate270, true)]
+    [Arguments(VideoTransform.Rotate90, true)]
+    [Arguments(VideoTransform.AntiTranspose, true)]
+    public async Task SwapsDimensions_ReturnsExpectedResult(VideoTransform transform, bool expected)
+    {
+        await Assert.That(VideoTransformHelper.SwapsDimensions(transform)).IsEqualTo(expected);
+    }
 }

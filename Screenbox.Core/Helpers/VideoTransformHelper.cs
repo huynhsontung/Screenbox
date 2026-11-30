@@ -41,6 +41,20 @@ public static class VideoTransformHelper
     }
 
     /// <summary>
+    /// Returns whether the specified <see cref="VideoTransform"/> swaps video width and height
+    /// (i.e., 90° or 270° rotation, with or without flipping).
+    /// </summary>
+    /// <param name="transform">The transform to inspect.</param>
+    /// <returns><see langword="true"/> if width and height are swapped; otherwise, <see langword="false"/>.</returns>
+    public static bool SwapsDimensions(VideoTransform transform)
+    {
+        return transform is VideoTransform.Rotate90
+            or VideoTransform.Rotate270
+            or VideoTransform.Transpose
+            or VideoTransform.AntiTranspose;
+    }
+
+    /// <summary>
     /// Composes a clockwise rotation and horizontal/vertical flip flags into a single
     /// <see cref="VideoTransform"/> value (rotation applied first, then horizontal flip,
     /// then vertical flip).

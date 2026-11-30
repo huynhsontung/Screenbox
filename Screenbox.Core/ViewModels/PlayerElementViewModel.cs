@@ -109,6 +109,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
     public void Receive(ChangeVideoTransformMessage message)
     {
         VideoTransform = message.Value;
+        SetCropGeometry(_aspectRatio);
     }
 
     public void Initialize(string[] swapChainOptions)
@@ -527,6 +528,19 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
             if (double.IsNaN(size.Width) || double.IsNaN(size.Height))
             {
                 size = _viewSize;
+            }
+
+            if (size.Width <= 0 || size.Height <= 0 ||
+                MediaPlayer.NaturalVideoWidth == 0 || MediaPlayer.NaturalVideoHeight == 0)
+            {
+                return;
+            }
+
+            // LibVLC applies CropGeometry in unrotated source coordinates before
+            // orientation is applied, so swap the target aspect when axes are swapped.
+            if (VideoTransformHelper.SwapsDimensions(VideoTransform))
+            {
+                size = new Size(size.Height, size.Width);
             }
 
             double leftOffset = 0.5, topOffset = 0.5;
