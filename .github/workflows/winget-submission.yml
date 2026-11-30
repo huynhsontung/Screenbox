@@ -26,17 +26,13 @@ jobs:
           TAG_NAME: ${{ github.event.release.tag_name || inputs.tag_name }}
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
-          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG_NAME" | ConvertFrom-Json
           $version = $env:TAG_NAME.TrimStart('v')
 
-          # Find the download URL for the package
-          $packageUrl = @($release.assets | Where-Object -Property name -like '*.msixbundle' | Select-Object -ExpandProperty browser_download_url)
+          $packageUrl = @(gh release view $env:TAG_NAME `
+            --repo $env:GITHUB_REPOSITORY `
+            --json assets `
+            --jq '.assets[] | select(.name | endswith(".msixbundle")) | .url')
 
-          if (-not $packageUrl) {
-            throw "No .msixbundle asset found."
-          }
-
-          # Update package using wingetcreate
           .\wingetcreate.exe update Starpine.Screenbox `
             --urls $packageUrl `
             --version $version `
