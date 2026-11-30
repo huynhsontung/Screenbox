@@ -781,9 +781,14 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                 bool currentItemUnchanged = ReferenceEquals(_context.CurrentItem, playlist.CurrentItem);
                 SetCurrentItem(playlist.CurrentItem, shouldPlay);
 
-                if (currentItemUnchanged && !playlist.IsEmpty && playlist.CurrentItem is { } activeItem)
+                if (currentItemUnchanged)
                 {
-                    BroadcastSessionStarted(activeItem);
+                    if (!playlist.IsEmpty && playlist.CurrentItem is { } activeItem)
+                    {
+                        BroadcastSessionStarted(activeItem);
+                    }
+
+                    RaiseCanNavigateChanged();
                 }
             }
             finally
@@ -815,6 +820,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                 _lastBroadcastOriginKind = null;
                 _context.ShuffleMode = false;
                 BroadcastPlaybackState();
+                RaiseCanNavigateChanged();
             }
             finally
             {
@@ -1002,7 +1008,12 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         _context.CurrentIndex = _context.CurrentItem is not null
             ? _context.Items.IndexOf(_context.CurrentItem)
             : -1;
-        _queueSession = new QueueSession(_context.CurrentIndex, _context.Items, _queueSession);
+        // Manual queue mutations detach from single-file neighboring folder navigation
+        // so removing items down to 1 item does not leave Next enabled via a stale folder query.
+        _queueSession = new QueueSession(_context.CurrentIndex, _context.Items, _queueSession)
+        {
+            NeighboringFilesQuery = null
+        };
         if (_queueSession.SessionId == Guid.Empty || _context.ActiveSessionId == Guid.Empty)
         {
             if (_queueSession.SessionId == Guid.Empty)
