@@ -60,4 +60,21 @@ public partial class TestMediaPlayer : IMediaPlayer
     public bool NextChapter() => false;
     public bool PreviousChapter() => false;
     public bool TryTakeSnapshot(string destinationFolderPath, uint width = 0, uint height = 0) => false;
+
+    public void RaisePlaybackStateChanged(MediaPlaybackState newState, MediaPlaybackState oldState = MediaPlaybackState.None)
+    {
+        PlaybackState = newState;
+        PlaybackStateChanged?.Invoke(this, new ValueChangedEventArgs<MediaPlaybackState>(newState, oldState));
+    }
+
+    public void RaiseNaturalVideoSizeChanged()
+    {
+        NaturalVideoSizeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void RaisePlaybackItemChanged(IPlaybackItem? newItem, IPlaybackItem? oldItem = null)
+    {
+        PlaybackItem = newItem;
+        PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(newItem, oldItem));
+    }
 }

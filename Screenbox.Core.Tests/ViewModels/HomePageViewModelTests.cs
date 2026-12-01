@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,10 +13,12 @@ using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
+using Windows.Storage;
 using Windows.UI.Xaml.Data;
 
 namespace Screenbox.Core.Tests.ViewModels;
 
+[NotInParallel("DefaultMessenger")]
 public sealed class HomePageViewModelTests
 {
     private static MediaViewModel CreateDummyMedia(string name) =>
@@ -433,5 +436,142 @@ public sealed class HomePageViewModelTests
         await Assert.That(sentQueue.Items[0].Origin).IsEqualTo(QueueOrigin.ForAlbum(album));
         await Assert.That(sentQueue.Items[1].Media).IsSameReferenceAs(singleTrack);
         await Assert.That(sentQueue.Items[1].Origin).IsNull();
+    }
+
+    [Test]
+    public async Task OpenFolderCommand_WhenCancelled_ProducesNoSideEffects()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new StubRecentMediaCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new RecordingFilesService { PickFolderResult = null };
+        var queueService = new StubQueueService();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        int setQueueCount = 0;
+        messenger.Register<SetQueueMessage>(this, (_, _) => setQueueCount++);
+
+        await vm.OpenFolderCommand.ExecuteAsync(null);
+
+        await Assert.That(filesService.PickFolderCount).IsEqualTo(1);
+        await Assert.That(queueService.TryCreateQueueCalls).IsEmpty();
+        await Assert.That(setQueueCount).IsEqualTo(0);
+    }
+
+    [Test]
+    [NotInParallel(["DefaultMessenger", "PlayFiles"])]
+    public async Task OpenFolderCommand_WhenFolderPicked_QueuesAndPlaysFolder()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new StubRecentMediaCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new RecordingFilesService();
+        var expectedQueue = new QueueSession(CreateDummyMedia("Folder Track"));
+        var queueService = new StubQueueService { CreateQueueResult = expectedQueue };
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        using var fixture = new TestDirectoryFixture();
+        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(fixture.DirectoryPath);
+        filesService.PickFolderResult = folder;
+
+        SetQueueMessage? received = null;
+        messenger.Register<SetQueueMessage>(this, (_, msg) => received = msg);
+
+        await vm.OpenFolderCommand.ExecuteAsync(null);
+
+        await Assert.That(filesService.PickFolderCount).IsEqualTo(1);
+        await Assert.That(queueService.TryCreateQueueCalls).HasSingleItem();
+        await Assert.That(received).IsNotNull();
+        await Assert.That(received!.Value).IsSameReferenceAs(expectedQueue);
+        await Assert.That(received.ShouldPlay).IsTrue();
+    }
+
+    [Test]
+    public async Task OpenUrlCommand_NullIsNoOp_ValidUriSendsPlayMediaMessage()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new StubRecentMediaCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new RecordingFilesService();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            new StubQueueService(),
+            messenger);
+
+        List<MediaViewModel> played = [];
+        messenger.Register<PlayMediaMessage>(this, (_, msg) => played.Add(msg.Value));
+
+        vm.OpenUrlCommand.Execute(null);
+        await Assert.That(played).IsEmpty();
+
+        var uri = new Uri("https://example.com/stream.m3u8");
+        vm.OpenUrlCommand.Execute(uri);
+
+        await Assert.That(played).HasSingleItem();
+        await Assert.That(played[0].Location).IsEqualTo(uri.OriginalString);
+    }
+
+    [Test]
+    public async Task RemoveCommand_DelegatesValidItemToCoordinatorAndIgnoresNull()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new StubRecentMediaCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new RecordingFilesService();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            new StubQueueService(),
+            messenger);
+
+        var item = new RecentMediaItemViewModel(CreateDummyMedia("To Remove"), messenger);
+
+        await vm.RemoveCommand.ExecuteAsync(null);
+        await Assert.That(coordinator.RemovedItems).IsEmpty();
+
+        await vm.RemoveCommand.ExecuteAsync(item);
+        await Assert.That(coordinator.RemovedItems).HasSingleItem();
+        await Assert.That(coordinator.RemovedItems[0]).IsSameReferenceAs(item);
     }
 }

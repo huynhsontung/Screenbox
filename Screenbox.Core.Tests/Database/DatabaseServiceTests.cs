@@ -796,6 +796,56 @@ public sealed class DatabaseServiceTests
         await Assert.That(loaded!.DisplayName).IsEqualTo("Recovered On Retry");
     }
 
+    [Test]
+    public async Task InitializeAsync_WithMissingOrDriftedTables_RecoversAllTablesAndPreservesPlaylists()
+    {
+        using var driftFixture = new TestDirectoryFixture();
+        var initialService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = driftFixture.DirectoryPath,
+        };
+        await initialService.InitializeAsync();
+        await initialService.SavePlaylistAsync(new PlaylistRecordDto
+        {
+            Id = "durable_pl",
+            DisplayName = "Durable Playlist",
+            LastUpdated = DateTimeOffset.UtcNow,
+            Items = [new RawMediaRecordDto { Path = @"C:\Music\keep.mp3", Title = "Keep" }]
+        });
+
+        string driftDbPath = Path.Combine(driftFixture.DirectoryPath, "screenbox.db");
+        using (var conn = new SqliteConnection($"Data Source={driftDbPath}"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DROP TABLE playback_progress; DROP TABLE media_records; CREATE TABLE media_records (path TEXT PRIMARY KEY);";
+            cmd.ExecuteNonQuery();
+        }
+        SqliteConnection.ClearAllPools();
+
+        var recoveredService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = driftFixture.DirectoryPath,
+        };
+        await recoveredService.InitializeAsync();
+
+        PlaylistRecordDto? preserved = await recoveredService.LoadPlaylistAsync("durable_pl");
+        await Assert.That(preserved).IsNotNull();
+        await Assert.That(preserved!.DisplayName).IsEqualTo("Durable Playlist");
+
+        await recoveredService.SaveVideoCacheAsync(
+            (string[])[@"C:\Videos"],
+            (VideoCacheRecordDto[])[new VideoCacheRecordDto { Path = @"C:\Videos\recovered.mp4", Title = "Recovered" }]);
+        RawCacheLoadResultDto cacheResult = await recoveredService.LoadLibraryCacheAsync(MediaPlaybackType.Video);
+        await Assert.That(cacheResult.Records).HasSingleItem();
+        await Assert.That(cacheResult.Records[0].Title).IsEqualTo("Recovered");
+
+        await recoveredService.ReplacePlaybackProgressAsync((MediaPlaybackProgress[])[new MediaPlaybackProgress(@"C:\Videos\recovered.mp4", TimeSpan.FromSeconds(42))]);
+        List<MediaPlaybackProgress> progress = await recoveredService.LoadPlaybackProgressAsync();
+        await Assert.That(progress).HasSingleItem();
+        await Assert.That(progress[0].Position).IsEqualTo(TimeSpan.FromSeconds(42));
+    }
+
     private static SqliteConnection OpenNonPooledConnection(string dbPath)
     {
         string connectionString = new SqliteConnectionStringBuilder
