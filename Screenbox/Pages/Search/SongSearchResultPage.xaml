@@ -53,7 +53,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             MaxLines="2"
             Style="{StaticResource TitleMediumTextBlockStyle}"
             Text="{x:Bind strings:Resources.SearchResultSongHeader(ViewModel.SearchQuery), FallbackValue={}}">
@@ -66,13 +66,13 @@
             x:Name="SongListView"
             Grid.Row="1"
             Margin="{StaticResource TopLargeMargin}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
             ItemsSource="{x:Bind ViewModel.SearchResult.Songs, FallbackValue={x:Null}}"
             SelectionMode="None"
-            Style="{StaticResource MediaListViewStyle}">
+            Style="{x:Bind Common.MediaListViewStyle, Mode=OneWay}">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <controls:MediaListViewItem PlayCommand="{StaticResource PlaySongCommand}" />
@@ -89,22 +89,6 @@
                 <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextMedia, Mode=TwoWay}" Flyout="{StaticResource ItemFlyout}" />
             </interactivity:Interaction.Behaviors>
         </ListView>
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="NavigationViewStates">
-                <VisualState x:Name="Expanded" />
-                <VisualState x:Name="Compact" />
-                <VisualState x:Name="Minimal">
-                    <VisualState.StateTriggers>
-                        <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="HeaderText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="SongListView.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>
 

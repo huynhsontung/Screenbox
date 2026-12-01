@@ -108,6 +108,7 @@
 
                 <sbuc:XamlControlsResources />
 
+                <ResourceDictionary Source="ms-appx:///Styles/TenFootTokens.xaml" />
                 <ResourceDictionary Source="ms-appx:///Styles/Button.xaml" />
                 <ResourceDictionary Source="ms-appx:///Styles/Icon.xaml" />
                 <ResourceDictionary Source="ms-appx:///Styles/ItemContainer.xaml" />

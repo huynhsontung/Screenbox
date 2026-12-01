@@ -167,7 +167,7 @@
                             Glyph="{StaticResource PlaylistAddGlyph}" />
                     </AppBarButton.Icon>
                     <AppBarButton.Flyout>
-                        <MenuFlyout Placement="Bottom">
+                        <MenuFlyout helpers:FocusRetentionHelper.IsEnabled="True" Placement="Bottom">
                             <interactivity:Interaction.Behaviors>
                                 <behaviors:AddToPlaylistFlyoutBehavior DataContext="{x:Bind Selection}" />
                             </interactivity:Interaction.Behaviors>

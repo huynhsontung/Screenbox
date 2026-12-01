@@ -179,7 +179,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     public void Receive(VisualizerChangedMessage message)
     {
         if (message.Path is null) return;
-        ShowVisualizer = AudioOnly && !string.IsNullOrEmpty(message.Path);
+        ShowVisualizer = !SystemInformation.IsXbox && AudioOnly && !string.IsNullOrEmpty(message.Path);
     }
 
     public void Receive(TogglePlayerVisibilityMessage message)
@@ -657,7 +657,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     /// <param name="currentSize">The size of the current window.</param>
     public void HandleResizeKey(VirtualKey key, VirtualKeyModifiers modifiers, Size currentSize)
     {
-        if (MediaPlayer is null)
+        if (SystemInformation.IsXbox || MediaPlayer is null)
             return;
 
         var videoSize = new Size(MediaPlayer.NaturalVideoWidth, MediaPlayer.NaturalVideoHeight);
@@ -807,7 +807,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     {
         Media = current;
         AudioOnly = current == null || current.MediaType == MediaPlaybackType.Music;
-        ShowVisualizer = current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
+        ShowVisualizer = !SystemInformation.IsXbox && current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
         if (current != null)
         {
             // Auto-resize player window
@@ -863,7 +863,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private void OnNaturalVideoSizeChanged(IMediaPlayer sender, EventArgs args)
     {
-        if (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always) return;
+        if (SystemInformation.IsXbox || (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always)) return;
         _resizeNext = false;
 
         _dispatcherQueue.TryEnqueue(() =>
@@ -881,7 +881,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private double? ResizeWindow(Size desiredSize, double scalar = 1)
     {
-        if (scalar < 0 || _windowService.ViewMode != WindowViewMode.Default) return null;
+        if (SystemInformation.IsXbox || scalar < 0 || _windowService.ViewMode != WindowViewMode.Default) return null;
         double actualScalar = _windowService.ResizeWindow(desiredSize, scalar);
         return actualScalar > 0 ? actualScalar : null;
     }

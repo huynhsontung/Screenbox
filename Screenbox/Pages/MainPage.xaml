@@ -55,7 +55,7 @@
         </ResourceDictionary>
     </Page.Resources>
 
-    <Grid>
+    <Grid x:Name="RootGrid">
         <sbuc:TitleBar
             x:Name="AppTitleBar"
             Title="{x:Bind strings:ManifestResources.AppShortName}"
@@ -229,7 +229,7 @@
                 <Frame x:Name="PlayerFrame" />
             </sbuc:NavigationViewEx.Overlay>
 
-            <Grid x:Name="ContentGrid" Padding="0,48,0,0">
+            <Grid x:Name="ContentGrid" Padding="{x:Bind Common.MainContentGridPadding, Mode=OneWay}">
                 <Frame
                     x:Name="ContentFrame"
                     Navigated="ContentFrame_Navigated"
@@ -248,7 +248,7 @@
         <controls:ErrorInfo
             x:Name="CriticalErrorInfo"
             Margin="0,32,0,0"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             Description="{x:Bind strings:Resources.CriticalError}"
             Emoticon="Sad"
             Message="{x:Bind ViewModel.CriticalErrorMessage, Mode=OneWay}"
@@ -449,6 +449,20 @@
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="NavItemPlayQueueIcon.Glyph" Value="{StaticResource PlaylistMusicMirroredGlyph}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+
+            <VisualStateGroup x:Name="DisplayScaleStates">
+                <VisualState x:Name="Desktop" />
+                <VisualState x:Name="TenFoot">
+                    <VisualState.StateTriggers>
+                        <StateTrigger IsActive="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="RootGrid.Background" Value="{ThemeResource TvBackgroundBaseBrush}" />
+                        <Setter Target="NavView.Background" Value="{ThemeResource TvShellSurfaceBrush}" />
+                        <Setter Target="NotificationView.Padding" Value="22,0,22,24" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

@@ -45,5 +45,6 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
+        FocusRetentionHelper.Attach(this);
     }
 }

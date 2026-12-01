@@ -17,6 +17,7 @@ public sealed partial class OpenUrlDialog : ContentDialog
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
+        FocusRetentionHelper.Attach(this, UrlBox);
     }
 
     public static async Task<Uri?> GetUrlAsync()

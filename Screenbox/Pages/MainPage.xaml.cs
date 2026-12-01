@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
@@ -14,6 +16,7 @@ using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Navigation;
 
@@ -26,7 +29,7 @@ using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.Navig
 
 namespace Screenbox.Pages;
 
-public sealed partial class MainPage : Page, IContentFrame
+public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootModeChangedMessage>
 {
     public Type ContentSourcePageType => ContentFrame.SourcePageType;
 
@@ -36,12 +39,19 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private MainPageViewModel ViewModel => (MainPageViewModel)DataContext;
 
+    internal CommonViewModel Common { get; }
+
     private readonly Dictionary<string, Type> _pages;
     private readonly ILogger<MainPage> _logger;
 
     public MainPage()
     {
+        Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         InitializeComponent();
+        UpdateBackdropMaterial(Common.IsTenFootEnabled);
+        UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
+        ActualThemeChanged += (_, _) => UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
+        WeakReferenceMessenger.Default.Register(this);
 
         _pages = new Dictionary<string, Type>
         {
@@ -58,6 +68,41 @@ public sealed partial class MainPage : Page, IContentFrame
         DataContext = Ioc.Default.GetRequiredService<MainPageViewModel>();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ContentFrame.Navigating += ContentFrame_Navigating;
+    }
+
+    public void Receive(TenFootModeChangedMessage message)
+    {
+        UpdateBackdropMaterial(message.IsTenFootEnabled);
+        UpdateTenFootShellSurfaces(message.IsTenFootEnabled);
+    }
+
+    private void UpdateBackdropMaterial(bool isTenFootEnabled)
+    {
+        Microsoft.UI.Xaml.Controls.BackdropMaterial.SetApplyToRootOrPageBackground(this, !isTenFootEnabled);
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(Brush))]
+    private void UpdateTenFootShellSurfaces(bool isTenFootEnabled)
+    {
+        if (isTenFootEnabled &&
+            Application.Current.Resources.TryGetValue("TvShellSurfaceBrush", out object? shellBrushObj) &&
+            shellBrushObj is Brush shellBrush)
+        {
+            NavView.Resources["NavigationViewDefaultPaneBackground"] = shellBrush;
+            NavView.Resources["NavigationViewExpandedPaneBackground"] = shellBrush;
+        }
+        else
+        {
+            NavView.Resources.Remove("NavigationViewDefaultPaneBackground");
+            NavView.Resources.Remove("NavigationViewExpandedPaneBackground");
+        }
+
+        if (NavView.IsLoaded)
+        {
+            ElementTheme previous = NavView.RequestedTheme;
+            NavView.RequestedTheme = NavView.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            NavView.RequestedTheme = previous;
+        }
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)

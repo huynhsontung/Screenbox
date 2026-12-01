@@ -56,7 +56,7 @@
         <Button
             x:Name="ShufflePlayButton"
             Grid.Row="0"
-            Margin="{StaticResource ContentPagePadding}"
+            Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             AccessKey="{x:Bind strings:KeyboardResources.CommandShuffleAndPlayKey}"
             AutomationProperties.Name="{x:Bind strings:Resources.ShuffleAndPlay}"
             Command="{x:Bind ViewModel.ShuffleAndPlayCommand}"
@@ -76,12 +76,12 @@
                 <GridView
                     x:Name="ArtistGridView"
                     Margin="{StaticResource TopLargeMargin}"
-                    Padding="{StaticResource GridViewContentPagePadding}"
+                    Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
                     ui:ListViewExtensions.Command="{x:Bind Common.OpenArtistCommand}"
                     ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                     ContainerContentChanging="ArtistGridView_OnContainerContentChanging"
                     IsItemClickEnabled="True"
-                    ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                    ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
                     ItemTemplate="{StaticResource ArtistGridViewItemTemplate}"
                     ItemsSource="{x:Bind ArtistsSource.View}"
                     Loaded="ArtistGridView_OnLoaded"
@@ -107,7 +107,7 @@
                 <GridView
                     x:Name="GroupOverview"
                     Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-                    Padding="{StaticResource ContentPagePadding}"
+                    Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     ItemTemplate="{StaticResource GroupOverviewLetterItemTemplate}"
@@ -128,23 +128,5 @@
                 </GridView>
             </SemanticZoom.ZoomedOutView>
         </SemanticZoom>
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="NavigationViewStates">
-                <VisualState x:Name="Expanded" />
-                <VisualState x:Name="Compact" />
-                <VisualState x:Name="Minimal">
-                    <VisualState.StateTriggers>
-                        <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="ShufflePlayButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <!--<Setter Target="SortByButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />-->
-                        <Setter Target="ArtistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="GroupOverview.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>

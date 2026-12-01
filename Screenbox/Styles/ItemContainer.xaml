@@ -355,6 +355,19 @@
         </Setter>
     </contract13Present:Style>
 
+    <!--  10-foot GridViewItem style with widened Reveal Focus ring and 16 epx gutters  -->
+    <Style
+        x:Key="TenFootGridViewItemMediaCardStyle"
+        BasedOn="{StaticResource GridViewItemMediaCardStyle}"
+        TargetType="GridViewItem">
+        <Setter Property="Margin" Value="{StaticResource TenFootGridViewItemMargin}" />
+        <Setter Property="FocusVisualMargin" Value="{StaticResource TenFootFocusVisualMargin}" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="{StaticResource TenFootFocusVisualPrimaryThickness}" />
+        <Setter Property="FocusVisualSecondaryThickness" Value="{StaticResource TenFootFocusVisualSecondaryThickness}" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource TvFocusPrimaryBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource TvFocusSecondaryBrush}" />
+    </Style>
+
     <!--  ListView with increased item corner radii and no side margins  -->
     <Style x:Key="MediaListViewStyle" TargetType="ListView">
         <!--<Setter Property="extensions:ListViewExtensions.ItemMinHeight" Value="48" />-->
@@ -362,6 +375,15 @@
         <Setter Property="extensions:ListViewExtensions.ItemCornerRadius" Value="{StaticResource MediaItemCornerRadius}" />
         <!--<Setter Property="extensions:ListViewExtensions.ItemIsFocusEngagementEnabled" Value="True" />-->
         <Setter Property="ItemContainerStyle" Value="{StaticResource MediaListViewItemStyle}" />
+    </Style>
+
+    <!--  10-foot ListView and ListViewItem styles with larger rows, gutters, and TV focus visuals  -->
+    <Style
+        x:Key="TenFootMediaListViewStyle"
+        BasedOn="{StaticResource MediaListViewStyle}"
+        TargetType="ListView">
+        <Setter Property="extensions:ListViewExtensions.ItemMargin" Value="{StaticResource TenFootListViewItemMargin}" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource TenFootMediaListViewItemStyle}" />
     </Style>
 
     <!--  ListViewItem with larger MinHeight and focus engagement requirement  -->
@@ -380,6 +402,18 @@
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="IsFocusEngagementEnabled" Value="True" />
     </contract13Present:Style>
+
+    <Style
+        x:Key="TenFootMediaListViewItemStyle"
+        BasedOn="{StaticResource MediaListViewItemStyle}"
+        TargetType="ListViewItem">
+        <Setter Property="MinHeight" Value="{StaticResource TenFootListViewItemMinHeight}" />
+        <Setter Property="FocusVisualMargin" Value="{StaticResource TenFootFocusVisualMargin}" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="{StaticResource TenFootFocusVisualPrimaryThickness}" />
+        <Setter Property="FocusVisualSecondaryThickness" Value="{StaticResource TenFootFocusVisualSecondaryThickness}" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource TvFocusPrimaryBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource TvFocusSecondaryBrush}" />
+    </Style>
 
     <!--  GridViewHeaderItem with inline margin that resembles the subtle button, but with accent text and a larger corner radius  -->
     <Style x:Key="MediaGridViewHeaderItemStyle" TargetType="GridViewHeaderItem">

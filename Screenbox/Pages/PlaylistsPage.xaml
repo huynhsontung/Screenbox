@@ -70,7 +70,10 @@
                 </flyouts:MediaMenuFlyout.AdditionalItems>
             </flyouts:MediaMenuFlyout>
 
-            <MenuFlyout x:Key="CreatePlaylistFlyout" Placement="{x:Bind helpers:GlobalizationHelper.MirrorWhenRightToLeft(primitives:FlyoutPlacementMode.BottomEdgeAlignedRight)}">
+            <MenuFlyout
+                x:Key="CreatePlaylistFlyout"
+                helpers:FocusRetentionHelper.IsEnabled="True"
+                Placement="{x:Bind helpers:GlobalizationHelper.MirrorWhenRightToLeft(primitives:FlyoutPlacementMode.BottomEdgeAlignedRight)}">
                 <MenuFlyoutItem Command="{x:Bind ViewModel.ImportPlaylistCommand}" Text="{x:Bind strings:Resources.ImportPlaylist}">
                     <MenuFlyoutItem.Icon>
                         <FontIcon Glyph="&#xE8B5;" MirroredWhenRightToLeft="True" />
@@ -92,7 +95,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}">
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -132,7 +135,7 @@
             Grid.Row="1"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="0,0,0,8"
-            Padding="{StaticResource ContentPagePadding}">
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
             <ToggleButton
                 x:Name="SubHeaderMultiSelectButton"
                 AccessKey="{x:Bind strings:KeyboardResources.CommandMultiSelectKey}"
@@ -180,11 +183,11 @@
             x:Name="PlaylistsGridView"
             Grid.Row="2"
             Margin="{StaticResource TopMediumMargin}"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.Command="{x:Bind Common.OpenPlaylistCommand}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
-            ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+            ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
             ItemTemplate="{StaticResource PlaylistGridViewItemTemplate}"
             ItemsSource="{x:Bind ViewModel.Playlists}"
             KeyboardAcceleratorPlacementMode="Hidden"
@@ -210,7 +213,7 @@
             x:Name="NoPlaylistsViewer"
             Grid.Row="2"
             Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             HorizontalScrollBarVisibility="Disabled"
             HorizontalScrollMode="Disabled"
             VerticalScrollBarVisibility="Auto"
@@ -257,14 +260,10 @@
                         <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="HeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="HeaderCreateButton.(ToolTipService.ToolTip)" Value="{x:Bind strings:Resources.NewPlaylist}" />
                         <Setter Target="HeaderCreateButtonText.Visibility" Value="Collapsed" />
-                        <Setter Target="SubHeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="SubHeaderMultiSelectButton.(ToolTipService.ToolTip)" Value="{x:Bind strings:Resources.Multiselect}" />
                         <Setter Target="SubHeaderMultiSelectButtonText.Visibility" Value="Collapsed" />
-                        <Setter Target="PlaylistsGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="NoPlaylistsViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="NoPlaylistsPanelIcon.Margin" Value="0,0,0,0" />
                         <Setter Target="NoPlaylistsPanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
                     </VisualState.Setters>

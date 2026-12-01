@@ -99,7 +99,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             MaxLines="2"
             Style="{StaticResource TitleMediumTextBlockStyle}"
             Text="{x:Bind strings:Resources.SearchResultHeader(ViewModel.SearchQuery)}">
@@ -113,6 +113,7 @@
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             HorizontalScrollMode="Disabled">
             <StackPanel
+                x:Name="ResultsPanel"
                 Orientation="Vertical"
                 SizeChanged="GridView_OnSizeChanged"
                 XYFocusDownNavigationStrategy="RectilinearDistance"
@@ -126,7 +127,7 @@
                         x:Name="ArtistsResultHeader"
                         MinHeight="32"
                         Margin="{StaticResource BottomMediumMargin}"
-                        Padding="{StaticResource ContentPagePadding}">
+                        Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
                         <TextBlock
                             HorizontalAlignment="Left"
                             Style="{StaticResource SubtitleTextBlockStyle}"
@@ -139,10 +140,10 @@
                     </Grid>
                     <GridView
                         x:Name="ArtistGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
                         ui:ListViewExtensions.Command="{x:Bind Common.OpenArtistCommand}"
                         IsItemClickEnabled="True"
-                        ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                        ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
                         ItemTemplate="{StaticResource ArtistGridViewItemTemplate}"
                         ItemsSource="{x:Bind ViewModel.Artists}"
                         SelectionMode="None">
@@ -160,7 +161,7 @@
                         x:Name="AlbumsResultHeader"
                         MinHeight="32"
                         Margin="{StaticResource BottomMediumMargin}"
-                        Padding="{StaticResource ContentPagePadding}">
+                        Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
                         <TextBlock
                             HorizontalAlignment="Left"
                             Style="{StaticResource SubtitleTextBlockStyle}"
@@ -173,10 +174,10 @@
                     </Grid>
                     <GridView
                         x:Name="AlbumGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
                         ui:ListViewExtensions.Command="{x:Bind Common.OpenAlbumCommand}"
                         IsItemClickEnabled="True"
-                        ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                        ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
                         ItemTemplate="{StaticResource AlbumGridViewItemTemplate}"
                         ItemsSource="{x:Bind ViewModel.Albums}"
                         SelectionMode="None">
@@ -195,7 +196,7 @@
                         x:Name="SongsResultHeader"
                         MinHeight="32"
                         Margin="{StaticResource BottomMediumMargin}"
-                        Padding="{StaticResource ContentPagePadding}">
+                        Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
                         <TextBlock
                             HorizontalAlignment="Left"
                             Style="{StaticResource SubtitleTextBlockStyle}"
@@ -208,12 +209,12 @@
                     </Grid>
                     <ListView
                         x:Name="SongListView"
-                        Padding="{StaticResource ContentPagePadding}"
+                        Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
                         ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
                         IsItemClickEnabled="True"
                         ItemsSource="{x:Bind ViewModel.Songs}"
                         SelectionMode="None"
-                        Style="{StaticResource MediaListViewStyle}">
+                        Style="{x:Bind Common.MediaListViewStyle, Mode=OneWay}">
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <controls:MediaListViewItem PlayCommand="{StaticResource PlaySongCommand}" />
@@ -237,7 +238,7 @@
                         x:Name="VideosResultHeader"
                         MinHeight="32"
                         Margin="{StaticResource BottomMediumMargin}"
-                        Padding="{StaticResource ContentPagePadding}">
+                        Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
                         <TextBlock
                             HorizontalAlignment="Left"
                             Style="{StaticResource SubtitleTextBlockStyle}"
@@ -250,10 +251,10 @@
                     </Grid>
                     <GridView
                         x:Name="VideosGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
                         ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
                         IsItemClickEnabled="True"
-                        ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                        ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
                         ItemTemplate="{StaticResource WideMediaGridViewItemTemplate}"
                         ItemsSource="{x:Bind ViewModel.Videos}"
                         SelectionMode="None">
@@ -272,7 +273,7 @@
                         x:Name="PlaylistsResultHeader"
                         MinHeight="32"
                         Margin="{StaticResource BottomMediumMargin}"
-                        Padding="{StaticResource ContentPagePadding}">
+                        Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
                         <TextBlock
                             HorizontalAlignment="Left"
                             Style="{StaticResource SubtitleTextBlockStyle}"
@@ -285,10 +286,10 @@
                     </Grid>
                     <GridView
                         x:Name="PlaylistGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
                         ui:ListViewExtensions.Command="{x:Bind Common.OpenPlaylistCommand}"
                         IsItemClickEnabled="True"
-                        ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                        ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
                         ItemTemplate="{StaticResource PlaylistGridViewItemTemplate}"
                         ItemsSource="{x:Bind ViewModel.Playlists}"
                         SelectionMode="None">
@@ -311,31 +312,6 @@
                 <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
             </StackPanel>
         </ScrollViewer>
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="NavigationViewStates">
-                <VisualState x:Name="Expanded" />
-                <VisualState x:Name="Compact" />
-                <VisualState x:Name="Minimal">
-                    <VisualState.StateTriggers>
-                        <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="HeaderText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="ArtistsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="ArtistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="AlbumsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="AlbumGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="SongsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="SongListView.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="VideosResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="VideosGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="PlaylistsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="PlaylistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>
 

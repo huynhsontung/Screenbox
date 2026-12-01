@@ -70,7 +70,7 @@
                             <ImageBrush ImageSource="{x:Bind PreviewPath, FallbackValue={x:Null}}" Stretch="UniformToFill" />
                         </Grid.Background>
                         <Grid.ContextFlyout>
-                            <MenuFlyout>
+                            <MenuFlyout helpers:FocusRetentionHelper.IsEnabled="True">
                                 <MenuFlyoutItem Command="{StaticResource DeleteVisualizerCommand}" CommandParameter="{x:Bind}" />
                             </MenuFlyout>
                         </Grid.ContextFlyout>

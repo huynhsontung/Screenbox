@@ -65,7 +65,12 @@ public sealed partial class PlayerControls : UserControl
 
     private void CastMenuFlyoutItem_OnClick(object sender, RoutedEventArgs e)
     {
-        _castFlyout ??= CastControl.GetFlyout();
+        if (_castFlyout is null)
+        {
+            _castFlyout = CastControl.GetFlyout();
+            FocusRetentionHelper.Attach(_castFlyout);
+        }
+
         _castFlyout.ShowAt(MoreButton, new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
     }
 

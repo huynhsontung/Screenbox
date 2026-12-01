@@ -74,6 +74,22 @@ sealed partial class App : Application
         _logger = _services.GetRequiredService<ILogger<App>>();
         _telemetryService = _services.GetRequiredService<ITelemetryService>();
 
+        if (!DeviceInfoHelper.IsXbox)
+        {
+            var generalSettings = _services.GetRequiredService<GeneralSettingsContext>();
+            if (generalSettings.UseTenFootUi)
+            {
+                FocusVisualKind = FocusVisualKind.Reveal;
+            }
+
+            WeakReferenceMessenger.Default.Register<TenFootModeChangedMessage>(this, (r, m) =>
+            {
+                ((App)r).FocusVisualKind = m.IsTenFootEnabled
+                    ? FocusVisualKind.Reveal
+                    : FocusVisualKind.HighVisibility;
+            });
+        }
+
         Suspending += OnSuspending;
     }
 
@@ -146,6 +162,7 @@ sealed partial class App : Application
         });
 
         // Services
+        services.AddSingleton<IDisplayRequestService, DisplayRequestService>();
         services.AddSingleton<IVlcDialogService, VlcDialogService>();
         services.AddSingleton<INavigationService, NavigationService>(_ => new NavigationService(
             new KeyValuePair<Type, Type>(typeof(HomePageViewModel), typeof(HomePage)),
@@ -294,6 +311,7 @@ sealed partial class App : Application
         try
         {
             _logger.LogInformation("Application is suspending.");
+            _services.GetRequiredService<IDisplayRequestService>().ReleaseAll();
             var tasks = WeakReferenceMessenger.Default.Send<SuspendingMessage>().Responses.ToList();
             if (_telemetryService.IsEnabled)
             {

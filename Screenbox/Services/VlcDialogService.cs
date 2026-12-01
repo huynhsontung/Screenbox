@@ -8,6 +8,7 @@ using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
 using Screenbox.Dialogs;
+using Screenbox.Helpers;
 using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Services;
@@ -98,6 +99,7 @@ public sealed class VlcDialogService : IVlcDialogService
             SecondaryButtonText = secondActionText,
             DefaultButton = ContentDialogButton.None
         };
+        FocusRetentionHelper.Attach(questionDialog);
 
         ContentDialogResult dialogResult;
         try

@@ -72,7 +72,10 @@
                 </flyouts:MediaMenuFlyout.AdditionalItems>
             </flyouts:MediaMenuFlyout>
 
-            <MenuFlyout x:Key="OpenFlyout" Placement="{x:Bind helpers:GlobalizationHelper.MirrorWhenRightToLeft(primitives:FlyoutPlacementMode.BottomEdgeAlignedRight)}">
+            <MenuFlyout
+                x:Key="OpenFlyout"
+                helpers:FocusRetentionHelper.IsEnabled="True"
+                Placement="{x:Bind helpers:GlobalizationHelper.MirrorWhenRightToLeft(primitives:FlyoutPlacementMode.BottomEdgeAlignedRight)}">
                 <MenuFlyoutItem
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemFileKey}"
                     Command="{x:Bind Common.OpenFilesCommand}"
@@ -115,7 +118,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}">
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
             <TextBlock
                 x:Name="HeaderText"
                 Style="{StaticResource TitleMediumTextBlockStyle}"
@@ -154,7 +157,7 @@
             x:Name="RecentSubHeaderGrid"
             Grid.Row="1"
             MinHeight="48"
-            Padding="{StaticResource ContentPagePadding}">
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
             <TextBlock
                 x:Name="GridViewHeaderText"
                 VerticalAlignment="Center"
@@ -181,11 +184,11 @@
             x:Name="RecentFilesGridView"
             Grid.Row="2"
             Margin="0,16,0,0"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
-            ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+            ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
             ItemTemplateSelector="{StaticResource RecentItemTemplateSelector}"
             ItemsSource="{x:Bind ViewModel.Recent}"
             KeyboardAcceleratorPlacementMode="Hidden"
@@ -215,7 +218,7 @@
             x:Name="WelcomeViewer"
             Grid.Row="2"
             Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             HorizontalScrollBarVisibility="Disabled"
             HorizontalScrollMode="Disabled"
             VerticalScrollBarVisibility="Auto"
@@ -271,11 +274,7 @@
                         <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="HeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="HeaderOpenButtonText.Visibility" Value="Collapsed" />
-                        <Setter Target="RecentSubHeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="RecentFilesGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="WelcomeViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="WelcomePanelIcon.Margin" Value="0,0,-16,0" />
                         <Setter Target="WelcomePanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
                     </VisualState.Setters>

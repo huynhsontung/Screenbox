@@ -19,6 +19,7 @@ public sealed partial class CreatePlaylistDialog : ContentDialog
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
+        FocusRetentionHelper.Attach(this, PlaylistNameTextBox);
     }
 
     public static async Task<string?> GetPlaylistNameAsync()

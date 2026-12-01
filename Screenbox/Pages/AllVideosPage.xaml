@@ -45,10 +45,10 @@
         <GridView
             x:Name="VideosGridView"
             Margin="{StaticResource TopLargeMargin}"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
             IsItemClickEnabled="True"
-            ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+            ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
             ItemTemplate="{StaticResource WideMediaGridViewItemTemplate}"
             ItemsSource="{x:Bind ViewModel.Videos}"
             SelectionMode="None">
@@ -64,21 +64,6 @@
                 <behaviors:ThumbnailGridViewBehavior />
             </interactivity:Interaction.Behaviors>
         </GridView>
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="NavigationViewStates">
-                <VisualState x:Name="Expanded" />
-                <VisualState x:Name="Compact" />
-                <VisualState x:Name="Minimal">
-                    <VisualState.StateTriggers>
-                        <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="VideosGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>
 

@@ -64,7 +64,7 @@
         <Button
             x:Name="ShufflePlayButton"
             Grid.Row="0"
-            Margin="{StaticResource ContentPagePadding}"
+            Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             AccessKey="{x:Bind strings:KeyboardResources.CommandShuffleAndPlayKey}"
             AutomationProperties.Name="{x:Bind strings:Resources.ShuffleAndPlay}"
             Command="{x:Bind ViewModel.ShuffleAndPlayCommand}"
@@ -82,7 +82,7 @@
         <StackPanel
             x:Name="HeaderActionsPanel"
             Grid.Row="0"
-            Margin="{StaticResource ContentPagePadding}"
+            Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             HorizontalAlignment="Right"
             Orientation="Horizontal"
             Spacing="8">
@@ -93,7 +93,10 @@
                 Background="Transparent"
                 BorderBrush="Transparent">
                 <muxc:DropDownButton.Flyout>
-                    <MenuFlyout x:Name="SortByFlyout" Placement="BottomEdgeAlignedRight">
+                    <MenuFlyout
+                        x:Name="SortByFlyout"
+                        helpers:FocusRetentionHelper.IsEnabled="True"
+                        Placement="BottomEdgeAlignedRight">
                         <muxc:RadioMenuFlyoutItem
                             Command="{x:Bind ViewModel.SetSortByCommand}"
                             CommandParameter="{x:Bind enums:AlbumSortOrder.Title}"
@@ -134,7 +137,10 @@
                 Background="Transparent"
                 BorderBrush="Transparent">
                 <muxc:DropDownButton.Flyout>
-                    <MenuFlyout x:Name="GenreFlyout" Placement="BottomEdgeAlignedRight" />
+                    <MenuFlyout
+                        x:Name="GenreFlyout"
+                        helpers:FocusRetentionHelper.IsEnabled="True"
+                        Placement="BottomEdgeAlignedRight" />
                 </muxc:DropDownButton.Flyout>
                 <StackPanel Orientation="Horizontal">
                     <FontIcon Margin="0,0,8,0" Glyph="&#xE71C;" />
@@ -159,12 +165,12 @@
             <SemanticZoom.ZoomedInView>
                 <GridView
                     x:Name="AlbumGridView"
-                    Padding="{StaticResource GridViewContentPagePadding}"
+                    Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
                     ui:ListViewExtensions.Command="{x:Bind Common.OpenAlbumCommand}"
                     ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                     ContainerContentChanging="{x:Bind ViewModel.OnContainerContentChanging}"
                     IsItemClickEnabled="True"
-                    ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+                    ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
                     ItemTemplate="{StaticResource AlbumGridViewItemTemplate}"
                     ItemsSource="{x:Bind AlbumsSource.View}"
                     Loaded="AlbumGridView_OnLoaded"
@@ -190,7 +196,7 @@
                 <GridView
                     x:Name="GroupOverview"
                     Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-                    Padding="{StaticResource ContentPagePadding}"
+                    Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
@@ -222,12 +228,8 @@
                         <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="ShufflePlayButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="HeaderActionsPanel.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="SortByText.Visibility" Value="Collapsed" />
                         <Setter Target="GenreText.Visibility" Value="Collapsed" />
-                        <Setter Target="AlbumGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="GroupOverview.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

@@ -7,6 +7,7 @@ using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
+using Screenbox.Helpers;
 using Windows.Storage;
 using Windows.System;
 
@@ -33,9 +34,10 @@ internal sealed partial class OpenWithCommand : IRelayCommand<MediaViewModel>
     /// <inheritdoc/>
     public bool CanExecute(MediaViewModel? parameter)
     {
-        return parameter?.Source is IFileMediaSource
+        return !DeviceInfoHelper.IsXbox &&
+            (parameter?.Source is IFileMediaSource
             || (parameter?.IsFromLibrary == true
-            && _asyncCommand.CanExecute(parameter));
+            && _asyncCommand.CanExecute(parameter)));
     }
 
     /// <inheritdoc/>

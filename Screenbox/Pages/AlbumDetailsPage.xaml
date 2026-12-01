@@ -63,7 +63,7 @@
             x:Name="Header"
             Grid.Row="0"
             Margin="0,0,0,-80"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             Canvas.ZIndex="1">
             <!--  To prevent the background border from appearing squashed after scaling, use a rectangle instead of a border to increase the Y radius.  -->
             <Rectangle
@@ -199,13 +199,13 @@
         <ListView
             x:Name="ItemList"
             Grid.Row="1"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             IsItemClickEnabled="True"
             ItemsSource="{x:Bind ViewModel.SortedItems}"
             SelectionMode="None"
-            Style="{StaticResource MediaListViewStyle}">
+            Style="{x:Bind Common.MediaListViewStyle, Mode=OneWay}">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <controls:MediaListViewItem
@@ -246,13 +246,23 @@
                     <VisualState.Setters>
                         <!--<Setter Target="BackgroundHost.Margin" Value="0,-136,0,0" />-->
                         <Setter Target="Header.Margin" Value="0,0,0,-48" />
-                        <Setter Target="Header.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="CoverArt.Width" Value="160" />
                         <Setter Target="CoverArt.Height" Value="160" />
                         <Setter Target="CoverArtIcon.FontSize" Value="52" />
                         <Setter Target="SubtitleText.FontSize" Value="{StaticResource BodyTextBlockFontSize}" />
-                        <Setter Target="ItemList.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="ListHeaderPadding.Height" Value="72" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+
+            <VisualStateGroup x:Name="DisplayScaleStates">
+                <VisualState x:Name="Desktop" />
+                <VisualState x:Name="TenFoot">
+                    <VisualState.StateTriggers>
+                        <StateTrigger IsActive="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="BackgroundAcrylic.Fill" Value="{ThemeResource TvShellSurfaceBrush}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

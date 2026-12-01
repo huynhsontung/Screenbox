@@ -39,7 +39,7 @@
             <muxc:NavigationView.PaneHeader>
                 <TextBlock
                     x:Name="HeaderNavView"
-                    Margin="56,0,16,0"
+                    Margin="{x:Bind Common.EffectiveHeaderNavViewMargin, Mode=OneWay}"
                     Style="{StaticResource TitleMediumTextBlockStyle}"
                     Text="{x:Bind strings:Resources.Videos}" />
             </muxc:NavigationView.PaneHeader>
@@ -62,7 +62,7 @@
             <muxc:NavigationView.PaneFooter>
                 <Button
                     x:Name="HeaderAddFolderButton"
-                    Margin="{StaticResource ContentPagePadding}"
+                    Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
                     VerticalAlignment="Top"
                     AccessKey="{x:Bind strings:KeyboardResources.CommandAddFolderKey}"
                     AutomationProperties.Name="{x:Bind strings:Resources.AddFolder}"
@@ -95,7 +95,7 @@
                 <muxc:BreadcrumbBar
                     x:Name="BreadcrumbBar"
                     Grid.Row="0"
-                    Margin="{StaticResource ContentPagePadding}"
+                    Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
                     ItemsSource="{x:Bind ViewModel.Breadcrumbs}" />
 
                 <Frame
@@ -109,7 +109,7 @@
                     Grid.Row="0"
                     Grid.RowSpan="2"
                     Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-                    Padding="{StaticResource ContentPagePadding}"
+                    Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
                     HorizontalScrollBarVisibility="Disabled"
                     HorizontalScrollMode="Disabled"
                     VerticalScrollBarVisibility="Auto"
@@ -185,11 +185,7 @@
                         <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="HeaderNavView.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="HeaderAddFolderButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="HeaderAddFolderButtonText.Visibility" Value="Collapsed" />
-                        <Setter Target="BreadcrumbBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="NoVideosViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="NoVideosPanelIcon.Margin" Value="0,0,0,0" />
                         <Setter Target="NoVideosPanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
                     </VisualState.Setters>

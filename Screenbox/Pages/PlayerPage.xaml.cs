@@ -4,16 +4,20 @@ using System.Globalization;
 using System.Threading;
 using CommunityToolkit.Diagnostics;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
 using Screenbox.Controls;
 using Screenbox.Converters;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.System;
+using Windows.UI;
 using Windows.UI.Core;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
@@ -29,18 +33,23 @@ namespace Screenbox.Pages;
 /// <summary>
 /// An empty page that can be used on its own or navigated to within a Frame.
 /// </summary>
-public sealed partial class PlayerPage : Page
+public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMessage>
 {
     internal PlayerPageViewModel ViewModel => (PlayerPageViewModel)DataContext;
+
+    internal CommonViewModel Common { get; }
 
     private static readonly bool _isArabicLanguage = CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "ar";
 
     private readonly DispatcherQueueTimer _delayFlyoutOpenTimer;
+    private readonly AccessibilitySettings _accessibilitySettings = new();
+    private SolidColorBrush? _transparentBrush;
     private CancellationTokenSource? _animationCancellationTokenSource;
     private bool _startup;
 
     public PlayerPage()
     {
+        Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         this.InitializeComponent();
         DataContext = Ioc.Default.GetRequiredService<PlayerPageViewModel>();
         _delayFlyoutOpenTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -51,11 +60,19 @@ public sealed partial class PlayerPage : Page
         ViewModel.PropertyChanged += ViewModelOnPropertyChanged;
         AlbumArtImage.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, AlbumArtImageOnSourceChanged);
         LayoutRoot.ActualThemeChanged += OnActualThemeChanged;
+        WeakReferenceMessenger.Default.Register(this);
+    }
+
+    public void Receive(TenFootModeChangedMessage message)
+    {
+        UpdateBackgroundAcrylicOpacity(ActualTheme);
+        UpdateTenFootSurfaces();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         UpdateBackgroundAcrylicOpacity(ActualTheme);
+        UpdateTenFootSurfaces();
 
         // DO NOT SET CONTENT VISUAL STATE HERE
         // It will cause element theme to not propagate correctly
@@ -175,6 +192,7 @@ public sealed partial class PlayerPage : Page
 
         if (expanding || collapsing) PlayerControls.FocusFirstButton();
         UpdateRootTheme();
+        UpdateTenFootSurfaces();
     }
 
     private void ViewModelOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -327,11 +345,14 @@ public sealed partial class PlayerPage : Page
 
         // Update lively options button visibility
         // TODO: Use XAML visual state to encode this logic
-        LivelyOptionsButton.Visibility = ViewModel.PlayerVisibility == PlayerVisibilityState.Visible &&
+        LivelyOptionsButton.Visibility = !DeviceInfoHelper.IsXbox &&
+                                         ViewModel.PlayerVisibility == PlayerVisibilityState.Visible &&
                                          ViewModel.ViewMode != WindowViewMode.Compact &&
                                          ViewModel.AudioOnly
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        UpdateTenFootSurfaces();
     }
 
     private void UpdatePreviewType()
@@ -381,6 +402,7 @@ public sealed partial class PlayerPage : Page
         LayoutRoot.RequestedTheme = !ViewModel.AudioOnly && ViewModel.PlayerVisibility == PlayerVisibilityState.Visible
             ? ElementTheme.Dark
             : ElementTheme.Default;
+        UpdateTenFootSurfaces();
     }
 
     private void PlayQueueFlyout_OnOpening(object sender, object e)
@@ -399,12 +421,118 @@ public sealed partial class PlayerPage : Page
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
         UpdateBackgroundAcrylicOpacity(ActualTheme);
+        UpdateTenFootSurfaces();
     }
 
     private void UpdateBackgroundAcrylicOpacity(ElementTheme theme)
     {
         // Set in code due to XAML compiler not setting it in Release
         BackgroundAcrylicBrush.TintLuminosityOpacity = theme == ElementTheme.Light ? 0.5 : 0.4;
+        BackgroundAcrylicBrush.AlwaysUseFallback = Common.IsTenFootEnabled;
+        if (Common.IsTenFootEnabled)
+        {
+            BackgroundAcrylicBrush.FallbackColor = Application.Current.Resources.TryGetValue("TvPlayerBackgroundFallbackColor", out object? tvColor) && tvColor is Windows.UI.Color color
+                ? color
+                : theme == ElementTheme.Light
+                    ? Windows.UI.Color.FromArgb(0xFF, 0xE2, 0xE2, 0xE8)
+                    : Windows.UI.Color.FromArgb(0xFF, 0x18, 0x18, 0x1B);
+        }
+        else if (Resources.TryGetValue("BackgroundAcrylicTintFallbackColor", out object? fallbackObj) && fallbackObj is Windows.UI.Color defaultColor)
+        {
+            BackgroundAcrylicBrush.FallbackColor = defaultColor;
+        }
+    }
+
+    private void UpdateTenFootSurfaces()
+    {
+        PlayerControls.Padding = ViewModel.PlayerVisibility != PlayerVisibilityState.Visible
+            ? new Thickness(0)
+            : ViewModel.ViewMode switch
+            {
+                WindowViewMode.Compact => new Thickness(0, 4, 0, 0),
+                _ when Common.IsTenFootEnabled => new Thickness(32, 20, 32, 24),
+                WindowViewMode.FullScreen => new Thickness(20),
+                _ => new Thickness(6, 20, 6, 12)
+            };
+
+        bool isHighContrast = _accessibilitySettings.HighContrast;
+        ElementTheme effectiveTheme = LayoutRoot.ActualTheme;
+
+        if (ViewModel.PlayerVisibility != PlayerVisibilityState.Visible)
+        {
+            string backgroundKey = Common.IsTenFootEnabled
+                ? "TvCardSurfaceBrush"
+                : "AcrylicInAppFillColorDefaultBrush";
+            if (ResolveThemeBrush(Application.Current.Resources, backgroundKey, effectiveTheme, isHighContrast) is { } backgroundBrush)
+            {
+                LayoutRoot.Background = backgroundBrush;
+            }
+        }
+        else
+        {
+            LayoutRoot.ClearValue(Panel.BackgroundProperty);
+        }
+
+        bool isAudioOnlyWithoutVisualizer = ViewModel.AudioOnly &&
+                                            (!ViewModel.ShowVisualizer ||
+                                             ViewModel.PlayerVisibility != PlayerVisibilityState.Visible ||
+                                             ViewModel.ViewMode == WindowViewMode.Compact);
+        if (isAudioOnlyWithoutVisualizer)
+        {
+            PlayerTitleBar.Background = _transparentBrush ??= new SolidColorBrush(Colors.Transparent);
+        }
+        else if (Common.IsTenFootEnabled)
+        {
+            if (ResolveThemeBrush(Application.Current.Resources, "TvTopScrimBrush", effectiveTheme, isHighContrast) is { } topScrimBrush)
+            {
+                PlayerTitleBar.Background = topScrimBrush;
+            }
+        }
+        else if (ResolveThemeBrush(Resources, "PlayerTitleBarBackgroundBrush", effectiveTheme, isHighContrast) is { } titleBarBrush)
+        {
+            PlayerTitleBar.Background = titleBarBrush;
+        }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ResourceDictionary))]
+    [DynamicWindowsRuntimeCast(typeof(Brush))]
+    private static Brush? ResolveThemeBrush(ResourceDictionary resources, string key, ElementTheme actualTheme, bool isHighContrast)
+    {
+        string themeKey = isHighContrast
+            ? "HighContrast"
+            : actualTheme == ElementTheme.Light
+                ? "Light"
+                : "Default";
+
+        if (resources.ThemeDictionaries.TryGetValue(themeKey, out object? dictObj) &&
+            dictObj is ResourceDictionary themeDict &&
+            themeDict.TryGetValue(key, out object? themedBrushObj) &&
+            themedBrushObj is Brush themedBrush)
+        {
+            return themedBrush;
+        }
+
+        if (!isHighContrast &&
+            actualTheme != ElementTheme.Light &&
+            resources.ThemeDictionaries.TryGetValue("Dark", out object? darkDictObj) &&
+            darkDictObj is ResourceDictionary darkDict &&
+            darkDict.TryGetValue(key, out object? darkBrushObj) &&
+            darkBrushObj is Brush darkBrush)
+        {
+            return darkBrush;
+        }
+
+        foreach (ResourceDictionary merged in resources.MergedDictionaries)
+        {
+            if (ResolveThemeBrush(merged, key, actualTheme, isHighContrast) is { } mergedBrush)
+            {
+                return mergedBrush;
+            }
+        }
+
+        return resources.TryGetValue(key, out object? fallbackObj) && fallbackObj is Brush fallbackBrush
+            ? fallbackBrush
+            : null;
     }
 
     private void PlayQueueButton_OnDragEnter(object sender, DragEventArgs e)
@@ -513,6 +641,9 @@ public sealed partial class PlayerPage : Page
 
     private void WindowResizeKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (DeviceInfoHelper.IsXbox)
+            return;
+
         var boundsRect = Window.Current.CoreWindow.Bounds;
 
         ViewModel.HandleResizeKey(args.KeyboardAccelerator.Key, args.KeyboardAccelerator.Modifiers, new Size(boundsRect.Width, boundsRect.Height));

@@ -247,6 +247,8 @@ public sealed class VlcMediaPlayer : IMediaPlayer
                 _updateMediaProperties = true;
             }
 
+            NaturalVideoWidth = 0;
+            NaturalVideoHeight = 0;
             PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(value, oldValue));
         }
     }

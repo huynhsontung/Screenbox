@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Core.ViewModels;
+using Screenbox.Helpers;
 using Windows.UI.Xaml;
 using Windows.Globalization;
 using Windows.UI.Xaml.Controls;
@@ -53,8 +54,11 @@ public sealed partial class SettingsPage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadLibraryLocations();
-        await ViewModel.LoadFrameCaptureFolderAsync();
-        await AudioVisualSelector.ViewModel.InitializeVisualizers();
+        if (DeviceInfoHelper.IsDesktop)
+        {
+            await ViewModel.LoadFrameCaptureFolderAsync();
+            await AudioVisualSelector.ViewModel.InitializeVisualizers();
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)

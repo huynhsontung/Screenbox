@@ -28,11 +28,7 @@
             AcceptsReturn="False"
             IsSpellCheckEnabled="False"
             PlaceholderText="{x:Bind OptionTextBoxPlaceholder}"
-            Text="{x:Bind Options, Mode=TwoWay}">
-            <interactivity:Interaction.Behaviors>
-                <behaviors:AutoFocusBehavior />
-            </interactivity:Interaction.Behaviors>
-        </TextBox>
+            Text="{x:Bind Options, Mode=TwoWay}" />
         <StackPanel Orientation="Vertical" Visibility="Collapsed">
             <TextBlock
                 Margin="0,0,0,6"

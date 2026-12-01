@@ -24,14 +24,14 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}">
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
             <TextBlock Style="{StaticResource TitleMediumTextBlockStyle}" Text="{x:Bind helpers:ItemLabelHelper.GetValueOrFallback(ViewModel.TitleText, strings:Resources.Network), Mode=OneWay}" />
         </Grid>
 
         <muxc:BreadcrumbBar
             x:Name="BreadcrumbBar"
             Grid.Row="1"
-            Margin="{StaticResource ContentPagePadding}"
+            Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             AccessKey="{x:Bind strings:KeyboardResources.CommandBreadcrumbBarKey}"
             ItemClicked="BreadcrumbBar_OnItemClicked"
             ItemsSource="{x:Bind ViewModel.Breadcrumbs}"
@@ -47,7 +47,7 @@
             x:Name="NoNetworkDriveViewer"
             Grid.Row="2"
             Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             HorizontalScrollBarVisibility="Disabled"
             HorizontalScrollMode="Disabled"
             VerticalScrollBarVisibility="Auto"
@@ -78,9 +78,6 @@
                         <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="HeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="BreadcrumbBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="NoNetworkDriveViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="NoNetworkDrivePanelIcon.Margin" Value="0,0,0,0" />
                         <Setter Target="NoNetworkDrivePanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
                     </VisualState.Setters>

@@ -560,6 +560,7 @@
                     <Button.Flyout>
                         <Flyout
                             x:Name="PlayQueueFlyout"
+                            helpers:FocusRetentionHelper.IsEnabled="True"
                             Opened="PlayQueueFlyout_OnOpened"
                             Opening="PlayQueueFlyout_OnOpening"
                             Placement="BottomEdgeAlignedLeft">
@@ -622,7 +623,7 @@
                         FontSize="20"
                         Glyph="{StaticResource MusicVisualizerGlyph}" />
                     <Button.Flyout>
-                        <Flyout>
+                        <Flyout helpers:FocusRetentionHelper.IsEnabled="True">
                             <Flyout.FlyoutPresenterStyle>
                                 <Style BasedOn="{StaticResource DefaultFlyoutPresenterStyle}" TargetType="FlyoutPresenter">
                                     <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorBaseBrush}" />
@@ -813,6 +814,29 @@
                 <VisualState x:Name="AudioPreview">
                     <VisualState.Setters>
                         <Setter Target="FirstColumn.Width" Value="109" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+
+            <VisualStateGroup x:Name="DisplayScaleStates">
+                <VisualState x:Name="Desktop" />
+                <VisualState x:Name="TenFoot">
+                    <VisualState.StateTriggers>
+                        <StateTrigger IsActive="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="PlayerTitleBar.Padding" Value="32,24,32,0" />
+                        <Setter Target="PlayerControlsBackground.Background" Value="{ThemeResource TvBottomScrimBrush}" />
+                        <Setter Target="StatusMessage.Margin" Value="32,24" />
+                        <Setter Target="StatusMessage.Background" Value="{ThemeResource TvCardSurfaceBrush}" />
+                        <Setter Target="StatusMessage.BorderBrush" Value="{ThemeResource TvCardBorderBrush}" />
+                        <Setter Target="StatusMessage.BorderThickness" Value="1" />
+                        <Setter Target="StatusBadgeBorder.Margin" Value="32,24" />
+                        <Setter Target="StatusBadgeBorder.Background" Value="{ThemeResource TvCardSurfaceBrush}" />
+                        <Setter Target="StatusBadgeBorder.BorderBrush" Value="{ThemeResource TvCardBorderBrush}" />
+                        <Setter Target="StatusBadgeBorder.BorderThickness" Value="1" />
+                        <Setter Target="NotificationView.Margin" Value="32,0,32,24" />
+                        <Setter Target="AlbumArtPanel.Margin" Value="48,0,0,0" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

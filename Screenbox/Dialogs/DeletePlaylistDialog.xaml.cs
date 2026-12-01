@@ -18,5 +18,6 @@ public sealed partial class DeletePlaylistDialog : ContentDialog
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
         PlaylistName = playlistName;
+        FocusRetentionHelper.Attach(this);
     }
 }

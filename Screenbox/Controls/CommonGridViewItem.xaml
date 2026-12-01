@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     x:Class="Screenbox.Controls.CommonGridViewItem"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -11,124 +11,167 @@
     d:DesignWidth="400"
     mc:Ignorable="d">
 
-    <Grid
-        Padding="4"
-        Background="Transparent"
-        RowSpacing="4">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
+    <Grid>
         <Grid
-            Grid.Row="0"
-            Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
-            BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
+            x:Name="RootGrid"
+            Padding="4"
+            Background="Transparent"
+            BorderBrush="Transparent"
             BorderThickness="1"
-            CornerRadius="{x:Bind CornerRadius}"
-            FlowDirection="LeftToRight"
-            IsHitTestVisible="False">
-            <Grid.Background>
-                <ImageBrush
-                    x:Name="ThumbnailImage"
-                    ImageSource="{x:Bind ThumbnailSource, Mode=OneWay}"
-                    Stretch="UniformToFill" />
-            </Grid.Background>
-            <Border
-                Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
+            RowSpacing="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid
+                x:Name="ThumbnailGrid"
+                Grid.Row="0"
+                Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
+                BorderThickness="1"
                 CornerRadius="{x:Bind CornerRadius}"
-                Visibility="{x:Bind ThumbnailSource, Converter={StaticResource EmptyObjectToVisibilityConverter}, ConverterParameter=true, Mode=OneWay}">
-                <IconSourceElement
-                    x:Name="PlaceholderIcon"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    IconSource="{x:Bind PlaceholderIconSource, Mode=OneWay}" />
+                FlowDirection="LeftToRight"
+                IsHitTestVisible="False">
+                <Grid.Background>
+                    <ImageBrush
+                        x:Name="ThumbnailImage"
+                        ImageSource="{x:Bind ThumbnailSource, Mode=OneWay}"
+                        Stretch="UniformToFill" />
+                </Grid.Background>
+                <Border
+                    Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
+                    CornerRadius="{x:Bind CornerRadius}"
+                    Visibility="{x:Bind ThumbnailSource, Converter={StaticResource EmptyObjectToVisibilityConverter}, ConverterParameter=true, Mode=OneWay}">
+                    <IconSourceElement
+                        x:Name="PlaceholderIcon"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        IconSource="{x:Bind PlaceholderIconSource, Mode=OneWay}" />
+                </Border>
+            </Grid>
+
+            <Border
+                x:Name="IsPlayingIcon"
+                Grid.Row="0"
+                Width="40"
+                Height="40"
+                Margin="8"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                BackgroundSizing="OuterBorderEdge"
+                BorderBrush="{ThemeResource ControlElevationBorderBrush}"
+                BorderThickness="{StaticResource ButtonBorderThemeThickness}"
+                CornerRadius="{StaticResource CircularCornerRadius}"
+                Visibility="{x:Bind IsPlaying, Mode=OneWay}">
+                <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource PauseGlyph}" />
             </Border>
+            <Button
+                x:Name="PlayButton"
+                Grid.Row="0"
+                Width="40"
+                Height="40"
+                Margin="8"
+                Padding="0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Command="{x:Bind PlayCommand, Mode=OneWay}"
+                CommandParameter="{x:Bind PlayCommandParameter, Mode=OneWay}"
+                CornerRadius="{StaticResource CircularCornerRadius}"
+                Opacity="0"
+                Style="{StaticResource AccentButtonStyle}"
+                Visibility="{x:Bind CanPlay, Mode=OneWay}">
+                <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(IsPlaying), Mode=OneWay}" />
+            </Button>
+
+            <!--
+                This simulates the maximum amount of vertical space the text can occupy.
+                Otherwise, on certain conditions, making the text larger can cause it to be cut off.
+            -->
+            <StackPanel
+                Grid.Row="1"
+                Padding="4,0"
+                IsHitTestVisible="False"
+                Opacity="0">
+                <TextBlock
+                    x:Name="TitleSpacerText"
+                    AutomationProperties.AccessibilityView="Raw"
+                    FontSize="{StaticResource BodyTextBlockFontSize}"
+                    LineHeight="20"
+                    Text="&#x0A;" />
+                <TextBlock
+                    x:Name="CaptionSpacerText"
+                    AutomationProperties.AccessibilityView="Raw"
+                    FontSize="{StaticResource CaptionTextBlockFontSize}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Padding="4,0">
+                <TextBlock
+                    x:Name="TitleText"
+                    HorizontalTextAlignment="{x:Bind HorizontalTextAlignment}"
+                    LineHeight="20"
+                    MaxLines="2"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Text="{x:Bind Title, Mode=OneWay}">
+                    <interactivity:Interaction.Behaviors>
+                        <behaviors:OverflowTextToolTipBehavior />
+                    </interactivity:Interaction.Behaviors>
+                </TextBlock>
+                <TextBlock
+                    x:Name="CaptionText"
+                    Grid.Row="1"
+                    HorizontalTextAlignment="{x:Bind HorizontalTextAlignment}"
+                    Opacity="{ThemeResource TextFillColorTertiaryOpacity}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind Caption, Mode=OneWay}"
+                    TextWrapping="NoWrap">
+                    <interactivity:Interaction.Behaviors>
+                        <behaviors:OverflowTextToolTipBehavior />
+                    </interactivity:Interaction.Behaviors>
+                </TextBlock>
+            </StackPanel>
+
         </Grid>
 
         <Border
-            x:Name="IsPlayingIcon"
-            Grid.Row="0"
-            Width="40"
-            Height="40"
-            Margin="8"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Bottom"
-            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
-            BackgroundSizing="OuterBorderEdge"
-            BorderBrush="{ThemeResource ControlElevationBorderBrush}"
-            BorderThickness="{StaticResource ButtonBorderThemeThickness}"
-            CornerRadius="{StaticResource CircularCornerRadius}"
-            Visibility="{x:Bind IsPlaying, Mode=OneWay}">
-            <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource PauseGlyph}" />
-        </Border>
-        <Button
-            x:Name="PlayButton"
-            Grid.Row="0"
-            Width="40"
-            Height="40"
-            Margin="8"
-            Padding="0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Bottom"
-            Command="{x:Bind PlayCommand, Mode=OneWay}"
-            CommandParameter="{x:Bind PlayCommandParameter, Mode=OneWay}"
-            CornerRadius="{StaticResource CircularCornerRadius}"
-            Opacity="0"
-            Style="{StaticResource AccentButtonStyle}"
-            Visibility="{x:Bind CanPlay, Mode=OneWay}">
-            <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(IsPlaying), Mode=OneWay}" />
-        </Button>
-
-        <!--
-            This simulates the maximum amount of vertical space the text can occupy.
-            Otherwise, on certain conditions, making the text larger can cause it to be cut off.
-        -->
-        <StackPanel
-            Grid.Row="1"
-            Padding="4,0"
+            x:Name="TenFootFocusHighlight"
+            BorderBrush="{ThemeResource TvFocusPrimaryBrush}"
+            BorderThickness="2"
+            CornerRadius="8"
             IsHitTestVisible="False"
-            Opacity="0">
-            <TextBlock
-                AutomationProperties.AccessibilityView="Raw"
-                FontSize="{StaticResource BodyTextBlockFontSize}"
-                LineHeight="20"
-                Text="&#x0A;" />
-            <TextBlock AutomationProperties.AccessibilityView="Raw" FontSize="{StaticResource CaptionTextBlockFontSize}" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="1" Padding="4,0">
-            <TextBlock
-                x:Name="TitleText"
-                HorizontalTextAlignment="{x:Bind HorizontalTextAlignment}"
-                LineHeight="20"
-                MaxLines="2"
-                Style="{StaticResource BodyStrongTextBlockStyle}"
-                Text="{x:Bind Title, Mode=OneWay}">
-                <interactivity:Interaction.Behaviors>
-                    <behaviors:OverflowTextToolTipBehavior />
-                </interactivity:Interaction.Behaviors>
-            </TextBlock>
-            <TextBlock
-                x:Name="CaptionText"
-                Grid.Row="1"
-                HorizontalTextAlignment="{x:Bind HorizontalTextAlignment}"
-                Opacity="{ThemeResource TextFillColorTertiaryOpacity}"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Text="{x:Bind Caption, Mode=OneWay}"
-                TextWrapping="NoWrap">
-                <interactivity:Interaction.Behaviors>
-                    <behaviors:OverflowTextToolTipBehavior />
-                </interactivity:Interaction.Behaviors>
-            </TextBlock>
-        </StackPanel>
+            Visibility="Collapsed" />
 
         <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="CommonStates">
+            <VisualStateGroup x:Name="CommonStates" CurrentStateChanged="CommonStates_OnCurrentStateChanged">
                 <VisualState x:Name="Normal" />
                 <VisualState x:Name="PointerOver">
                     <VisualState.Setters>
                         <Setter Target="IsPlayingIcon.Visibility" Value="Collapsed" />
                         <Setter Target="PlayButton.Opacity" Value="1" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+            <VisualStateGroup x:Name="DisplayScaleStates">
+                <VisualState x:Name="Desktop" />
+                <VisualState x:Name="TenFoot">
+                    <VisualState.StateTriggers>
+                        <StateTrigger IsActive="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="RootGrid.Padding" Value="8" />
+                        <Setter Target="RootGrid.RowSpacing" Value="8" />
+                        <Setter Target="RootGrid.Background" Value="{ThemeResource TvCardSurfaceBrush}" />
+                        <Setter Target="RootGrid.BorderBrush" Value="{ThemeResource TvCardBorderBrush}" />
+                        <Setter Target="RootGrid.CornerRadius" Value="8" />
+                        <Setter Target="IsPlayingIcon.Background" Value="{ThemeResource TvCardSurfaceBrush}" />
+                        <Setter Target="TitleText.FontSize" Value="{StaticResource TenFootCardTitleFontSize}" />
+                        <Setter Target="TitleText.LineHeight" Value="22" />
+                        <Setter Target="CaptionText.FontSize" Value="{StaticResource TenFootCardCaptionFontSize}" />
+                        <Setter Target="TitleSpacerText.FontSize" Value="{StaticResource TenFootCardTitleFontSize}" />
+                        <Setter Target="TitleSpacerText.LineHeight" Value="22" />
+                        <Setter Target="CaptionSpacerText.FontSize" Value="{StaticResource TenFootCardCaptionFontSize}" />
+                        <Setter Target="CaptionText.Opacity" Value="1" />
+                        <Setter Target="CaptionText.Foreground" Value="{ThemeResource TvTextSecondaryBrush}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

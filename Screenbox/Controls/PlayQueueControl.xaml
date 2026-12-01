@@ -129,7 +129,7 @@
                     AutomationProperties.Name="{x:Bind AddToPlaylistButtonLabel.Text}"
                     IsEnabled="{x:Bind ViewModel.HasItems, Mode=OneWay}">
                     <muxc:DropDownButton.Flyout>
-                        <MenuFlyout Placement="Bottom">
+                        <MenuFlyout helpers:FocusRetentionHelper.IsEnabled="True" Placement="Bottom">
                             <interactivity:Interaction.Behaviors>
                                 <behaviors:AddToPlaylistFlyoutBehavior DataContext="{x:Bind ViewModel.Queue.Items}" />
                             </interactivity:Interaction.Behaviors>
@@ -230,7 +230,7 @@
             ItemsSource="{x:Bind ViewModel.Queue.Items}"
             KeyboardAcceleratorPlacementMode="Hidden"
             SelectionMode="None"
-            Style="{StaticResource MediaListViewStyle}">
+            Style="{x:Bind Common.MediaListViewStyle, Mode=OneWay}">
             <ListView.Resources>
                 <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
             </ListView.Resources>

@@ -371,6 +371,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [RelayCommand]
     private async Task ToggleCompactLayoutAsync()
     {
+        if (SystemInformation.IsXbox) return;
         if (IsCompact)
         {
             await _windowService.TryExitCompactLayoutAsync();
@@ -389,7 +390,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [RelayCommand]
     private void ToggleFullscreen()
     {
-        if (IsCompact) return;
+        if (SystemInformation.IsXbox || IsCompact) return;
         if (IsFullscreen)
         {
             _windowService.ExitFullScreen();
@@ -420,6 +421,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [RelayCommand(CanExecute = nameof(HasVideo))]
     private async Task SaveSnapshotAsync()
     {
+        if (SystemInformation.IsXbox) return;
         if (MediaPlayer?.PlaybackState is not (MediaPlaybackState.Paused or MediaPlaybackState.Playing)) return;
         try
         {

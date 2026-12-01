@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +19,7 @@ namespace Screenbox.Core.ViewModels;
 
 public sealed partial class CommonViewModel : ObservableRecipient,
     IRecipient<SettingChangedMessage<PlayerSettingsContext, bool>>,
+    IRecipient<TenFootModeChangedMessage>,
     IRecipient<PropertyChangedMessage<NavigationViewDisplayMode>>,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>
 {
@@ -25,7 +27,14 @@ public sealed partial class CommonViewModel : ObservableRecipient,
 
     public bool IsAdvancedModeEnabled => _playerSettings.AdvancedMode;
 
+    [ObservableProperty] public partial bool IsTenFootEnabled { get; set; }
     [ObservableProperty] public partial NavigationViewDisplayMode NavigationViewDisplayMode { get; set; }
+    [ObservableProperty] public partial Thickness EffectiveContentPagePadding { get; set; }
+    [ObservableProperty] public partial Thickness EffectiveGridViewPagePadding { get; set; }
+    [ObservableProperty] public partial Thickness EffectiveHeaderNavViewMargin { get; set; }
+    [ObservableProperty] public partial Thickness MainContentGridPadding { get; set; }
+    [ObservableProperty] public partial Style? GridViewItemContainerStyle { get; set; }
+    [ObservableProperty] public partial Style? MediaListViewStyle { get; set; }
     [ObservableProperty] public partial Thickness ScrollBarMargin { get; set; }
     [ObservableProperty] public partial Thickness FooterBottomPaddingMargin { get; set; }
     [ObservableProperty] public partial double FooterBottomPaddingHeight { get; set; }
@@ -37,6 +46,7 @@ public sealed partial class CommonViewModel : ObservableRecipient,
     private readonly IQueueService _queueService;
     private readonly PlaylistsContext _playlistsContext;
     private readonly Dictionary<string, object> _pageStates;
+    private PlayerVisibilityState _playerVisibilityState = PlayerVisibilityState.Hidden;
 
     public CommonViewModel(INavigationService navigationService,
         IFilesService filesService,
@@ -51,11 +61,20 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         _generalSettings = generalSettings;
         _queueService = queueService;
         _playlistsContext = playlistsContext;
-        NavigationViewDisplayMode = Messenger.Send<NavigationViewDisplayModeRequestMessage>();
+
+        var displayModeRequest = Messenger.Send<NavigationViewDisplayModeRequestMessage>();
+        NavigationViewDisplayMode = displayModeRequest.HasReceivedResponse
+            ? displayModeRequest.Response
+            : NavigationViewDisplayMode.Expanded;
+        IsTenFootEnabled = _generalSettings.UseTenFootUi;
+        UpdateLayoutMetrics();
+        UpdateFooterMetrics();
+
         NavigationStates = new Dictionary<Type, string>();
         _pageStates = new Dictionary<string, object>();
 
         Messenger.Register<SettingChangedMessage<PlayerSettingsContext, bool>>(this);
+        Messenger.Register<TenFootModeChangedMessage>(this);
         Messenger.Register<PropertyChangedMessage<NavigationViewDisplayMode>>(this);
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
     }
@@ -68,6 +87,11 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         }
     }
 
+    public void Receive(TenFootModeChangedMessage message)
+    {
+        IsTenFootEnabled = message.IsTenFootEnabled;
+    }
+
     public void Receive(PropertyChangedMessage<NavigationViewDisplayMode> message)
     {
         this.NavigationViewDisplayMode = message.NewValue;
@@ -75,17 +99,76 @@ public sealed partial class CommonViewModel : ObservableRecipient,
 
     public void Receive(PropertyChangedMessage<PlayerVisibilityState> message)
     {
-        ScrollBarMargin = message.NewValue == PlayerVisibilityState.Hidden
-            ? new Thickness(0)
-            : (Thickness)Application.Current.Resources["ContentPageScrollBarMargin"];
+        _playerVisibilityState = message.NewValue;
+        UpdateFooterMetrics();
+    }
 
-        FooterBottomPaddingMargin = message.NewValue == PlayerVisibilityState.Hidden
-            ? new Thickness(0)
-            : (Thickness)Application.Current.Resources["ContentPageBottomMargin"];
+    partial void OnIsTenFootEnabledChanged(bool value)
+    {
+        UpdateLayoutMetrics();
+        UpdateFooterMetrics();
+    }
 
-        FooterBottomPaddingHeight = message.NewValue == PlayerVisibilityState.Hidden
-            ? 0
-            : (double)Application.Current.Resources["ContentPageBottomPaddingHeight"];
+    partial void OnNavigationViewDisplayModeChanged(NavigationViewDisplayMode value)
+    {
+        UpdateLayoutMetrics();
+    }
+
+    private void UpdateLayoutMetrics()
+    {
+        bool isMinimal = NavigationViewDisplayMode == NavigationViewDisplayMode.Minimal;
+        EffectiveContentPagePadding = TenFootLayoutMetrics.GetContentPagePadding(IsTenFootEnabled, isMinimal);
+        EffectiveGridViewPagePadding = TenFootLayoutMetrics.GetGridViewPagePadding(IsTenFootEnabled, isMinimal);
+        EffectiveHeaderNavViewMargin = TenFootLayoutMetrics.GetHeaderNavViewMargin(IsTenFootEnabled, isMinimal);
+        MainContentGridPadding = TenFootLayoutMetrics.GetMainContentGridPadding(IsTenFootEnabled);
+        GridViewItemContainerStyle = GetAppResourceOrFallback<Style?>(
+            IsTenFootEnabled ? "TenFootGridViewItemMediaCardStyle" : "GridViewItemMediaCardStyle",
+            null);
+        MediaListViewStyle = GetAppResourceOrFallback<Style?>(
+            IsTenFootEnabled ? "TenFootMediaListViewStyle" : "MediaListViewStyle",
+            null);
+    }
+
+    private void UpdateFooterMetrics()
+    {
+        if (_playerVisibilityState == PlayerVisibilityState.Hidden)
+        {
+            ScrollBarMargin = new Thickness(0);
+            FooterBottomPaddingMargin = new Thickness(0);
+            FooterBottomPaddingHeight = 0;
+            return;
+        }
+
+        if (IsTenFootEnabled)
+        {
+            ScrollBarMargin = GetAppResourceOrFallback("TvSafeContentScrollBarMargin", TenFootLayoutMetrics.TvSafeScrollBarMargin);
+            FooterBottomPaddingMargin = GetAppResourceOrFallback("TvSafeContentBottomMargin", TenFootLayoutMetrics.TvSafeBottomMargin);
+            FooterBottomPaddingHeight = GetAppResourceOrFallback("TvSafeContentBottomPaddingHeight", TenFootLayoutMetrics.TvSafeBottomPaddingHeight);
+        }
+        else
+        {
+            ScrollBarMargin = GetAppResourceOrFallback("ContentPageScrollBarMargin", TenFootLayoutMetrics.DesktopScrollBarMargin);
+            FooterBottomPaddingMargin = GetAppResourceOrFallback("ContentPageBottomMargin", TenFootLayoutMetrics.DesktopBottomMargin);
+            FooterBottomPaddingHeight = GetAppResourceOrFallback("ContentPageBottomPaddingHeight", TenFootLayoutMetrics.DesktopBottomPaddingHeight);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static T GetAppResourceOrFallback<T>(string key, T fallback)
+    {
+        try
+        {
+            if (Application.Current?.Resources?.TryGetValue(key, out object? value) == true && value is T typed)
+            {
+                return typed;
+            }
+        }
+        catch (Exception)
+        {
+            // Headless unit test environment without WinUI Application instance
+        }
+
+        return fallback;
     }
 
     public void SavePageState(object state, string pageTypeName, int backStackDepth)
