@@ -23,7 +23,6 @@ using NavigationViewDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewDispl
 using NavigationViewDisplayModeChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewDisplayModeChangedEventArgs;
 using NavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
 using NavigationViewItemInvokedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewItemInvokedEventArgs;
-using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs;
 
 namespace Screenbox.Pages;
 
@@ -96,10 +95,12 @@ public sealed partial class MainPage : Page, IContentFrame
         SystemNavigationManager.GetForCurrentView().BackRequested += System_BackRequested;
         Window.Current.CoreWindow.PointerPressed += CoreWindow_PointerPressed;
         ViewModel.NavigationViewDisplayMode = (Windows.UI.Xaml.Controls.NavigationViewDisplayMode)NavView.DisplayMode;
+
         if (!ViewModel.PlayerVisible)
         {
             AppTitleBar.RefreshDragRegion();
             NavView.SelectedItem = NavView.MenuItems[0];
+            NavView_Navigate("home");
             _ = ViewModel.FetchLibraries();
         }
     }
@@ -137,19 +138,9 @@ public sealed partial class MainPage : Page, IContentFrame
         throw new Exception("Failed to load Page " + e.SourcePageType.FullName, e.Exception);
     }
 
-    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.SelectedItemContainer?.Tag is string navItemTag)
-        {
-            NavView_Navigate(navItemTag);
-        }
-    }
-
     private void NavView_OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        // SelectionChanged isn't raised when the selected item is invoked again.
-        if (args.InvokedItemContainer is { Tag: string navItemTag }
-            && Equals(sender.SelectedItem, args.InvokedItemContainer))
+        if (args.InvokedItemContainer is { Tag: string navItemTag })
         {
             NavView_Navigate(navItemTag);
         }
