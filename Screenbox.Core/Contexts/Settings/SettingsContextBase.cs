@@ -41,6 +41,9 @@ public abstract partial class SettingsContextBase<TSelf> : SettingsContextBase
     protected bool Set(string key, bool value, [CallerMemberName] string propertyName = "") =>
         SetCore(key, value, propertyName);
 
+    protected bool Set(string key, bool value, bool defaultValue, [CallerMemberName] string propertyName = "") =>
+        SetCore(key, value, propertyName, defaultValue, hasExplicitDefault: true);
+
     protected int Get(string key, int defaultValue) => GetCore(key, defaultValue);
 
     protected bool Set(string key, int value, [CallerMemberName] string propertyName = "") =>
@@ -113,7 +116,7 @@ public abstract partial class SettingsContextBase<TSelf> : SettingsContextBase
         return loaded;
     }
 
-    private bool SetCore<T>(string key, T value, string propertyName)
+    private bool SetCore<T>(string key, T value, string propertyName, T defaultValue = default!, bool hasExplicitDefault = false)
     {
         if (_cache.TryGetValue(key, out object? cached) && cached is T current)
         {
@@ -130,7 +133,13 @@ public abstract partial class SettingsContextBase<TSelf> : SettingsContextBase
             return true;
         }
 
-        T previous = Storage.GetValue<T>(key, default!);
+        T previous = Storage.GetValue(key, defaultValue);
+        if (hasExplicitDefault && EqualityComparer<T>.Default.Equals(previous, value))
+        {
+            _cache[key] = previous;
+            return false;
+        }
+
         _cache[key] = value;
         Storage.SetValue(key, value);
         OnPropertyChanged(propertyName);

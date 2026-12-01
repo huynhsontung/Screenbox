@@ -35,7 +35,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             MaxLines="2"
             Style="{StaticResource TitleMediumTextBlockStyle}"
             Text="{x:Bind strings:Resources.SearchResultAlbumHeader(ViewModel.SearchQuery), FallbackValue={}}">
@@ -48,11 +48,11 @@
             x:Name="AlbumGridView"
             Grid.Row="1"
             Margin="{StaticResource TopLargeMargin}"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.Command="{x:Bind Common.OpenAlbumCommand}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
-            ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+            ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
             ItemTemplate="{StaticResource AlbumGridViewItemTemplate}"
             ItemsSource="{x:Bind ViewModel.SearchResult.Albums, FallbackValue={x:Null}}"
             SelectionMode="None">
@@ -86,21 +86,5 @@
                 <behaviors:ThumbnailGridViewBehavior />
             </interactivity:Interaction.Behaviors>
         </GridView>
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="NavigationViewStates">
-                <VisualState x:Name="Expanded" />
-                <VisualState x:Name="Compact" />
-                <VisualState x:Name="Minimal">
-                    <VisualState.StateTriggers>
-                        <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="HeaderText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="AlbumGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>

@@ -98,6 +98,7 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
         this.InitializeComponent();
 
         AdditionalItems = new List<MenuFlyoutItemBase>();
+        FocusRetentionHelper.Attach(this);
     }
 
     private void OnOpening(object sender, object e)
@@ -182,9 +183,16 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
         if (mediaVm is not null)
         {
             // OpenWith MenuFlyoutItem
-            OpenWithItem.Text = Strings.Resources.OpenWith;
-            OpenWithItem.CommandParameter = mediaVm;
-            OpenWithItem.Visibility = Visibility.Visible;
+            if (!DeviceInfoHelper.IsXbox)
+            {
+                OpenWithItem.Text = Strings.Resources.OpenWith;
+                OpenWithItem.CommandParameter = mediaVm;
+                OpenWithItem.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                OpenWithItem.Visibility = Visibility.Collapsed;
+            }
 
             // OpenInFileExplorer MenuFlyoutItem
             if (!DeviceInfoHelper.IsXbox)

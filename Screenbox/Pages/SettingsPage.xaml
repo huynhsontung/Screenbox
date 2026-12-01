@@ -120,7 +120,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}">
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
             <TextBlock
                 x:Name="HeaderText"
                 Style="{StaticResource TitleMediumTextBlockStyle}"
@@ -134,7 +134,7 @@
             <StackPanel
                 x:Name="ContentRoot"
                 Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
-                Padding="{StaticResource ContentPagePadding}">
+                Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
                 <StackPanel.ChildrenTransitions>
                     <TransitionCollection>
                         <EntranceThemeTransition FromVerticalOffset="50" IsStaggeringEnabled="True" />
@@ -322,6 +322,15 @@
                         </interactivity:Interaction.Behaviors>
                     </ComboBox>
                 </ctc:SettingsCard>
+                <!--  TV / Ten-Foot Mode  -->
+                <ctc:SettingsCard
+                    x:Name="SettingsTenFootModeCard"
+                    Margin="{StaticResource SettingsCardMargin}"
+                    Description="{x:Bind strings:Resources.SettingsTenFootModeDescription}"
+                    Header="{x:Bind strings:Resources.SettingsTenFootModeHeader}"
+                    HeaderIcon="{ui:FontIcon Glyph=&#xE7F4;}">
+                    <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsTenFootModeDescription}" IsOn="{x:Bind ViewModel.GeneralSettings.UseTenFootUi, Mode=TwoWay}" />
+                </ctc:SettingsCard>
 
                 <!--#region General Section-->
                 <TextBlock Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" Text="{x:Bind strings:Resources.SettingsCategoryGeneral}" />
@@ -341,7 +350,8 @@
                     AutomationProperties.Name="{x:Bind strings:Resources.SettingsFrameCaptureLocationDescription}"
                     Header="{x:Bind strings:Resources.SettingsFrameCaptureLocationHeader}"
                     HeaderIcon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
-                                             Glyph={StaticResource ImageExportGlyph}}">
+                                             Glyph={StaticResource ImageExportGlyph}}"
+                    Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <ctc:SettingsCard.Description>
                         <TextBlock xml:space="preserve"><Run Text="{x:Bind ViewModel.FrameCaptureFolder.Path, Mode=OneWay}" /> <Hyperlink Click="ChangeFrameCaptureLocationHyperlink_OnClick" UnderlineStyle="None"><Run Text="{x:Bind strings:Resources.Change}" /></Hyperlink></TextBlock>
                     </ctc:SettingsCard.Description>
@@ -543,7 +553,8 @@
                     Description="{x:Bind strings:Resources.SettingsAudioVisualDescription}"
                     Header="{x:Bind strings:Resources.SettingsAudioVisualHeader}"
                     HeaderIcon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
-                                             Glyph={StaticResource MusicVisualizerGlyph}}">
+                                             Glyph={StaticResource MusicVisualizerGlyph}}"
+                    Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind helpers:ItemLabelHelper.GetValueOrDefault(AudioVisualSelector.ViewModel.SelectedVisualizer.Model.Title), Mode=OneWay}" />
                     <ctc:SettingsExpander.Items>
                         <ctc:SettingsCard ContentAlignment="Left">
@@ -595,8 +606,7 @@
                     Description="{x:Bind strings:Resources.SettingsVideoUpscalingDescription}"
                     Header="{x:Bind strings:Resources.SettingsVideoUpscalingHeader}"
                     HeaderIcon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
-                                             Glyph={StaticResource ImagePixelGlyph}}"
-                    Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
+                                             Glyph={StaticResource ImagePixelGlyph}}">
                     <ComboBox
                         MinWidth="150"
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsVideoUpscalingHeader}"
@@ -761,7 +771,7 @@
             Title="{x:Bind strings:Resources.PendingChanges}"
             Grid.Row="0"
             Grid.RowSpan="2"
-            Margin="{StaticResource ContentPagePadding}"
+            Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             HorizontalAlignment="Right"
             VerticalAlignment="Top"
             IsClosable="False"
@@ -784,10 +794,7 @@
                         <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="HeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="ContentRoot.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="PendingChangesInfoBar.MaxWidth" Value="360" />
-                        <Setter Target="PendingChangesInfoBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

@@ -1200,5 +1200,11 @@
   <data name="Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="SettingsTenFootModeHeader" xml:space="preserve">
+    <value>TV / Ten-foot mode</value>
+  </data>
+  <data name="SettingsTenFootModeDescription" xml:space="preserve">
+    <value>Optimize layout, spacing, and navigation for television screens and gamepads</value>
+  </data>
 </root>
 

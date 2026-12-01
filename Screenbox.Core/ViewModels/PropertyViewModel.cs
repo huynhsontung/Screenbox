@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
@@ -149,7 +150,7 @@ public sealed partial class PropertyViewModel : ObservableObject
                 _mediaFile = fileSource.StorageFile;
                 _mediaFilePath = fileSource.Path;
                 _mediaUri = null;
-                CanNavigateToFile = true;
+                CanNavigateToFile = !SystemInformation.IsXbox;
                 fileEntries.Add(new MediaMetadata(MediaProperty.FileType, fileSource.FileType));
                 if (_mediaFile != null)
                 {
@@ -162,7 +163,7 @@ public sealed partial class PropertyViewModel : ObservableObject
                 _mediaFile = null;
                 _mediaFilePath = null;
                 _mediaUri = uriSource.Uri;
-                CanNavigateToFile = uriSource.Uri.IsFile;
+                CanNavigateToFile = !SystemInformation.IsXbox && uriSource.Uri.IsFile;
                 break;
         }
 

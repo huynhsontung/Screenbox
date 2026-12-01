@@ -19,6 +19,7 @@ public sealed partial class RenamePlaylistDialog : ContentDialog
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
         PlaylistNameTextBox.Text = currentName;
         PlaylistNameTextBox.SelectAll();
+        FocusRetentionHelper.Attach(this, PlaylistNameTextBox);
     }
 
     public async Task<string?> GetPlaylistNameAsync()

@@ -1,25 +1,83 @@
 using System;
+using System.Collections.Generic;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml.Controls;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
+using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Media;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
 
 namespace Screenbox.Controls;
 
-public sealed partial class NotificationView : UserControl
+public sealed partial class NotificationView : UserControl, IRecipient<TenFootModeChangedMessage>
 {
     private NotificationViewModel ViewModel => (NotificationViewModel)DataContext;
 
+    internal CommonViewModel Common { get; }
+
     public NotificationView()
     {
+        Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         this.InitializeComponent();
         DataContext = Ioc.Default.GetRequiredService<NotificationViewModel>();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        ActualThemeChanged += (_, _) => UpdateInfoBarSurface();
+        UpdateInfoBarSurface();
+    }
+
+    public void Receive(TenFootModeChangedMessage message)
+    {
+        UpdateInfoBarSurface();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!WeakReferenceMessenger.Default.IsRegistered<TenFootModeChangedMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register(this);
+        }
+
+        UpdateInfoBarSurface();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ResourceDictionary))]
+    [DynamicWindowsRuntimeCast(typeof(AcrylicBrush))]
+    private void UpdateInfoBarSurface()
+    {
+        bool isTenFoot = Common.IsTenFootEnabled;
+        foreach (KeyValuePair<object, object> entry in Resources.ThemeDictionaries)
+        {
+            if (entry.Value is not ResourceDictionary dict ||
+                !dict.TryGetValue("InfoBarInformationalSeverityBackgroundBrush", out object? brushObj) ||
+                brushObj is not AcrylicBrush acrylicBrush)
+            {
+                continue;
+            }
+
+            bool isLight = string.Equals(entry.Key as string, "Light", StringComparison.Ordinal);
+            acrylicBrush.AlwaysUseFallback = isTenFoot;
+            acrylicBrush.FallbackColor = isTenFoot
+                ? isLight
+                    ? Color.FromArgb(0xFF, 0xF0, 0xF0, 0xF4)
+                    : Color.FromArgb(0xFF, 0x24, 0x24, 0x28)
+                : isLight
+                    ? Color.FromArgb(0xFF, 0xF9, 0xF9, 0xF9)
+                    : Color.FromArgb(0xFF, 0x2C, 0x2C, 0x2C);
+        }
     }
 
     private ButtonBase? CreateActionButton(NotificationKind kind, string? actionContent, ICommand? actionCommand)

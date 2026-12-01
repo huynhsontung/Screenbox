@@ -28,5 +28,6 @@ public sealed partial class PropertiesDialog : ContentDialog, IPropertiesDialog
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
+        FocusRetentionHelper.Attach(this);
     }
 }

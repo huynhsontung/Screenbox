@@ -6,6 +6,7 @@ using CommunityToolkit.WinUI;
 using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
 using Screenbox.Dialogs;
+using Screenbox.Helpers;
 using Windows.System;
 using Windows.UI.Input;
 using Windows.UI.Xaml;
@@ -238,6 +239,7 @@ public sealed partial class PlayerElement : UserControl,
             SecondaryButtonText = message.SecondaryActionText,
             DefaultButton = ContentDialogButton.None
         };
+        FocusRetentionHelper.Attach(questionDialog);
 
         ContentDialogResult result = await questionDialog.ShowAsync().AsTask(message.CancellationToken);
         return result switch
