@@ -101,7 +101,7 @@
             </sbuc:NavigationViewEx.PaneSearchButtonKeyboardAccelerators>
             <muxc:NavigationView.MenuItems>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind HomeNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Home}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemHomeKey}"
                     Icon="Home"
                     KeyTipPlacementMode="Right"
@@ -112,7 +112,7 @@
                     <TextBlock x:Name="HomeNavItemText" Text="{x:Bind strings:Resources.Home}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind MusicNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MusicLibrary}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemMusicKey}"
                     Icon="Audio"
                     KeyTipPlacementMode="Right"
@@ -123,7 +123,7 @@
                     <TextBlock x:Name="MusicNavItemText" Text="{x:Bind strings:Resources.MusicLibrary}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind VideosNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.VideoLibrary}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemVideosKey}"
                     KeyTipPlacementMode="Right"
                     Tag="videos">
@@ -136,7 +136,7 @@
                     <TextBlock x:Name="VideosNavItemText" Text="{x:Bind strings:Resources.VideoLibrary}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind NetworkNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Network}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemNetworkKey}"
                     Icon="MapDrive"
                     KeyTipPlacementMode="Right"
@@ -148,7 +148,7 @@
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItemSeparator />
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind PlayQueueNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.PlayQueue}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemQueueKey}"
                     KeyTipPlacementMode="Right"
                     Tag="queue">
@@ -164,7 +164,7 @@
                     <TextBlock x:Name="PlayQueueNavItemText" Text="{x:Bind strings:Resources.PlayQueue}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind PlaylistsNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Playlists}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemPlaylistKey}"
                     KeyTipPlacementMode="Right"
                     Tag="playlists">
@@ -180,7 +180,7 @@
             <muxc:NavigationView.FooterMenuItems>
                 <!--  Reimplement settings nav item to allow transition  -->
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind SettingsNavItemText.Text}"
+                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Settings}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemSettingsKey}"
                     KeyTipPlacementMode="Right"
                     Tag="settings">
