@@ -1,4 +1,6 @@
+using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Windows.System;
 
 namespace Screenbox.Core.Tests.Helpers;
@@ -34,11 +36,81 @@ public static partial class DispatcherQueueTestHelper
 
         var hr = CreateDispatcherQueueController(options, out _);
         Marshal.ThrowExceptionForHR(hr);
+    }
 
-        var queue = DispatcherQueue.GetForCurrentThread();
-        if (queue is not null)
+    public static DedicatedDispatcherScope CreateDedicatedDispatcher()
+    {
+        return new DedicatedDispatcherScope(DispatcherQueueController.CreateOnDedicatedThread());
+    }
+
+    public sealed class DedicatedDispatcherScope : IAsyncDisposable
+    {
+        private readonly DispatcherQueueController _controller;
+
+        internal DedicatedDispatcherScope(DispatcherQueueController controller)
         {
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
+            _controller = controller;
+        }
+
+        public DispatcherQueue DispatcherQueue => _controller.DispatcherQueue;
+
+        public Task RunAsync(Action action)
+        {
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!DispatcherQueue.TryEnqueue(() =>
+                {
+                    try
+                    {
+                        action();
+                        tcs.SetResult();
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.SetException(ex);
+                    }
+                }))
+            {
+                tcs.SetException(new InvalidOperationException("Failed to enqueue onto DispatcherQueue."));
+            }
+
+            return tcs.Task;
+        }
+
+        public Task<T> RunAsync<T>(Func<T> func)
+        {
+            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!DispatcherQueue.TryEnqueue(() =>
+                {
+                    try
+                    {
+                        tcs.SetResult(func());
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.SetException(ex);
+                    }
+                }))
+            {
+                tcs.SetException(new InvalidOperationException("Failed to enqueue onto DispatcherQueue."));
+            }
+
+            return tcs.Task;
+        }
+
+        public Task FlushAsync()
+        {
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => tcs.SetResult()))
+            {
+                tcs.SetException(new InvalidOperationException("Failed to flush DispatcherQueue."));
+            }
+
+            return tcs.Task;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _controller.ShutdownQueueAsync();
         }
     }
 }

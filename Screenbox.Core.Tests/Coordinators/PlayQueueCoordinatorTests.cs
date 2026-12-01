@@ -28,6 +28,7 @@ using Windows.System;
 
 namespace Screenbox.Core.Tests.Coordinators;
 
+[NotInParallel("DefaultMessenger")]
 public sealed partial class PlayQueueCoordinatorTests
 {
     private sealed class StubFilesService : IFilesService

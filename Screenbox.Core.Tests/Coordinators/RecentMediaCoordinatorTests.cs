@@ -16,6 +16,7 @@ using Screenbox.Core.ViewModels;
 
 namespace Screenbox.Core.Tests.Coordinators;
 
+[NotInParallel("DefaultMessenger")]
 public sealed class RecentMediaCoordinatorTests
 {
     private sealed class FlakyDatabaseService : IDatabaseService
@@ -89,14 +90,15 @@ public sealed class RecentMediaCoordinatorTests
         LibraryContext LibraryContext,
         PlaylistsContext PlaylistsContext,
         DatabaseService DatabaseService,
-        GeneralSettingsContext GeneralSettings) CreateCoordinator(string dbFolderPath)
+        GeneralSettingsContext GeneralSettings,
+        StrongReferenceMessenger Messenger) CreateCoordinator(string dbFolderPath)
     {
         var dbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
         {
             DbFolderPath = dbFolderPath
         };
-        var (coordinator, recentContext, libraryContext, playlistsContext, generalSettings) = CreateCoordinatorWithDb(dbService);
-        return (coordinator, recentContext, libraryContext, playlistsContext, dbService, generalSettings);
+        var (coordinator, recentContext, libraryContext, playlistsContext, generalSettings, messenger) = CreateCoordinatorWithDb(dbService);
+        return (coordinator, recentContext, libraryContext, playlistsContext, dbService, generalSettings, messenger);
     }
 
     private static (
@@ -104,7 +106,8 @@ public sealed class RecentMediaCoordinatorTests
         RecentContext RecentContext,
         LibraryContext LibraryContext,
         PlaylistsContext PlaylistsContext,
-        GeneralSettingsContext GeneralSettings) CreateCoordinatorWithDb(IDatabaseService dbService)
+        GeneralSettingsContext GeneralSettings,
+        StrongReferenceMessenger Messenger) CreateCoordinatorWithDb(IDatabaseService dbService)
     {
         var messenger = new StrongReferenceMessenger();
         var recentContext = new RecentContext(messenger);
@@ -126,16 +129,20 @@ public sealed class RecentMediaCoordinatorTests
             null!,
             NullLogger<RecentMediaCoordinator>.Instance,
             messenger,
-            () => new PlaylistViewModel(null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, messenger));
+            () =>
+            {
+                DispatcherQueueTestHelper.EnsureDispatcherQueue();
+                return new PlaylistViewModel(null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, messenger);
+            });
 
-        return (coordinator, recentContext, libraryContext, playlistsContext, generalSettings);
+        return (coordinator, recentContext, libraryContext, playlistsContext, generalSettings, messenger);
     }
 
     [Test]
     public async Task HandleQueueSessionStartedAsync_PromotesFolderShortcut_AndTracksLooseFilesIndividually()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, _, _, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, _, _, dbService, _, _) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         var track3 = CreateDummyMedia("track3");
@@ -177,7 +184,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task HandleQueueSessionStartedAsync_WithUpgrade_ReplacesInitialSingleMediaInPlace()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, _, _, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, _, _, dbService, _, _) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         var track1 = CreateDummyMedia("track1");
@@ -202,7 +209,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task HandleQueueSessionStartedAsync_WithUpgradeAfterSwitchingMedia_ReplacesOriginalTrackNotNewTrack()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, _, _, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, _, _, dbService, _, _) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         var track1 = CreateDummyMedia("track1");
@@ -226,7 +233,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task ReceiveMusicLibraryChanged_SwapsPlaceholderAlbumWhenMusicLibraryLoads()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, libraryContext, _, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, libraryContext, _, dbService, _, messenger) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         var albumKey = AlbumViewModelFactory.GetAlbumKey("Abbey Road", "The Beatles");
@@ -247,7 +254,7 @@ public sealed class RecentMediaCoordinatorTests
         await Assert.That(placeholder.HasSongs).IsFalse();
 
         // Populate live library
-        var liveAlbum = new AlbumViewModel("Abbey Road", "The Beatles");
+        var liveAlbum = new AlbumViewModel("Abbey Road", "The Beatles", messenger);
         var song = CreateDummyMedia("Come Together");
         liveAlbum.RelatedSongs.Add(song);
         var albums = new Dictionary<string, AlbumViewModel> { [albumKey] = liveAlbum };
@@ -256,8 +263,8 @@ public sealed class RecentMediaCoordinatorTests
             albums,
             new Dictionary<string, ArtistViewModel>(),
             Array.Empty<string>(),
-            new AlbumViewModel(),
-            new ArtistViewModel());
+            new AlbumViewModel(string.Empty, string.Empty, messenger),
+            new ArtistViewModel(string.Empty, messenger));
 
         // Intermediate progress updates while IsLoadingMusic == true do not trigger reload
         libraryContext.IsLoadingMusic = true;
@@ -280,7 +287,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task LoadAsync_ForceReload_ReplacesPlaceholdersAndReusesMediaCollections()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, _, playlistsContext, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, _, playlistsContext, dbService, _, messenger) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         string playlistId = Guid.NewGuid().ToString();
@@ -311,7 +318,8 @@ public sealed class RecentMediaCoordinatorTests
         await Assert.That(placeholderPlaylist.HasItems).IsFalse();
 
         // Simulate saved playlists finishing load after startup
-        var livePlaylist = new PlaylistViewModel(null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, new StrongReferenceMessenger());
+        DispatcherQueueTestHelper.EnsureDispatcherQueue();
+        var livePlaylist = new PlaylistViewModel(null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, messenger);
         livePlaylist.LoadPlaceholder(playlistId, "Road Trip");
         livePlaylist.Items.Add(new PlaylistItemViewModel(CreateDummyMedia("Song 1")));
         playlistsContext.Playlists.Add(livePlaylist);
@@ -328,7 +336,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task ShowRecent_WhenDisabled_SkipsRecordingAndPreservesExistingEntries()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, _, _, dbService, generalSettings) =
+        var (coordinator, recentContext, _, _, dbService, generalSettings, _) =
             CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
@@ -354,7 +362,7 @@ public sealed class RecentMediaCoordinatorTests
     {
         var tcs = new TaskCompletionSource<List<RecentEntryDto>>();
         var db = new FlakyDatabaseService(blockedLoadTcs: tcs);
-        var (coordinator, recentContext, _, _, _) = CreateCoordinatorWithDb(db);
+        var (coordinator, recentContext, _, _, _, _) = CreateCoordinatorWithDb(db);
 
         var tasks = Task.WhenAll(
             coordinator.LoadAsync(),
@@ -398,7 +406,7 @@ public sealed class RecentMediaCoordinatorTests
             LastPlayed = DateTimeOffset.UtcNow
         });
 
-        var (coordinator, recentContext, _, _, _) = CreateCoordinatorWithDb(flakyDb);
+        var (coordinator, recentContext, _, _, _, _) = CreateCoordinatorWithDb(flakyDb);
 
         await coordinator.LoadAsync();
         await Assert.That(flakyDb.LoadCallCount).IsEqualTo(1);
@@ -415,7 +423,7 @@ public sealed class RecentMediaCoordinatorTests
     {
         var tcs = new TaskCompletionSource<List<RecentEntryDto>>();
         var blockedDb = new FlakyDatabaseService(blockedLoadTcs: tcs);
-        var (coordinator, recentContext, _, _, _) = CreateCoordinatorWithDb(blockedDb);
+        var (coordinator, recentContext, _, _, _, _) = CreateCoordinatorWithDb(blockedDb);
 
         Task pendingLoad = coordinator.LoadAsync();
         await coordinator.ClearAsync();
@@ -459,7 +467,7 @@ public sealed class RecentMediaCoordinatorTests
             });
         });
 
-        var (coordinator, recentContext, _, _, _) = CreateCoordinatorWithDb(db);
+        var (coordinator, recentContext, _, _, _, _) = CreateCoordinatorWithDb(db);
 
         Task staleLoad = coordinator.LoadAsync();
         Task freshLoad = coordinator.LoadAsync(forceReload: true);
@@ -485,7 +493,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task HandleQueueSessionStartedAsync_WhenLiveSingleMediaPlays_ReplacesRetainedMediaInstance()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, _, _, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, _, _, dbService, _, _) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         var original = CreateDummyMedia("song1");
@@ -504,7 +512,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task ReceiveMusicLibraryChanged_WhileShowRecentDisabled_InvalidatesLoadedStateSoReenablingRefreshesAlbum()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, libraryContext, _, dbService, generalSettings) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, libraryContext, _, dbService, generalSettings, messenger) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         string albumKey = AlbumViewModelFactory.GetAlbumKey("Abbey Road", "The Beatles");
@@ -518,7 +526,7 @@ public sealed class RecentMediaCoordinatorTests
             LastPlayed = DateTimeOffset.UtcNow
         });
 
-        var albumV1 = new AlbumViewModel("Abbey Road", "The Beatles");
+        var albumV1 = new AlbumViewModel("Abbey Road", "The Beatles", messenger);
         var song1 = CreateDummyMedia("song1");
         albumV1.RelatedSongs.Add(song1);
         var libraryV1 = new MusicLibrary(
@@ -526,8 +534,8 @@ public sealed class RecentMediaCoordinatorTests
             new Dictionary<string, AlbumViewModel> { [albumKey] = albumV1 },
             new Dictionary<string, ArtistViewModel>(),
             Array.Empty<string>(),
-            new AlbumViewModel(),
-            new ArtistViewModel());
+            new AlbumViewModel(string.Empty, string.Empty, messenger),
+            new ArtistViewModel(string.Empty, messenger));
         libraryContext.Music = libraryV1;
 
         await coordinator.LoadAsync();
@@ -535,7 +543,7 @@ public sealed class RecentMediaCoordinatorTests
 
         // Disable ShowRecent while a library rescan produces a new AlbumViewModel instance
         generalSettings.ShowRecent = false;
-        var albumV2 = new AlbumViewModel("Abbey Road", "The Beatles");
+        var albumV2 = new AlbumViewModel("Abbey Road", "The Beatles", messenger);
         var song2 = CreateDummyMedia("song2");
         albumV2.RelatedSongs.Add(song1);
         albumV2.RelatedSongs.Add(song2);
@@ -544,8 +552,8 @@ public sealed class RecentMediaCoordinatorTests
             new Dictionary<string, AlbumViewModel> { [albumKey] = albumV2 },
             new Dictionary<string, ArtistViewModel>(),
             Array.Empty<string>(),
-            new AlbumViewModel(),
-            new ArtistViewModel());
+            new AlbumViewModel(string.Empty, string.Empty, messenger),
+            new ArtistViewModel(string.Empty, messenger));
         libraryContext.Music = libraryV2;
         coordinator.Receive(new PropertyChangedMessage<MusicLibrary>(libraryContext, nameof(LibraryContext.Music), libraryV1, libraryV2));
 
@@ -559,7 +567,7 @@ public sealed class RecentMediaCoordinatorTests
     public async Task LoadAsync_ForceReload_UpgradesSingleMediaToLinkedLibraryInstance()
     {
         using var fixture = new TestDirectoryFixture();
-        var (coordinator, recentContext, libraryContext, _, dbService, _) = CreateCoordinator(fixture.DirectoryPath);
+        var (coordinator, recentContext, libraryContext, _, dbService, _, messenger) = CreateCoordinator(fixture.DirectoryPath);
         await dbService.InitializeAsync();
 
         const string songUrl = "https://example.com/song1.mp3";
@@ -578,7 +586,7 @@ public sealed class RecentMediaCoordinatorTests
         await Assert.That(initialItem.Media.Album).IsNull();
 
         // Populate music library with linked MediaViewModel carrying Album
-        var album = new AlbumViewModel("Abbey Road", "The Beatles");
+        var album = new AlbumViewModel("Abbey Road", "The Beatles", messenger);
         var librarySong = CreateDummyMedia("song1");
         librarySong.Album = album;
         libraryContext.Music = new MusicLibrary(
@@ -586,8 +594,8 @@ public sealed class RecentMediaCoordinatorTests
             new Dictionary<string, AlbumViewModel> { [album.AlbumKey] = album },
             new Dictionary<string, ArtistViewModel>(),
             Array.Empty<string>(),
-            new AlbumViewModel(),
-            new ArtistViewModel());
+            new AlbumViewModel(string.Empty, string.Empty, messenger),
+            new ArtistViewModel(string.Empty, messenger));
 
         // forceReload swaps in a wrapper around the linked library MediaViewModel
         await coordinator.LoadAsync(forceReload: true);

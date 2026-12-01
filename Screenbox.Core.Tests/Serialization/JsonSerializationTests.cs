@@ -85,4 +85,38 @@ public sealed class JsonSerializationTests
         await Assert.That(deserialized.Height).IsEqualTo(original.Height);
         await Assert.That(deserialized.VideoBitrate).IsEqualTo(original.VideoBitrate);
     }
+
+    [Test]
+    public async Task CoreJsonContext_RoundTripsEmptyUnicodeAndLongStrings()
+    {
+        string longTitle = new('A', 10_000);
+        var original = new PlaylistRecordDto
+        {
+            Id = "pl_unicode_test",
+            DisplayName = "🎬 音楽 & Ñoño — \"Quoted\" \\ Slash",
+            LastUpdated = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            Items =
+            [
+                new RawMediaRecordDto
+                {
+                    Path = @"C:\Media\Empty.mp3",
+                    Title = string.Empty,
+                    Artist = string.Empty,
+                    Album = "日本語アルバム 🎵",
+                    Subtitle = longTitle
+                }
+            ]
+        };
+
+        string json = JsonSerializer.Serialize(original, CoreJsonContext.Default.PlaylistRecordDto);
+        PlaylistRecordDto? deserialized = JsonSerializer.Deserialize(json, CoreJsonContext.Default.PlaylistRecordDto);
+
+        await Assert.That(deserialized).IsNotNull();
+        await Assert.That(deserialized!.DisplayName).IsEqualTo(original.DisplayName);
+        await Assert.That(deserialized.Items).HasSingleItem();
+        await Assert.That(deserialized.Items[0].Title).IsEqualTo(string.Empty);
+        await Assert.That(deserialized.Items[0].Artist).IsEqualTo(string.Empty);
+        await Assert.That(deserialized.Items[0].Album).IsEqualTo("日本語アルバム 🎵");
+        await Assert.That(deserialized.Items[0].Subtitle).IsEqualTo(longTitle);
+    }
 }
