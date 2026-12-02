@@ -1,0 +1,39 @@
+name: WinGet submission
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Release tag to submit (e.g., v1.2.3)
+        required: true
+        type: string
+
+jobs:
+  winget-submission:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Install Windows Package Manager Manifest Creator
+        run: |
+          winget install --id Microsoft.WingetCreate --exact --source winget
+
+      - name: Submit package to WinGet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name || inputs.tag_name }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          $version = $env:TAG_NAME.TrimStart('v')
+
+          $packageUrl = @(gh release view $env:TAG_NAME `
+            --repo $env:GITHUB_REPOSITORY `
+            --json assets `
+            --jq '.assets[] | select(.name | endswith(".msixbundle")) | .url')
+
+          wingetcreate.exe update Starpine.Screenbox `
+            --urls $packageUrl `
+            --version $version `
+            --submit
