@@ -62,8 +62,9 @@
                     <!--  Content margins  -->
                     <Thickness x:Key="ContentPagePadding">56,0</Thickness>
                     <Thickness x:Key="ContentPageMinimalPadding">16,0</Thickness>
-                    <Thickness x:Key="GridViewContentPagePadding">52,0</Thickness>
-                    <Thickness x:Key="GridViewContentPageMinimalPadding">14,0</Thickness>
+
+                    <Thickness x:Key="MediaContentPagePadding">52,0,52,0</Thickness>
+                    <Thickness x:Key="MediaContentPageMinimalPadding">12,0,12,0</Thickness>
 
                     <Thickness x:Key="TopMediumMargin">0,12,0,0</Thickness>
                     <Thickness x:Key="TopLargeMargin">0,16,0,0</Thickness>

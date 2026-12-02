@@ -218,7 +218,7 @@
         <ListView
             x:Name="PlaylistListView"
             Grid.Row="1"
-            Padding="{x:Bind Padding, Mode=OneWay}"
+            Padding="{x:Bind QueueItemsPadding, Mode=OneWay}"
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             AllowDrop="True"
