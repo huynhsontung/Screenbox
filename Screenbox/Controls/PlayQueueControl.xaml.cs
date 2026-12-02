@@ -31,6 +31,29 @@ public sealed partial class PlayQueueControl : UserControl
         set => SetValue(IsFlyoutProperty, value);
     }
 
+    /// <summary>
+    /// Identifies the <see cref="QueueItemsPadding"/> dependency property.
+    /// </summary>
+    public static readonly DependencyProperty QueueItemsPaddingProperty = DependencyProperty.Register(
+        nameof(QueueItemsPadding),
+        typeof(Thickness),
+        typeof(PlayQueueControl),
+        new PropertyMetadata(default(Thickness)));
+
+    /// <summary>
+    /// Gets or sets the amount of space around the play queue items.
+    /// </summary>
+    /// <value>
+    /// The amount of space around the play queue items as a <see cref="Thickness"/> value.
+    /// <see cref="Thickness"/> is a structure that stores dimension values using pixel measures.
+    /// The default is a uniform <see cref="Thickness"/> of 0.
+    /// </value>
+    public Thickness QueueItemsPadding
+    {
+        get => (Thickness)GetValue(QueueItemsPaddingProperty);
+        set => SetValue(QueueItemsPaddingProperty, value);
+    }
+
     internal PlayQueuePanelViewModel ViewModel => (PlayQueuePanelViewModel)DataContext;
 
     internal CommonViewModel Common { get; }

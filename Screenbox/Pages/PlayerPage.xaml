@@ -580,7 +580,8 @@
                                 Padding="12,0"
                                 x:Load="False"
                                 IsAccessKeyScope="True"
-                                IsFlyout="True" />
+                                IsFlyout="True"
+                                QueueItemsPadding="8,0" />
                         </Flyout>
                     </Button.Flyout>
                 </Button>

@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Screenbox.Pages.HomePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -181,7 +181,7 @@
             x:Name="RecentFilesGridView"
             Grid.Row="2"
             Margin="0,16,0,0"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
@@ -274,7 +274,7 @@
                         <Setter Target="HeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="HeaderOpenButtonText.Visibility" Value="Collapsed" />
                         <Setter Target="RecentSubHeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="RecentFilesGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="RecentFilesGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="WelcomeViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="WelcomePanelIcon.Margin" Value="0,0,-16,0" />
                         <Setter Target="WelcomePanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
