@@ -38,8 +38,8 @@ public sealed class VlcDialogHandler
             DisplayErrorMessage,
             DisplayLoginDialog,
             DisplayQuestionDialog,
-            (_, _, _, _, _, _, _) => Task.CompletedTask,
-            (_, _, _) => Task.CompletedTask);
+            DisplayProgress,
+            UpdateProgress);
     }
 
     /// <summary>
@@ -190,6 +190,13 @@ public sealed class VlcDialogHandler
             action => dialog.PostAction(action),
             () => dialog.Dismiss(),
             token);
+
+    // LibVLC progress dialogs are not surfaced in the UI; these handlers are intentional no-ops.
+    private static Task DisplayProgress(Dialog dialog, string? title, string? text, bool indeterminate, float position, string? cancelText, CancellationToken token) =>
+        Task.CompletedTask;
+
+    private static Task UpdateProgress(Dialog dialog, float position, string? text) =>
+        Task.CompletedTask;
 
     private void TryDismiss(Action dismiss)
     {
