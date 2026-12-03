@@ -12,7 +12,7 @@ namespace Screenbox.Core.Tests.Playback;
 public class VlcDialogHandlerTests
 {
     [Test]
-    public async Task HandleErrorAsync_SendsErrorNotificationMessage()
+    public async Task HandleError_SendsErrorNotificationMessage()
     {
         WeakReferenceMessenger messenger = new();
         NotificationMessage? received = null;
@@ -20,7 +20,7 @@ public class VlcDialogHandlerTests
         messenger.Register<NotificationMessage>(recipient, (_, msg) => received = msg);
 
         VlcDialogHandler handler = new(messenger, NullLogger.Instance);
-        await handler.HandleErrorAsync("Playback error", "Unable to open stream");
+        handler.HandleError("Playback error", "Unable to open stream");
 
         await Assert.That(received).IsNotNull();
         await Assert.That(received!.Level).IsEqualTo(NotificationLevel.Error);

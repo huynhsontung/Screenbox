@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging.Messages;
 using LibVLCSharp.Shared;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Enums;
@@ -37,87 +38,54 @@ public sealed class VlcDialogHandler
             DisplayErrorMessage,
             DisplayLoginDialog,
             DisplayQuestionDialog,
-            DisplayProgress,
-            UpdateProgress);
+            (_, _, _, _, _, _, _) => Task.CompletedTask,
+            (_, _, _) => Task.CompletedTask);
     }
 
     /// <summary>
     /// Publishes an error notification for a LibVLC error dialog callback.
     /// </summary>
-    public Task HandleErrorAsync(string? title, string? text)
+    public void HandleError(string? title, string? text)
     {
-        return Task.Run(() =>
-            _messenger.Send(new NotificationMessage(
-                NotificationLevel.Error,
-                NotificationKind.None,
-                title: title ?? string.Empty,
-                message: text ?? string.Empty)));
+        _messenger.Send(new NotificationMessage(
+            NotificationLevel.Error,
+            NotificationKind.None,
+            title: title ?? string.Empty,
+            message: text ?? string.Empty));
     }
 
     /// <summary>
     /// Requests login credentials from the view layer and invokes the appropriate LibVLC response callback.
     /// </summary>
-    public async Task HandleLoginAsync(
+    public Task HandleLoginAsync(
         string? title,
         string? text,
         string? defaultUsername,
         bool askStore,
         Action<string?, string, bool> postLogin,
         Action dismiss,
-        CancellationToken token)
-    {
-        if (token.IsCancellationRequested)
-        {
-            return;
-        }
-
-        LoginDialogResult? credentials;
-        try
-        {
-            LoginDialogRequestMessage request = _messenger.Send(
-                new LoginDialogRequestMessage(title, text, defaultUsername, askStore, token));
-            if (!request.HasReceivedResponse)
+        CancellationToken token) =>
+        SendDialogRequestAsync<LoginDialogRequestMessage, LoginDialogResult?>(
+            new LoginDialogRequestMessage(title, text, defaultUsername, askStore, token),
+            credentials =>
             {
-                TryDismiss(dismiss);
-                return;
-            }
-
-            credentials = await request.Response.ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to display VLC login dialog.");
-            if (!token.IsCancellationRequested)
-            {
-                TryDismiss(dismiss);
-            }
-
-            return;
-        }
-
-        if (token.IsCancellationRequested)
-        {
-            return;
-        }
-
-        if (credentials is { } login)
-        {
-            postLogin(login.Username, login.Password, login.StoreCredential);
-        }
-        else
-        {
-            TryDismiss(dismiss);
-        }
-    }
+                if (credentials is { } login)
+                {
+                    postLogin(login.Username, login.Password, login.StoreCredential);
+                }
+                else
+                {
+                    TryDismiss(dismiss);
+                }
+            },
+            dismiss,
+            "login",
+            token);
 
     /// <summary>
     /// Requests a question dialog response from the view layer and invokes the appropriate LibVLC response callback.
     /// </summary>
-    public async Task HandleQuestionAsync(
+    public Task HandleQuestionAsync(
         string? title,
         string? text,
         string? cancelText,
@@ -125,25 +93,52 @@ public sealed class VlcDialogHandler
         string? secondActionText,
         Action<int> postAction,
         Action dismiss,
+        CancellationToken token) =>
+        SendDialogRequestAsync<QuestionDialogRequestMessage, QuestionDialogResult>(
+            new QuestionDialogRequestMessage(title, text, cancelText, firstActionText, secondActionText, token),
+            dialogResult =>
+            {
+                switch (dialogResult)
+                {
+                    case QuestionDialogResult.Primary:
+                        postAction(1);
+                        break;
+                    case QuestionDialogResult.Secondary:
+                        postAction(2);
+                        break;
+                    default:
+                        TryDismiss(dismiss);
+                        break;
+                }
+            },
+            dismiss,
+            "question",
+            token);
+
+    private async Task SendDialogRequestAsync<TMessage, TResponse>(
+        TMessage message,
+        Action<TResponse> onResponse,
+        Action dismiss,
+        string dialogKind,
         CancellationToken token)
+        where TMessage : AsyncRequestMessage<TResponse>
     {
         if (token.IsCancellationRequested)
         {
             return;
         }
 
-        QuestionDialogResult dialogResult;
+        TResponse response;
         try
         {
-            QuestionDialogRequestMessage request = _messenger.Send(
-                new QuestionDialogRequestMessage(title, text, cancelText, firstActionText, secondActionText, token));
+            TMessage request = _messenger.Send(message);
             if (!request.HasReceivedResponse)
             {
                 TryDismiss(dismiss);
                 return;
             }
 
-            dialogResult = await request.Response.ConfigureAwait(false);
+            response = await request.Response.ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -151,7 +146,7 @@ public sealed class VlcDialogHandler
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to display VLC question dialog.");
+            _logger.LogWarning(ex, "Failed to display VLC {DialogKind} dialog.", dialogKind);
             if (!token.IsCancellationRequested)
             {
                 TryDismiss(dismiss);
@@ -165,22 +160,14 @@ public sealed class VlcDialogHandler
             return;
         }
 
-        switch (dialogResult)
-        {
-            case QuestionDialogResult.Primary:
-                postAction(1);
-                break;
-            case QuestionDialogResult.Secondary:
-                postAction(2);
-                break;
-            default:
-                TryDismiss(dismiss);
-                break;
-        }
+        onResponse(response);
     }
 
-    private Task DisplayErrorMessage(string? title, string? text) =>
-        HandleErrorAsync(title, text);
+    private Task DisplayErrorMessage(string? title, string? text)
+    {
+        HandleError(title, text);
+        return Task.CompletedTask;
+    }
 
     private Task DisplayLoginDialog(Dialog dialog, string? title, string? text, string? defaultUsername, bool askStore, CancellationToken token) =>
         HandleLoginAsync(
@@ -203,12 +190,6 @@ public sealed class VlcDialogHandler
             action => dialog.PostAction(action),
             () => dialog.Dismiss(),
             token);
-
-    private static Task DisplayProgress(Dialog dialog, string? title, string? text, bool indeterminate, float position, string? cancelText, CancellationToken token) =>
-        Task.CompletedTask;
-
-    private static Task UpdateProgress(Dialog dialog, float position, string? text) =>
-        Task.CompletedTask;
 
     private void TryDismiss(Action dismiss)
     {
