@@ -2,15 +2,14 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.WinUI;
 using LibVLCSharp.Shared;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Enums;
-using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
 using Screenbox.Dialogs;
 using Windows.ApplicationModel.Core;
-using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Xaml.Controls;
 
@@ -184,43 +183,22 @@ public sealed class VlcDialogService : IVlcDialogService
     /// <summary>
     /// Marshals XAML <see cref="ContentDialog"/> creation, display, and result extraction onto the UI thread.
     /// LibVLC invokes dialog callbacks on native background threads, so XAML objects and dependency properties
-    /// must be accessed via the main view's <see cref="DispatcherQueue"/> using synchronous enqueue callbacks.
+    /// must be accessed on the main view's <see cref="DispatcherQueue"/>.
     /// </summary>
-    private static Task<T> ShowDialogOnUiThreadAsync<T>(
+    private static async Task<T> ShowDialogOnUiThreadAsync<T>(
         Func<ContentDialog> createDialog,
         Func<ContentDialog, ContentDialogResult, T> extractResult,
         CancellationToken token)
     {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (token.IsCancellationRequested)
-        {
-            tcs.TrySetCanceled(token);
-            return tcs.Task;
-        }
+        token.ThrowIfCancellationRequested();
 
         DispatcherQueue dispatcherQueue = CoreApplication.MainView.DispatcherQueue;
-        bool enqueued = dispatcherQueue.TryEnqueue(() =>
+        return await dispatcherQueue.EnqueueAsync(async () =>
         {
-            if (token.IsCancellationRequested)
-            {
-                tcs.TrySetCanceled(token);
-                return;
-            }
+            token.ThrowIfCancellationRequested();
 
-            ContentDialog contentDialog;
-            IAsyncOperation<ContentDialogResult> showOperation;
-            try
-            {
-                contentDialog = createDialog();
-                showOperation = contentDialog.ShowAsync();
-            }
-            catch (Exception ex)
-            {
-                tcs.TrySetException(ex);
-                return;
-            }
-
-            CancellationTokenRegistration registration = token.Register(() =>
+            ContentDialog contentDialog = createDialog();
+            using CancellationTokenRegistration registration = token.Register(() =>
             {
                 dispatcherQueue.TryEnqueue(() =>
                 {
@@ -235,47 +213,9 @@ public sealed class VlcDialogService : IVlcDialogService
                 });
             });
 
-            showOperation.Completed = (operation, status) =>
-            {
-                registration.Dispose();
-
-                if (status == AsyncStatus.Completed)
-                {
-                    bool resultEnqueued = dispatcherQueue.TryExecuteOrEnqueue(() =>
-                    {
-                        try
-                        {
-                            ContentDialogResult result = operation.GetResults();
-                            tcs.TrySetResult(extractResult(contentDialog, result));
-                        }
-                        catch (Exception ex)
-                        {
-                            tcs.TrySetException(ex);
-                        }
-                    });
-
-                    if (!resultEnqueued)
-                    {
-                        tcs.TrySetException(new InvalidOperationException("Failed to extract dialog result on the UI thread."));
-                    }
-                }
-                else if (status == AsyncStatus.Canceled)
-                {
-                    tcs.TrySetCanceled(token);
-                }
-                else
-                {
-                    tcs.TrySetException(operation.ErrorCode ?? new InvalidOperationException("Dialog operation failed."));
-                }
-            };
-        });
-
-        if (!enqueued)
-        {
-            tcs.TrySetException(new InvalidOperationException("Failed to enqueue dialog onto the UI dispatcher queue."));
-        }
-
-        return tcs.Task;
+            ContentDialogResult result = await contentDialog.ShowAsync();
+            return extractResult(contentDialog, result);
+        }).ConfigureAwait(false);
     }
 
     private void TryDismissDialog(Dialog dialog)
