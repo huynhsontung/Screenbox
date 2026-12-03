@@ -153,35 +153,35 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         }
 
         VideoRotation = normalized;
-        ApplyVideoTransform(showOsd: true);
+        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, VideoRotation);
     }
 
     [RelayCommand]
     private void RotateVideoClockwise()
     {
         VideoRotation = VideoTransformHelper.RotateClockwise(VideoRotation);
-        ApplyVideoTransform(showOsd: true);
+        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, VideoRotation);
     }
 
     [RelayCommand]
     private void RotateVideoCounterClockwise()
     {
         VideoRotation = VideoTransformHelper.RotateCounterClockwise(VideoRotation);
-        ApplyVideoTransform(showOsd: true);
+        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, VideoRotation);
     }
 
     [RelayCommand]
     private void ToggleFlipVideoHorizontal()
     {
         IsVideoFlippedHorizontally = !IsVideoFlippedHorizontally;
-        ApplyVideoTransform(showOsd: true);
+        ApplyVideoTransform(PlaybackCommandKind.VideoFlipHorizontal, IsVideoFlippedHorizontally);
     }
 
     [RelayCommand]
     private void ToggleFlipVideoVertical()
     {
         IsVideoFlippedVertically = !IsVideoFlippedVertically;
-        ApplyVideoTransform(showOsd: true);
+        ApplyVideoTransform(PlaybackCommandKind.VideoFlipVertical, IsVideoFlippedVertically);
     }
 
     [RelayCommand(CanExecute = nameof(HasVideoTransform))]
@@ -200,17 +200,16 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         VideoRotation = Rotation0;
         IsVideoFlippedHorizontally = false;
         IsVideoFlippedVertically = false;
-        ApplyVideoTransform(showOsd);
+        ApplyVideoTransform(showOsd ? PlaybackCommandKind.VideoTransformReset : null);
     }
 
-    private void ApplyVideoTransform(bool showOsd)
+    private void ApplyVideoTransform(PlaybackCommandKind? osdKind, object? osdValue = null)
     {
-        VideoTransform transform = VideoTransform;
-        Messenger.Send(new ChangeVideoTransformMessage(transform));
+        Messenger.Send(new ChangeVideoTransformMessage(VideoTransform));
 
-        if (showOsd)
+        if (osdKind is { } kind)
         {
-            Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.VideoTransform, value: transform).ShowMessage());
+            Messenger.Send(new PlayerOsdUpdateMessage(kind, value: osdValue).ShowMessage());
         }
     }
 
