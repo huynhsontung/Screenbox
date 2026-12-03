@@ -181,12 +181,17 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         // TODO: Consider cloning to prevent external modifications to the loaded playlist.
         var playNext = message.Value.CurrentItem;
         bool shouldPlay = message.ShouldPlay && playNext is not null;
-        ApplyQueueSnapshot(message.Value, shouldPlay: shouldPlay && MediaPlayer is not null);
-        if (shouldPlay && MediaPlayer is null)
+        bool hasPlayer = MediaPlayer is not null;
+        ApplyQueueSnapshot(message.Value, shouldPlay: shouldPlay && hasPlayer);
+        if (shouldPlay && !hasPlayer)
         {
             _delayPlay = () =>
             {
-                MediaPlayer?.Play();
+                if (_context.CurrentItem is not null)
+                {
+                    SetCurrentItem(_context.CurrentItem, shouldPlay: true);
+                }
+
                 return Task.CompletedTask;
             };
         }
@@ -224,7 +229,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// Re-subscribes to media events on the new player and replays any
     /// deferred play request that arrived before the player was ready.
     /// </summary>
-    public async void Receive(PropertyChangedMessage<IMediaPlayer?> message)
+    public void Receive(PropertyChangedMessage<IMediaPlayer?> message)
     {
         if (message.Sender is not PlayerContext) return;
         if (message.OldValue is { } oldPlayer)
@@ -242,28 +247,37 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
             MediaPlayer.MediaEnded += OnEndReached;
             MediaPlayer.PlaybackStateChanged += OnPlaybackStateChanged;
 
-            if (_context.CurrentItem is not null && MediaPlayer.PlaybackItem is null)
-            {
-                SetCurrentItem(_context.CurrentItem);
-            }
+            // Enqueue onto the UI dispatcher (even if already on the UI thread) so that:
+            // 1. All synchronous subscribers to PropertyChangedMessage<IMediaPlayer?> finish
+            //    wiring up their event handlers on the new player before playback starts.
+            // 2. PlaybackItem assignment and any delayed playback run sequentially on the UI
+            //    thread, preventing Play() from racing ahead of SetCurrentItem().
+            _dispatcherQueue.TryEnqueue(() => _ = ProcessMediaPlayerReadyAsync());
+        }
+    }
 
-            if (_delayPlay is not null)
-            {
-                Func<Task> pending = _delayPlay;
-                _delayPlay = null;
+    private async Task ProcessMediaPlayerReadyAsync()
+    {
+        if (MediaPlayer is null) return;
 
-                // Yield so all synchronous subscribers to PropertyChangedMessage<IMediaPlayer?>
-                // finish wiring up the new player before delayed playback starts.
-                await Task.Yield();
-                try
-                {
-                    await pending();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to process delayed playback request");
-                }
+        if (_delayPlay is not null)
+        {
+            Func<Task> pending = _delayPlay;
+            _delayPlay = null;
+
+            try
+            {
+                await pending();
             }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to process delayed playback request");
+            }
+        }
+
+        if (_context.CurrentItem is not null && MediaPlayer is not null && MediaPlayer.PlaybackItem is null)
+        {
+            SetCurrentItem(_context.CurrentItem);
         }
     }
 
@@ -383,6 +397,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// <inheritdoc/>
     public void Clear()
     {
+        _delayPlay = null;
         ClearQueue();
         SetCurrentItem(null);
     }

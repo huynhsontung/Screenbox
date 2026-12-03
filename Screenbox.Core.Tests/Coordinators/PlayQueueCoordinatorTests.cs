@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging.Messages;
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
@@ -23,6 +24,7 @@ using Windows.Media.Playback;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.Storage.Search;
+using Windows.System;
 
 namespace Screenbox.Core.Tests.Coordinators;
 
@@ -423,5 +425,318 @@ public sealed partial class PlayQueueCoordinatorTests
         context.ShuffleMode = false;
         await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
         await Assert.That(coordinator.CanNext()).IsFalse();
+    }
+
+    private sealed partial class StubPlaybackItem : IPlaybackItem
+    {
+        public StubPlaybackItem(IMediaSource source)
+        {
+            Source = source;
+        }
+
+        public IMediaSource Source { get; }
+        public TimeSpan? Duration => null;
+        public ISingleSelectMediaTrackList<AudioTrack> AudioTracks => throw new NotSupportedException();
+        public ISingleSelectMediaTrackList<VideoTrack> VideoTracks => throw new NotSupportedException();
+        public ISubtitleTrackList SubtitleTracks => throw new NotSupportedException();
+        public IReadOnlyList<Windows.Media.Core.ChapterCue> Chapters => Array.Empty<Windows.Media.Core.ChapterCue>();
+        public Task WaitForParsedAsync(TimeSpan timeout, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<ExpandedMediaItem>> ExpandSubItemsAsync(TimeSpan timeout, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ExpandedMediaItem>>(Array.Empty<ExpandedMediaItem>());
+        public void Dispose() { }
+    }
+
+    private sealed partial class CachingStubBufferManager : IPlayQueueBufferManager
+    {
+        private readonly Dictionary<QueueItemViewModel, IPlaybackItem> _items = new();
+
+        public IReadOnlyList<QueueItemViewModel> BufferedItems => Array.Empty<QueueItemViewModel>();
+        public bool TryGetPlaybackItem(QueueItemViewModel item, [NotNullWhen(true)] out IPlaybackItem? playbackItem) =>
+            _items.TryGetValue(item, out playbackItem);
+        public bool TryGetPlaybackItem(MediaViewModel vm, [NotNullWhen(true)] out IPlaybackItem? item)
+        {
+            item = null;
+            return false;
+        }
+        public IPlaybackItem? GetOrCreatePlaybackItem(IMediaPlayer? player, QueueItemViewModel item)
+        {
+            if (player is null) return null;
+            if (!_items.TryGetValue(item, out var playbackItem))
+            {
+                playbackItem = new StubPlaybackItem(item.Media.Source);
+                _items[item] = playbackItem;
+            }
+            return playbackItem;
+        }
+        public void CleanPlaybackItem(QueueItemViewModel item) => _items.Remove(item);
+        public void CleanPlaybackItems(MediaViewModel media, QueueItemViewModel? exclude = null) { }
+        public void Clear() => _items.Clear();
+        public void UpdateBuffer(IMediaPlayer? player, QueueSession session, MediaPlaybackAutoRepeatMode repeatMode) { }
+        public void Dispose() => _items.Clear();
+    }
+
+    private sealed partial class StrictPlaybackTestMediaPlayer : TestMediaPlayer
+    {
+        public int PlayCallCount { get; private set; }
+        public int PlayCalledWithNullItemCount { get; private set; }
+        public TaskCompletionSource<bool> PlayInvoked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override void Play()
+        {
+            PlayCallCount++;
+            if (PlaybackItem is null)
+            {
+                PlayCalledWithNullItemCount++;
+                PlayInvoked.TrySetResult(false);
+                return;
+            }
+
+            base.Play();
+            PlayInvoked.TrySetResult(true);
+        }
+    }
+
+    private static Task RunOnDispatcherAsync(DispatcherQueue queue, Action action)
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool enqueued = queue.TryEnqueue(() =>
+        {
+            try
+            {
+                action();
+                tcs.SetResult();
+            }
+            catch (Exception ex)
+            {
+                tcs.SetException(ex);
+            }
+        });
+
+        if (!enqueued)
+        {
+            tcs.SetException(new InvalidOperationException("Failed to enqueue onto DispatcherQueue."));
+        }
+
+        return tcs.Task;
+    }
+
+    private static (
+        PlayQueueCoordinator Coordinator,
+        PlayQueueContext Context,
+        PlayerContext PlayerContext,
+        StubSmtcService Smtc,
+        StrongReferenceMessenger Messenger) CreateDeferredPlayerCoordinator()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var context = new PlayQueueContext();
+        var libraryContext = new LibraryContext();
+        var filesService = new StubFilesService();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var settingsStorage = new MemorySettingsStorage();
+        var generalSettings = new GeneralSettingsContext(settingsStorage) { ShowRecent = true };
+        var playbackSettings = new PlaybackSettingsContext(settingsStorage);
+        var queueService = new QueueService(mediaFactory, filesService, generalSettings);
+        var playbackControl = new PlaybackControlService(filesService, queueService);
+        var smtc = new StubSmtcService();
+        var playerContext = new PlayerContext();
+        var bufferManager = new CachingStubBufferManager();
+
+        var coordinator = new PlayQueueCoordinator(
+            context,
+            queueService,
+            playbackControl,
+            playbackSettings,
+            smtc,
+            mediaFactory,
+            playerContext,
+            bufferManager,
+            NullLogger<PlayQueueCoordinator>.Instance,
+            messenger);
+
+        return (coordinator, context, playerContext, smtc, messenger);
+    }
+
+    [Test]
+    public async Task SetQueueMessage_WhenPlayerInitializesLaterFromBackgroundThread_AssignsPlaybackItemBeforePlay()
+    {
+        DispatcherQueueController controller = DispatcherQueueController.CreateOnDedicatedThread();
+        try
+        {
+            PlayQueueCoordinator coordinator = null!;
+            PlayerContext playerContext = null!;
+            StubSmtcService smtc = null!;
+            StrongReferenceMessenger messenger = null!;
+
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                (coordinator, _, playerContext, smtc, messenger) = CreateDeferredPlayerCoordinator();
+                var track = CreateDummyMedia("coldstart");
+                messenger.Send(new SetQueueMessage(new QueueSession(track), shouldPlay: true));
+            });
+
+            using var smtcScope = smtc;
+            var player = new StrictPlaybackTestMediaPlayer();
+
+            await Task.Run(() =>
+            {
+                playerContext.MediaPlayer = player;
+                messenger.Send(new PropertyChangedMessage<IMediaPlayer?>(
+                    playerContext,
+                    nameof(PlayerContext.MediaPlayer),
+                    null,
+                    player));
+            });
+
+            bool playedWithItem = await player.PlayInvoked.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.That(playedWithItem).IsTrue();
+            await Assert.That(player.PlayCallCount).IsEqualTo(1);
+            await Assert.That(player.PlayCalledWithNullItemCount).IsEqualTo(0);
+            await Assert.That(player.PlaybackItem).IsNotNull();
+            await Assert.That(player.PlaybackState).IsEqualTo(MediaPlaybackState.Playing);
+            GC.KeepAlive(coordinator);
+        }
+        finally
+        {
+            await controller.ShutdownQueueAsync();
+        }
+    }
+
+    [Test]
+    public async Task SetQueueMessage_WhenPlayerInitializesLaterOnUiThread_WiresOtherSubscribersBeforePlay()
+    {
+        DispatcherQueueController controller = DispatcherQueueController.CreateOnDedicatedThread();
+        try
+        {
+            PlayQueueCoordinator coordinator = null!;
+            PlayerContext playerContext = null!;
+            StubSmtcService smtc = null!;
+            StrongReferenceMessenger messenger = null!;
+            bool downstreamSubscriberWiredBeforePlay = false;
+            var player = new StrictPlaybackTestMediaPlayer();
+
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                (coordinator, _, playerContext, smtc, messenger) = CreateDeferredPlayerCoordinator();
+
+                // Register a second subscriber after PlayQueueCoordinator to verify it receives
+                // PropertyChangedMessage<IMediaPlayer?> before delayed Play() is invoked.
+                messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this, (_, msg) =>
+                {
+                    if (msg.NewValue is not null)
+                    {
+                        downstreamSubscriberWiredBeforePlay = player.PlayCallCount == 0;
+                    }
+                });
+
+                var track = CreateDummyMedia("coldstart-ui");
+                messenger.Send(new SetQueueMessage(new QueueSession(track), shouldPlay: true));
+
+                playerContext.MediaPlayer = player;
+                messenger.Send(new PropertyChangedMessage<IMediaPlayer?>(
+                    playerContext,
+                    nameof(PlayerContext.MediaPlayer),
+                    null,
+                    player));
+            });
+
+            using var smtcScope = smtc;
+
+            bool playedWithItem = await player.PlayInvoked.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.That(downstreamSubscriberWiredBeforePlay).IsTrue();
+            await Assert.That(playedWithItem).IsTrue();
+            await Assert.That(player.PlayCallCount).IsEqualTo(1);
+            await Assert.That(player.PlayCalledWithNullItemCount).IsEqualTo(0);
+            await Assert.That(player.PlaybackItem).IsNotNull();
+            await Assert.That(player.PlaybackState).IsEqualTo(MediaPlaybackState.Playing);
+            GC.KeepAlive(coordinator);
+        }
+        finally
+        {
+            await controller.ShutdownQueueAsync();
+        }
+    }
+
+    [Test]
+    public async Task SetQueueMessage_ShouldPlayFalse_WhenPlayerInitializesLater_LoadsItemWithoutPlaying()
+    {
+        DispatcherQueueController controller = DispatcherQueueController.CreateOnDedicatedThread();
+        try
+        {
+            PlayQueueCoordinator coordinator = null!;
+            PlayerContext playerContext = null!;
+            StubSmtcService smtc = null!;
+            StrongReferenceMessenger messenger = null!;
+            var player = new StrictPlaybackTestMediaPlayer();
+
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                (coordinator, _, playerContext, smtc, messenger) = CreateDeferredPlayerCoordinator();
+                var track = CreateDummyMedia("no-autoplay");
+                messenger.Send(new SetQueueMessage(new QueueSession(track), shouldPlay: false));
+
+                playerContext.MediaPlayer = player;
+                messenger.Send(new PropertyChangedMessage<IMediaPlayer?>(
+                    playerContext,
+                    nameof(PlayerContext.MediaPlayer),
+                    null,
+                    player));
+            });
+
+            using var smtcScope = smtc;
+
+            // Flush any queued dispatcher work scheduled by Receive(PropertyChangedMessage<IMediaPlayer?>).
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () => { });
+
+            await Assert.That(player.PlaybackItem).IsNotNull();
+            await Assert.That(player.PlayCallCount).IsEqualTo(0);
+            await Assert.That(player.PlaybackState).IsEqualTo(MediaPlaybackState.None);
+            GC.KeepAlive(coordinator);
+        }
+        finally
+        {
+            await controller.ShutdownQueueAsync();
+        }
+    }
+
+    [Test]
+    public async Task Clear_WhilePlayerIsNull_CancelsDelayedPlay()
+    {
+        DispatcherQueueController controller = DispatcherQueueController.CreateOnDedicatedThread();
+        try
+        {
+            PlayQueueCoordinator coordinator = null!;
+            PlayerContext playerContext = null!;
+            StubSmtcService smtc = null!;
+            StrongReferenceMessenger messenger = null!;
+            var player = new StrictPlaybackTestMediaPlayer();
+
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                (coordinator, _, playerContext, smtc, messenger) = CreateDeferredPlayerCoordinator();
+                var track = CreateDummyMedia("cleared-before-init");
+                messenger.Send(new SetQueueMessage(new QueueSession(track), shouldPlay: true));
+                coordinator.Clear();
+
+                playerContext.MediaPlayer = player;
+                messenger.Send(new PropertyChangedMessage<IMediaPlayer?>(
+                    playerContext,
+                    nameof(PlayerContext.MediaPlayer),
+                    null,
+                    player));
+            });
+
+            using var smtcScope = smtc;
+
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () => { });
+
+            await Assert.That(player.PlaybackItem).IsNull();
+            await Assert.That(player.PlayCallCount).IsEqualTo(0);
+            await Assert.That(player.PlaybackState).IsEqualTo(MediaPlaybackState.None);
+            GC.KeepAlive(coordinator);
+        }
+        finally
+        {
+            await controller.ShutdownQueueAsync();
+        }
     }
 }
