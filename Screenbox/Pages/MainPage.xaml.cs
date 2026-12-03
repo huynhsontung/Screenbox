@@ -2,17 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
-using CommunityToolkit.Mvvm.Messaging;
-using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core;
 using Screenbox.Core.Helpers;
-using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
-using Screenbox.Dialogs;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using Windows.UI.Core;
@@ -31,9 +26,7 @@ using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.Navig
 
 namespace Screenbox.Pages;
 
-public sealed partial class MainPage : Page, IContentFrame,
-    IRecipient<LoginDialogRequestMessage>,
-    IRecipient<QuestionDialogRequestMessage>
+public sealed partial class MainPage : Page, IContentFrame
 {
     public Type ContentSourcePageType => ContentFrame.SourcePageType;
 
@@ -45,7 +38,6 @@ public sealed partial class MainPage : Page, IContentFrame,
 
     private readonly Dictionary<string, Type> _pages;
     private readonly ILogger<MainPage> _logger;
-    private readonly DispatcherQueue _dispatcherQueue;
 
     public MainPage()
     {
@@ -63,13 +55,9 @@ public sealed partial class MainPage : Page, IContentFrame,
         };
 
         _logger = DefaultLogging.CreateLogger<MainPage>();
-        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<MainPageViewModel>();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ContentFrame.Navigating += ContentFrame_Navigating;
-
-        WeakReferenceMessenger.Default.Register<LoginDialogRequestMessage>(this);
-        WeakReferenceMessenger.Default.Register<QuestionDialogRequestMessage>(this);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -382,44 +370,5 @@ public sealed partial class MainPage : Page, IContentFrame,
     {
         e.Handled = true;
         ViewModel.OnDrop(e.DataView);
-    }
-
-    public void Receive(LoginDialogRequestMessage message)
-    {
-        message.Reply(_dispatcherQueue.EnqueueAsync(() =>
-            VLCLoginDialog.GetCredentialsAsync(
-                message.Title,
-                message.Text,
-                message.DefaultUsername,
-                message.AskStoreCredential,
-                message.CancellationToken)));
-    }
-
-    public void Receive(QuestionDialogRequestMessage message)
-    {
-        message.Reply(_dispatcherQueue.EnqueueAsync(() => ShowQuestionDialogAsync(message)));
-    }
-
-    private static async Task<QuestionDialogResult> ShowQuestionDialogAsync(QuestionDialogRequestMessage message)
-    {
-        message.CancellationToken.ThrowIfCancellationRequested();
-
-        ContentDialog questionDialog = new()
-        {
-            Title = message.Title,
-            Content = message.Text,
-            CloseButtonText = message.CancelText,
-            PrimaryButtonText = message.PrimaryActionText,
-            SecondaryButtonText = message.SecondaryActionText,
-            DefaultButton = ContentDialogButton.None
-        };
-
-        ContentDialogResult result = await questionDialog.ShowAsync().AsTask(message.CancellationToken);
-        return result switch
-        {
-            ContentDialogResult.Primary => QuestionDialogResult.Primary,
-            ContentDialogResult.Secondary => QuestionDialogResult.Secondary,
-            _ => QuestionDialogResult.None
-        };
     }
 }
