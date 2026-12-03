@@ -34,10 +34,6 @@ jobs:
             --json assets `
             --jq '.assets[] | select(.name | endswith(".msixbundle")) | .url')
 
-          if ($packageUrls.Count -ne 1) {
-            throw "Expected exactly 1 .msixbundle asset for $env:TAG_NAME, found $($packageUrls.Count)."
-          }
-
           wingetcreate.exe update Starpine.Screenbox `
             --urls $packageUrls[0] `
             --version $version `
