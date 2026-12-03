@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Install Windows Package Manager Manifest Creator
         run: |
-          winget install --id Microsoft.WingetCreate --exact --source winget
+          winget install --id Microsoft.WingetCreate --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
 
       - name: Submit package to WinGet
         env:
@@ -26,14 +26,16 @@ jobs:
           TAG_NAME: ${{ github.event.release.tag_name || inputs.tag_name }}
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $version = $env:TAG_NAME.TrimStart('v')
 
-          $packageUrl = @(gh release view $env:TAG_NAME `
+          $packageUrls = @(gh release view $env:TAG_NAME `
             --repo $env:GITHUB_REPOSITORY `
             --json assets `
             --jq '.assets[] | select(.name | endswith(".msixbundle")) | .url')
 
           wingetcreate.exe update Starpine.Screenbox `
-            --urls $packageUrl `
+            --urls $packageUrls[0] `
             --version $version `
+            --no-open `
             --submit
