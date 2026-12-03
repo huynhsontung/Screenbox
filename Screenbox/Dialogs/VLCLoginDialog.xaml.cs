@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Screenbox.Core;
+using Screenbox.Core.Messages;
 using Screenbox.Helpers;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -10,12 +10,7 @@ using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Dialogs;
 
-/// <summary>
-/// Represents credentials submitted from <see cref="VLCLoginDialog"/>.
-/// </summary>
-public readonly record struct VlcLoginCredentials(string? Username, string Password, bool StoreCredential);
-
-public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
+public sealed partial class VLCLoginDialog : ContentDialog
 {
     public static readonly DependencyProperty UsernameProperty = DependencyProperty.Register(
         nameof(Username),
@@ -59,7 +54,7 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
     /// Displays the login dialog on the current UI thread and returns the entered credentials,
     /// or <see langword="null"/> if the dialog was dismissed.
     /// </summary>
-    public static async Task<VlcLoginCredentials?> GetCredentialsAsync(
+    public static async Task<LoginDialogResult?> GetCredentialsAsync(
         string? title,
         string? text,
         string? defaultUsername,
@@ -79,7 +74,7 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
 
         ContentDialogResult result = await dialog.ShowAsync().AsTask(cancellationToken);
         return result == ContentDialogResult.Primary
-            ? new VlcLoginCredentials(dialog.Username, dialog.Password, dialog.StoreCredential)
+            ? new LoginDialogResult(dialog.Username, dialog.Password, dialog.StoreCredential)
             : null;
     }
 }

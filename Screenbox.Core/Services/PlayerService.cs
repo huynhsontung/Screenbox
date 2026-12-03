@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CommunityToolkit.Mvvm.Messaging;
 using LibVLCSharp.Shared;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.MediaSources;
@@ -13,7 +14,7 @@ namespace Screenbox.Core.Services;
 
 public sealed partial class PlayerService : IPlayerService
 {
-    private readonly IVlcDialogService _vlcDialogService;
+    private readonly VlcDialogHandler _vlcDialogHandler;
     private readonly IMediaSourceFactory _mediaSourceFactory;
     private readonly ILogger<PlayerService> _logger;
     private readonly ILogger _vlcLogger;
@@ -21,12 +22,11 @@ public sealed partial class PlayerService : IPlayerService
     private readonly Dictionary<string, int> _tokenReferences = new();
 
     public PlayerService(
-        IVlcDialogService vlcDialogService,
         IMediaSourceFactory mediaSourceFactory,
         ILogger<PlayerService> logger,
         ILogger<LibVLC> vlcLogger)
     {
-        _vlcDialogService = vlcDialogService;
+        _vlcDialogHandler = new VlcDialogHandler(WeakReferenceMessenger.Default, logger);
         _mediaSourceFactory = mediaSourceFactory;
         _logger = logger;
         _vlcLogger = vlcLogger;
@@ -206,7 +206,7 @@ public sealed partial class PlayerService : IPlayerService
         LibVLC libVlc = new(false, false, options.ToArray());
 #endif
         libVlc.Log += OnLibVlcLog;
-        _vlcDialogService.SetVlcDialogHandlers(libVlc);
+        _vlcDialogHandler.Attach(libVlc);
         return libVlc;
     }
 

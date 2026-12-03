@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using LibVLCSharp.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.MediaSources;
@@ -11,11 +10,6 @@ namespace Screenbox.Core.Tests.Services;
 
 public class ServiceHelpersTests
 {
-    private sealed class DummyVlcDialogService : IVlcDialogService
-    {
-        public void SetVlcDialogHandlers(LibVLC libVlc) { }
-    }
-
     [Test]
     public async Task PopulateCoreServices_RegistersSourceAndPlaybackMetadataServices()
     {
@@ -53,7 +47,6 @@ public class ServiceHelpersTests
         ServiceCollection services = new();
         ServiceHelpers.PopulateCoreServices(services);
         services.AddLogging();
-        services.AddSingleton<IVlcDialogService, DummyVlcDialogService>();
         services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
 
         using ServiceProvider provider = services.BuildServiceProvider();
