@@ -1220,13 +1220,13 @@
     <value>Flipped horizontally</value>
   </data>
   <data name="VideoUnflippedHorizontalStatusMessage" xml:space="preserve">
-    <value>Horizontal flip off</value>
+    <value>Unflipped horizontally</value>
   </data>
   <data name="VideoFlippedVerticalStatusMessage" xml:space="preserve">
     <value>Flipped vertically</value>
   </data>
   <data name="VideoUnflippedVerticalStatusMessage" xml:space="preserve">
-    <value>Vertical flip off</value>
+    <value>Unflipped vertically</value>
   </data>
   <data name="VideoTransformResetStatusMessage" xml:space="preserve">
     <value>Rotation &amp; flip reset</value>
