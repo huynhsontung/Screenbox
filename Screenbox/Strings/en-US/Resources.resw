@@ -1215,10 +1215,6 @@
   <data name="VideoTransformNormal" xml:space="preserve">
     <value>Normal</value>
   </data>
-  <data name="VideoTransformDegrees" xml:space="preserve">
-    <value>{0}°</value>
-    <comment>#Format[Int degrees]</comment>
-  </data>
   <data name="VideoTransformRotatedAndFlipped" xml:space="preserve">
     <value>{0}°, Flip horizontally</value>
     <comment>#Format[Int degrees]</comment>
