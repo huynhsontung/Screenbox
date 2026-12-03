@@ -172,11 +172,30 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                     return;
                 }
 
-                MediaPlayer = vlcMediaPlayer;
-                player.PlaybackStateChanged += OnPlaybackStateChanged;
-                player.PositionChanged += OnPositionChanged;
-                player.MediaFailed += OnMediaFailed;
-                player.PlaybackItemChanged += OnPlaybackItemChanged;
+                // Publish the new player on the UI thread so PlayerContext.PropertyChanged and
+                // PropertyChangedMessage<IMediaPlayer?> subscribers (e.g. PlayQueueCoordinator)
+                // run on the UI thread without racing against UI-thread queue/playback requests.
+                bool enqueued = _dispatcherQueue.TryEnqueue(() =>
+                {
+                    if (ct.IsCancellationRequested)
+                    {
+                        // A newer Initialize() call won the race while this callback was queued.
+                        Task.Run(() => _playerService.DisposePlayer(vlcMediaPlayer));
+                        return;
+                    }
+
+                    vlcMediaPlayer.PlaybackStateChanged += OnPlaybackStateChanged;
+                    vlcMediaPlayer.PositionChanged += OnPositionChanged;
+                    vlcMediaPlayer.MediaFailed += OnMediaFailed;
+                    vlcMediaPlayer.PlaybackItemChanged += OnPlaybackItemChanged;
+                    MediaPlayer = vlcMediaPlayer;
+                });
+
+                if (!enqueued)
+                {
+                    _playerService.DisposePlayer(vlcMediaPlayer);
+                    return;
+                }
 
                 initException?.Throw();
             }
