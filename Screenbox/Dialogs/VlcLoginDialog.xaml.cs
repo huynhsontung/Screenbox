@@ -10,18 +10,18 @@ using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Dialogs;
 
-public sealed partial class VLCLoginDialog : ContentDialog
+public sealed partial class VlcLoginDialog : ContentDialog
 {
     public static readonly DependencyProperty UsernameProperty = DependencyProperty.Register(
         nameof(Username),
         typeof(string),
-        typeof(VLCLoginDialog),
+        typeof(VlcLoginDialog),
         new PropertyMetadata(null));
 
     public static readonly DependencyProperty PasswordProperty = DependencyProperty.Register(
         nameof(Password),
         typeof(string),
-        typeof(VLCLoginDialog),
+        typeof(VlcLoginDialog),
         new PropertyMetadata(null));
 
     public string? Text { get; set; }
@@ -43,7 +43,7 @@ public sealed partial class VLCLoginDialog : ContentDialog
     public bool AskStoreCredential { get; set; }
 
     [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-    public VLCLoginDialog()
+    public VlcLoginDialog()
     {
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
@@ -63,7 +63,7 @@ public sealed partial class VLCLoginDialog : ContentDialog
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        VLCLoginDialog dialog = new()
+        VlcLoginDialog dialog = new()
         {
             Title = title ?? string.Empty,
             Text = text,

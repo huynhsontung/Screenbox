@@ -212,7 +212,7 @@ public sealed partial class PlayerElement : UserControl,
     public void Receive(LoginDialogRequestMessage message)
     {
         message.Reply(_dispatcherQueue.EnqueueAsync(() =>
-            VLCLoginDialog.GetCredentialsAsync(
+            VlcLoginDialog.GetCredentialsAsync(
                 message.Title,
                 message.Text,
                 message.DefaultUsername,
