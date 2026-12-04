@@ -2,23 +2,31 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.WinUI;
 using LibVLCSharp.Shared;
-using Screenbox.Core;
+using Microsoft.Extensions.Logging;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
 using Screenbox.Dialogs;
+using Windows.ApplicationModel.Core;
 using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Services;
 
 /// <summary>
 /// Provides VLC dialog handler setup for media playback.
-/// Handles VLC-specific dialogs by showing XAML dialogs and dispatching notifications via messaging.
+/// Handles VLC-specific dialogs by showing XAML dialogs on the UI thread and dispatching notifications via messaging.
 /// </summary>
 public sealed class VlcDialogService : IVlcDialogService
 {
+    private readonly ILogger<VlcDialogService> _logger;
     private string? _progressTitle;
+
+    public VlcDialogService(ILogger<VlcDialogService> logger)
+    {
+        _logger = logger;
+    }
 
     /// <inheritdoc/>
     public void SetVlcDialogHandlers(LibVLC libVlc)
@@ -55,29 +63,41 @@ public sealed class VlcDialogService : IVlcDialogService
 
     private async Task DisplayLoginDialog(Dialog dialog, string? title, string? text, string? defaultUsername, bool askStore, CancellationToken token)
     {
-        if (token.IsCancellationRequested) return;
-        IVlcLoginDialog loginDialog = new VLCLoginDialog();
-        loginDialog.Title = title ?? string.Empty;
-        loginDialog.Text = text;
-        loginDialog.Username = defaultUsername;
-        loginDialog.AskStoreCredential = askStore;
-        loginDialog.DefaultButton = ContentDialogButton.Primary;
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
 
-        ContentDialogResult dialogResult;
+        VlcLoginCredentials? credentials;
         try
         {
-            dialogResult = await loginDialog.ShowAsync();
+            credentials = await CoreApplication.MainView.DispatcherQueue
+                .EnqueueAsync(() => VLCLoginDialog.GetCredentialsAsync(title, text, defaultUsername, askStore, token))
+                .ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
-            // TODO: Handle this exception
-            throw;
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to display VLC login dialog.");
+            if (!token.IsCancellationRequested)
+            {
+                TryDismissDialog(dialog);
+            }
+
+            return;
         }
 
-        if (token.IsCancellationRequested) return;
-        if (dialogResult == ContentDialogResult.Primary)
+        if (token.IsCancellationRequested)
         {
-            dialog.PostLogin(loginDialog.Username, loginDialog.Password, loginDialog.StoreCredential);
+            return;
+        }
+
+        if (credentials is { } login)
+        {
+            dialog.PostLogin(login.Username, login.Password, login.StoreCredential);
         }
         else
         {
@@ -88,29 +108,54 @@ public sealed class VlcDialogService : IVlcDialogService
     private async Task DisplayQuestionDialog(Dialog dialog, string? title, string? text, DialogQuestionType type, string? cancelText,
         string? firstActionText, string? secondActionText, CancellationToken token)
     {
-        if (token.IsCancellationRequested) return;
-        var questionDialog = new ContentDialog
+        if (token.IsCancellationRequested)
         {
-            Title = title,
-            Content = text,
-            CloseButtonText = cancelText,
-            PrimaryButtonText = firstActionText,
-            SecondaryButtonText = secondActionText,
-            DefaultButton = ContentDialogButton.None
-        };
+            return;
+        }
 
         ContentDialogResult dialogResult;
         try
         {
-            dialogResult = await questionDialog.ShowAsync();
+            dialogResult = await CoreApplication.MainView.DispatcherQueue
+                .EnqueueAsync(() =>
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return Task.FromCanceled<ContentDialogResult>(token);
+                    }
+
+                    return new ContentDialog
+                    {
+                        Title = title,
+                        Content = text,
+                        CloseButtonText = cancelText,
+                        PrimaryButtonText = firstActionText,
+                        SecondaryButtonText = secondActionText,
+                        DefaultButton = ContentDialogButton.None
+                    }.ShowAsync().AsTask(token);
+                })
+                .ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
-            // TODO: Handle this exception
-            throw;
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to display VLC question dialog.");
+            if (!token.IsCancellationRequested)
+            {
+                TryDismissDialog(dialog);
+            }
+
+            return;
         }
 
-        if (token.IsCancellationRequested) return;
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
         switch (dialogResult)
         {
             case ContentDialogResult.Primary:
@@ -122,6 +167,18 @@ public sealed class VlcDialogService : IVlcDialogService
             default:
                 dialog.Dismiss();
                 break;
+        }
+    }
+
+    private void TryDismissDialog(Dialog dialog)
+    {
+        try
+        {
+            dialog.Dismiss();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to dismiss VLC dialog.");
         }
     }
 }
