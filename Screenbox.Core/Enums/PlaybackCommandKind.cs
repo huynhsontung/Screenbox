@@ -27,4 +27,8 @@ public enum PlaybackCommandKind
     Scale,
     Subtitle,
     SubtitleOff,
+    VideoRotate,
+    VideoFlipHorizontal,
+    VideoFlipVertical,
+    VideoTransformReset,
 }

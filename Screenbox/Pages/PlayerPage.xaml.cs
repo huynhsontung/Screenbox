@@ -563,6 +563,12 @@ public sealed partial class PlayerPage : Page
             PlaybackCommandKind.Scale when value is double scale => Strings.Resources.ScaleStatus($"{scale * 100:0.##}%"),
             PlaybackCommandKind.Subtitle when value is string label => Strings.Resources.SubtitleStatus(label),
             PlaybackCommandKind.SubtitleOff => Strings.Resources.SubtitleStatus(Strings.Resources.None),
+            PlaybackCommandKind.VideoRotate when value is int degrees => Strings.Resources.VideoRotatedStatusMessage(degrees),
+            PlaybackCommandKind.VideoFlipHorizontal when value is bool isFlipped
+                => isFlipped ? Strings.Resources.VideoFlippedHorizontalStatusMessage : Strings.Resources.VideoUnflippedHorizontalStatusMessage,
+            PlaybackCommandKind.VideoFlipVertical when value is bool isFlipped
+                => isFlipped ? Strings.Resources.VideoFlippedVerticalStatusMessage : Strings.Resources.VideoUnflippedVerticalStatusMessage,
+            PlaybackCommandKind.VideoTransformReset => Strings.Resources.VideoTransformResetStatusMessage,
             _ when value is string str => str,
             _ => string.Empty,
         };
