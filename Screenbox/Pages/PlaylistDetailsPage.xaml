@@ -215,7 +215,7 @@
         <ListView
             x:Name="ItemList"
             Grid.Row="1"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             AllowDrop="True"
@@ -275,7 +275,7 @@
                         <Setter Target="CoverArt.Width" Value="160" />
                         <Setter Target="CoverArt.Height" Value="160" />
                         <Setter Target="CoverArtIcon.FontSize" Value="52" />
-                        <Setter Target="ItemList.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="ItemList.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="ListHeaderPadding.Height" Value="72" />
                     </VisualState.Setters>
                 </VisualState>

@@ -110,7 +110,8 @@
         <controls:PlayQueueControl
             x:Name="PlayQueue"
             Grid.Row="1"
-            Padding="{StaticResource ContentPagePadding}" />
+            Padding="{StaticResource ContentPagePadding}"
+            QueueItemsPadding="{StaticResource MediaContentPagePadding}" />
 
         <interactivity:Interaction.Behaviors>
             <behaviors:GamepadXYNavigationBehavior />
@@ -128,6 +129,7 @@
                         <Setter Target="HeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="HeaderAddButtonText.Visibility" Value="Collapsed" />
                         <Setter Target="PlayQueue.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="PlayQueue.QueueItemsPadding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
