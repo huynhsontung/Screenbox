@@ -1,6 +1,12 @@
 using System;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.WinUI;
+using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
+using Screenbox.Dialogs;
+using Windows.System;
 using Windows.UI.Input;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -10,7 +16,9 @@ using Windows.UI.Xaml.Input;
 
 namespace Screenbox.Controls;
 
-public sealed partial class PlayerElement : UserControl
+public sealed partial class PlayerElement : UserControl,
+    IRecipient<LoginDialogRequestMessage>,
+    IRecipient<QuestionDialogRequestMessage>
 {
     public static readonly DependencyProperty ButtonMarginProperty = DependencyProperty.Register(
         nameof(ButtonMargin),
@@ -24,6 +32,7 @@ public sealed partial class PlayerElement : UserControl
         set => SetValue(ButtonMarginProperty, value);
     }
 
+    private readonly DispatcherQueue _dispatcherQueue;
     private readonly GestureRecognizer _gestureRecognizer;
     private bool _shouldSuppressNextClick;
     private uint? _trackedPointerId;
@@ -35,6 +44,7 @@ public sealed partial class PlayerElement : UserControl
     public PlayerElement()
     {
         this.InitializeComponent();
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<PlayerElementViewModel>();
 
         _gestureRecognizer = new GestureRecognizer
@@ -43,10 +53,15 @@ public sealed partial class PlayerElement : UserControl
         };
 
         _gestureRecognizer.Holding += GestureRecognizer_OnHolding;
+
+        WeakReferenceMessenger.Default.Register<LoginDialogRequestMessage>(this);
+        WeakReferenceMessenger.Default.Register<QuestionDialogRequestMessage>(this);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+
         if (_gestureRecognizer is not null)
         {
             _gestureRecognizer.CompleteGesture();
@@ -192,5 +207,44 @@ public sealed partial class PlayerElement : UserControl
     {
         _trackedPointerId = null;
         _gestureRecognizer.CompleteGesture();
+    }
+
+    public void Receive(LoginDialogRequestMessage message)
+    {
+        message.Reply(_dispatcherQueue.EnqueueAsync(() =>
+            VlcLoginDialog.GetCredentialsAsync(
+                message.Title,
+                message.Text,
+                message.DefaultUsername,
+                message.AskStoreCredential,
+                message.CancellationToken)));
+    }
+
+    public void Receive(QuestionDialogRequestMessage message)
+    {
+        message.Reply(_dispatcherQueue.EnqueueAsync(() => ShowQuestionDialogAsync(message)));
+    }
+
+    private static async Task<QuestionDialogResult> ShowQuestionDialogAsync(QuestionDialogRequestMessage message)
+    {
+        message.CancellationToken.ThrowIfCancellationRequested();
+
+        ContentDialog questionDialog = new()
+        {
+            Title = message.Title,
+            Content = message.Text,
+            CloseButtonText = message.CancelText,
+            PrimaryButtonText = message.PrimaryActionText,
+            SecondaryButtonText = message.SecondaryActionText,
+            DefaultButton = ContentDialogButton.None
+        };
+
+        ContentDialogResult result = await questionDialog.ShowAsync().AsTask(message.CancellationToken);
+        return result switch
+        {
+            ContentDialogResult.Primary => QuestionDialogResult.Primary,
+            ContentDialogResult.Secondary => QuestionDialogResult.Secondary,
+            _ => QuestionDialogResult.None
+        };
     }
 }

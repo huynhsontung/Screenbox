@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Screenbox.Core;
+using Screenbox.Core.Messages;
 using Screenbox.Helpers;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -10,23 +10,18 @@ using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Dialogs;
 
-/// <summary>
-/// Represents credentials submitted from <see cref="VLCLoginDialog"/>.
-/// </summary>
-public readonly record struct VlcLoginCredentials(string? Username, string Password, bool StoreCredential);
-
-public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
+public sealed partial class VlcLoginDialog : ContentDialog
 {
     public static readonly DependencyProperty UsernameProperty = DependencyProperty.Register(
         nameof(Username),
         typeof(string),
-        typeof(VLCLoginDialog),
+        typeof(VlcLoginDialog),
         new PropertyMetadata(null));
 
     public static readonly DependencyProperty PasswordProperty = DependencyProperty.Register(
         nameof(Password),
         typeof(string),
-        typeof(VLCLoginDialog),
+        typeof(VlcLoginDialog),
         new PropertyMetadata(null));
 
     public string? Text { get; set; }
@@ -48,7 +43,7 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
     public bool AskStoreCredential { get; set; }
 
     [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-    public VLCLoginDialog()
+    public VlcLoginDialog()
     {
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
@@ -59,7 +54,7 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
     /// Displays the login dialog on the current UI thread and returns the entered credentials,
     /// or <see langword="null"/> if the dialog was dismissed.
     /// </summary>
-    public static async Task<VlcLoginCredentials?> GetCredentialsAsync(
+    public static async Task<LoginDialogResult?> GetCredentialsAsync(
         string? title,
         string? text,
         string? defaultUsername,
@@ -68,7 +63,7 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        VLCLoginDialog dialog = new()
+        VlcLoginDialog dialog = new()
         {
             Title = title ?? string.Empty,
             Text = text,
@@ -79,7 +74,7 @@ public sealed partial class VLCLoginDialog : ContentDialog, IVlcLoginDialog
 
         ContentDialogResult result = await dialog.ShowAsync().AsTask(cancellationToken);
         return result == ContentDialogResult.Primary
-            ? new VlcLoginCredentials(dialog.Username, dialog.Password, dialog.StoreCredential)
+            ? new LoginDialogResult(dialog.Username, dialog.Password, dialog.StoreCredential)
             : null;
     }
 }
