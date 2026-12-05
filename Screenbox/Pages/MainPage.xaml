@@ -87,12 +87,12 @@
             IsPaneOpen="{x:Bind ViewModel.IsPaneOpen, Mode=TwoWay}"
             IsSettingsVisible="False"
             IsTitleBarAutoPaddingEnabled="False"
+            ItemInvoked="NavView_OnItemInvoked"
             PaneClosing="NavView_OnPaneClosing"
             PaneOpening="NavView_OnPaneOpening"
             PaneSearchButtonAccessKey="{x:Bind strings:KeyboardResources.NavigationPaneAutoSuggestButtonKey}"
             PaneSearchButtonStyle="{StaticResource AnimatedNavigationViewPaneSearchButtonStyle}"
-            PaneToggleButtonAccessKey="{x:Bind strings:KeyboardResources.NavigationTogglePaneButtonKey}"
-            SelectionChanged="NavView_SelectionChanged">
+            PaneToggleButtonAccessKey="{x:Bind strings:KeyboardResources.NavigationTogglePaneButtonKey}">
             <sbuc:NavigationViewEx.PaneToggleButtonKeyboardAccelerators>
                 <KeyboardAccelerator Key="E" Modifiers="Control" />
             </sbuc:NavigationViewEx.PaneToggleButtonKeyboardAccelerators>
