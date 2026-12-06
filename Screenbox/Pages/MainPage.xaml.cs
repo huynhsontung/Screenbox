@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core;
 using Screenbox.Core.Helpers;
@@ -13,6 +14,8 @@ using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Screenbox.UI.Input;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Devices.Input;
+using Windows.Foundation;
 using Windows.Graphics.Display;
 using Windows.System;
 using Windows.UI.Core;
@@ -29,6 +32,7 @@ using NavigationViewDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewDispl
 using NavigationViewDisplayModeChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewDisplayModeChangedEventArgs;
 using NavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
 using NavigationViewItemInvokedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewItemInvokedEventArgs;
+using NavigationViewPaneDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewPaneDisplayMode;
 
 namespace Screenbox.Pages;
 
@@ -44,17 +48,26 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
 
     internal CommonViewModel Common { get; }
 
+    internal GamepadHintsViewModel HintsViewModel { get; }
+
     private readonly Dictionary<string, Type> _pages;
     private readonly ILogger<MainPage> _logger;
     private readonly DispatcherQueue _dispatcherQueue;
+    private readonly KeyEventHandler _previewKeyDownHandler;
+    private readonly PointerEventHandler _pointerPressedHandler;
+    private readonly PointerEventHandler _pointerMovedHandler;
+    private Point? _lastPointerPosition;
+    private Frame? _attachedInnerFrame;
 
     public MainPage()
     {
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
+        HintsViewModel = Ioc.Default.GetRequiredService<GamepadHintsViewModel>();
         InitializeComponent();
         UpdateBackdropMaterial(Common.IsTenFootEnabled);
         UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
         ActualThemeChanged += (_, _) => UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
+        Unloaded += MainPage_Unloaded;
         WeakReferenceMessenger.Default.Register(this);
 
         _pages = new Dictionary<string, Type>
@@ -71,15 +84,25 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         _logger = DefaultLogging.CreateLogger<MainPage>();
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<MainPageViewModel>();
+        _previewKeyDownHandler = MainPage_PreviewKeyDown;
+        _pointerPressedHandler = MainPage_PointerPressed;
+        _pointerMovedHandler = MainPage_PointerMoved;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ContentFrame.Navigating += ContentFrame_Navigating;
+        UpdateTenFootNavigationMode(Common.IsTenFootEnabled);
     }
 
     public void Receive(TenFootModeChangedMessage message)
     {
         UpdateBackdropMaterial(message.IsTenFootEnabled);
         UpdateTenFootShellSurfaces(message.IsTenFootEnabled);
+        UpdateTenFootNavigationMode(message.IsTenFootEnabled);
     }
+
+    private bool IsNavViewGamepadEnabled(bool playerVisible) => !playerVisible;
+
+    private Thickness GetBrowseHintsMargin(bool isTenFootEnabled) =>
+        isTenFootEnabled ? new Thickness(48, 4, 48, 20) : new Thickness(16, 4, 16, 8);
 
     private void UpdateBackdropMaterial(bool isTenFootEnabled)
     {
@@ -95,11 +118,19 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         {
             NavView.Resources["NavigationViewDefaultPaneBackground"] = shellBrush;
             NavView.Resources["NavigationViewExpandedPaneBackground"] = shellBrush;
+            NavView.Resources["NavigationViewTopPaneBackground"] = shellBrush;
+            NavView.Resources["TopNavigationViewTopNavGridMargin"] = DeviceInfoHelper.IsXbox
+                ? new Thickness(48, 24, 48, 0)
+                : new Thickness(48, 4, 48, 0);
+            NavView.Resources["TopNavigationViewContentGridBorderThickness"] = new Thickness(0);
         }
         else
         {
             NavView.Resources.Remove("NavigationViewDefaultPaneBackground");
             NavView.Resources.Remove("NavigationViewExpandedPaneBackground");
+            NavView.Resources.Remove("NavigationViewTopPaneBackground");
+            NavView.Resources.Remove("TopNavigationViewTopNavGridMargin");
+            NavView.Resources.Remove("TopNavigationViewContentGridBorderThickness");
         }
 
         if (NavView.IsLoaded)
@@ -108,6 +139,49 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
             NavView.RequestedTheme = NavView.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
             NavView.RequestedTheme = previous;
         }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(NavigationViewItem))]
+    private void UpdateTenFootNavigationMode(bool isTenFootEnabled)
+    {
+        Type? activePageType = ContentFrame.CurrentSourcePageType;
+        NavigationViewItem? previousItem = NavView.SelectedItem as NavigationViewItem;
+        NavigationViewPaneDisplayMode targetMode = isTenFootEnabled
+            ? NavigationViewPaneDisplayMode.Top
+            : NavigationViewPaneDisplayMode.Auto;
+
+        if (NavView.PaneDisplayMode != targetMode)
+        {
+            NavView.PaneDisplayMode = targetMode;
+        }
+
+        if (activePageType is not null)
+        {
+            NavigationViewItem? restoredItem = GetNavigationItemForPageType(activePageType);
+            if (restoredItem is null &&
+                ContentFrame.BackStack.LastOrDefault()?.Parameter is { } backParam &&
+                ViewModel.TryGetPageTypeFromParameter(backParam, out Type rootPageType))
+            {
+                restoredItem = GetNavigationItemForPageType(rootPageType);
+            }
+
+            if (restoredItem is not null)
+            {
+                NavView.SelectedItem = restoredItem;
+            }
+            else if (previousItem is not null)
+            {
+                NavView.SelectedItem = previousItem;
+            }
+        }
+        else if (previousItem is not null)
+        {
+            NavView.SelectedItem = previousItem;
+        }
+
+        ViewModel.NavigationViewDisplayMode = (Windows.UI.Xaml.Controls.NavigationViewDisplayMode)NavView.DisplayMode;
+        UpdateNavigationViewState(NavView.DisplayMode, NavView.IsPaneOpen);
+        UpdateCanGoBack();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -149,6 +223,9 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         SystemNavigationManager.GetForCurrentView().BackRequested += System_BackRequested;
         Window.Current.CoreWindow.PointerPressed += CoreWindow_PointerPressed;
         Window.Current.SizeChanged += Window_SizeChanged;
+        AddHandler(PreviewKeyDownEvent, _previewKeyDownHandler, true);
+        AddHandler(PointerPressedEvent, _pointerPressedHandler, true);
+        AddHandler(PointerMovedEvent, _pointerMovedHandler, true);
 
         var bounds = Window.Current.Bounds;
         LayoutDiagnostics.UpdateWindowSize(bounds.Width, bounds.Height);
@@ -166,13 +243,21 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
             // DisplayInformation may be unavailable in non-standard views
         }
 
-        ViewModel.NavigationViewDisplayMode = (Windows.UI.Xaml.Controls.NavigationViewDisplayMode)NavView.DisplayMode;
+        UpdateTenFootNavigationMode(Common.IsTenFootEnabled);
+        if (ContentFrame.Content is not null && _attachedInnerFrame is null)
+        {
+            AttachInnerFrame(ContentFrame.Content);
+            UpdateCanGoBack();
+        }
 
         if (!ViewModel.PlayerVisible)
         {
             AppTitleBar.RefreshDragRegion();
-            NavView_Navigate("home");
-            _ = ViewModel.FetchLibraries();
+            if (ContentFrame.Content == null)
+            {
+                NavView_Navigate("home");
+                _ = ViewModel.FetchLibraries();
+            }
         }
     }
 
@@ -184,6 +269,102 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
     private static void DisplayInformation_DpiChanged(DisplayInformation sender, object args)
     {
         LayoutDiagnostics.UpdateDisplayInfo(sender);
+    }
+
+    private void MainPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        DetachInnerFrame();
+        RemoveHandler(PreviewKeyDownEvent, _previewKeyDownHandler);
+        RemoveHandler(PointerPressedEvent, _pointerPressedHandler);
+        RemoveHandler(PointerMovedEvent, _pointerMovedHandler);
+    }
+
+    private void MainPage_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if ((int)e.OriginalKey is >= 195 and <= 218)
+        {
+            HintsViewModel.NotifyGamepadInput();
+        }
+
+        UpdateCanGoBack();
+    }
+
+    private void MainPage_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType is PointerDeviceType.Mouse or PointerDeviceType.Touch or PointerDeviceType.Pen)
+        {
+            _lastPointerPosition = e.GetCurrentPoint(this).Position;
+            HintsViewModel.NotifyPointerInput();
+        }
+
+        UpdateCanGoBack();
+    }
+
+    private void MainPage_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType is not (PointerDeviceType.Mouse or PointerDeviceType.Touch or PointerDeviceType.Pen))
+        {
+            return;
+        }
+
+        Point position = e.GetCurrentPoint(this).Position;
+        if (_lastPointerPosition is not { } previous)
+        {
+            _lastPointerPosition = position;
+            return;
+        }
+
+        double dx = position.X - previous.X;
+        double dy = position.Y - previous.Y;
+        if ((dx * dx) + (dy * dy) < 144.0)
+        {
+            return;
+        }
+
+        _lastPointerPosition = position;
+        HintsViewModel.NotifyPointerInput();
+    }
+
+    private void UpdateCanGoBack()
+    {
+        HintsViewModel.CanGoBack = ContentFrame.CanGoBack || ContentFrame.Content is IContentFrame { CanGoBack: true };
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(Frame))]
+    [DynamicWindowsRuntimeCast(typeof(DependencyObject))]
+    private void AttachInnerFrame(object? content)
+    {
+        DetachInnerFrame();
+        if (content is not IContentFrame)
+        {
+            return;
+        }
+
+        Frame? innerFrame = content is IInnerFrameHost host
+            ? host.InnerFrame
+            : content is DependencyObject root
+                ? root.FindDescendant<Frame>()
+                : null;
+
+        if (innerFrame is not null)
+        {
+            _attachedInnerFrame = innerFrame;
+            _attachedInnerFrame.Navigated += InnerContentFrame_Navigated;
+        }
+    }
+
+    private void DetachInnerFrame()
+    {
+        if (_attachedInnerFrame is not null)
+        {
+            _attachedInnerFrame.Navigated -= InnerContentFrame_Navigated;
+            _attachedInnerFrame = null;
+        }
+    }
+
+    private void InnerContentFrame_Navigated(object sender, NavigationEventArgs e)
+    {
+        UpdateCanGoBack();
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -306,19 +487,26 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         if (ContentFrame.Content is IContentFrame { CanGoBack: true } page)
         {
             page.GoBack();
+            UpdateCanGoBack();
             return true;
         }
 
         if (!ContentFrame.CanGoBack)
+        {
+            UpdateCanGoBack();
             return false;
+        }
 
         ContentFrame.GoBack();
+        UpdateCanGoBack();
         return true;
     }
 
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
     {
         NavView.IsBackEnabled = ContentFrame.CanGoBack;
+        AttachInnerFrame(ContentFrame.Content);
+        UpdateCanGoBack();
 
         if (ContentFrame.SourcePageType != null)
         {
@@ -333,18 +521,17 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         }
     }
 
+    [DynamicWindowsRuntimeCast(typeof(NavigationViewItem))]
     private NavigationViewItem? GetNavigationItemForPageType(Type pageType)
     {
         KeyValuePair<string, Type> item = _pages.FirstOrDefault(p => p.Value == pageType);
         if (item.Key is null) return null;
 
         // Settings lives in FooterMenuItems, so search both lists to find its selectable item.
-        NavigationViewItem? selectedItem = NavView.MenuItems
+        return NavView.MenuItems
             .Concat(NavView.FooterMenuItems)
             .OfType<NavigationViewItem>()
             .FirstOrDefault(n => n.Tag is string tag && tag == item.Key);
-
-        return selectedItem;
     }
 
     private void NavView_OnDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
@@ -359,6 +546,12 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         if (ViewModel.PlayerVisible)
         {
             VisualStateManager.GoToState(this, "Hidden", true);
+            return;
+        }
+
+        if (Common.IsTenFootEnabled)
+        {
+            VisualStateManager.GoToState(this, DeviceInfoHelper.IsXbox ? "TopTenFootXbox" : "TopTenFoot", true);
             return;
         }
 

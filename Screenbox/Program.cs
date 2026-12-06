@@ -24,7 +24,7 @@ public static class Program
         else
         {
             AppInstance instance;
-            var generalSettings = new GeneralSettingsContext(new SettingsStorage());
+            var generalSettings = new GeneralSettingsContext(new SettingsStorage(), new SystemPlatformInfoService());
             var registeredInstances = AppInstance.GetInstances();
             IActivatedEventArgs? activatedArgs = AppInstance.GetActivatedEventArgs();    // This is null on Xbox
             bool isFileActivated = activatedArgs?.Kind == ActivationKind.File;

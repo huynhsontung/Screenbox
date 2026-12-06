@@ -86,5 +86,9 @@
                 <behaviors:ThumbnailGridViewBehavior />
             </interactivity:Interaction.Behaviors>
         </GridView>
+
+        <interactivity:Interaction.Behaviors>
+            <behaviors:GamepadXYNavigationBehavior />
+        </interactivity:Interaction.Behaviors>
     </Grid>
 </Page>

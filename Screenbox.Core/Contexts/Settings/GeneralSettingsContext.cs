@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.Messaging;
-using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
 using Windows.UI.Xaml;
@@ -67,13 +66,13 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
         }
     }
 
-    public GeneralSettingsContext(ISettingsStorage storage)
-        : this(storage, SystemInformation.IsXbox)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GeneralSettingsContext"/> class.
+    /// </summary>
+    /// <param name="storage">The settings storage backend.</param>
+    /// <param name="platformInfo">The host platform identification service.</param>
+    public GeneralSettingsContext(ISettingsStorage storage, IPlatformInfoService platformInfo) : base(storage)
     {
-    }
-
-    internal GeneralSettingsContext(ISettingsStorage storage, bool defaultUseTenFootUi) : base(storage)
-    {
-        _defaultUseTenFootUi = defaultUseTenFootUi;
+        _defaultUseTenFootUi = platformInfo.IsXbox;
     }
 }

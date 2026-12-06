@@ -174,15 +174,10 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                     initException = ExceptionDispatchInfo.Capture(e);  // Passable exception
                 }
 
-                if (player is not VlcMediaPlayer vlcMediaPlayer)
-                {
-                    throw new InvalidOperationException("PlayerService must return a VlcMediaPlayer instance.");
-                }
-
                 if (ct.IsCancellationRequested)
                 {
                     // A newer Initialize() call won the race; discard this player to avoid a leak.
-                    _playerService.DisposePlayer(vlcMediaPlayer);
+                    _playerService.DisposePlayer(player);
                     return;
                 }
 
@@ -194,16 +189,16 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                     if (ct.IsCancellationRequested)
                     {
                         // A newer Initialize() call won the race while this callback was queued.
-                        Task.Run(() => _playerService.DisposePlayer(vlcMediaPlayer));
+                        Task.Run(() => _playerService.DisposePlayer(player));
                         return;
                     }
 
-                    AttachMediaPlayer(vlcMediaPlayer);
+                    AttachMediaPlayer(player);
                 });
 
                 if (!enqueued)
                 {
-                    _playerService.DisposePlayer(vlcMediaPlayer);
+                    _playerService.DisposePlayer(player);
                     return;
                 }
 
@@ -483,7 +478,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         _transportControlsService.UpdatePlaybackPosition(sender.Position, TimeSpan.Zero, sender.NaturalDuration);
     }
 
-    internal void AttachMediaPlayer(IMediaPlayer player)
+    private void AttachMediaPlayer(IMediaPlayer player)
     {
         _sizedPlaybackItem = null;
         _awaitingVideoSizeAfterItemChange = false;
