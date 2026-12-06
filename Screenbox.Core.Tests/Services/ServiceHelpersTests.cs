@@ -97,4 +97,26 @@ public class ServiceHelpersTests
         await Assert.That(gamepadHints).IsNotNull();
         await Assert.That(gamepadHints.IsTenFootEnabled).IsEqualTo(generalSettings.UseTenFootUi);
     }
+
+    [Test]
+    public async Task PopulateCoreServices_ResolvesM3NetworkRemovableAndPageViewModels()
+    {
+        ServiceCollection services = new();
+        ServiceHelpers.PopulateCoreServices(services);
+        services.AddLogging();
+        services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
+        services.AddSingleton<INavigationService>(new Helpers.RecordingNavigationService());
+        services.AddSingleton<IVlcDialogService, DummyVlcDialogService>();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        await Assert.That(provider.GetRequiredService<IRemovableStorageService>()).IsTypeOf<RemovableStorageService>();
+        await Assert.That(provider.GetRequiredService<ICredentialVaultService>()).IsTypeOf<CredentialVaultService>();
+        await Assert.That(provider.GetRequiredService<INetworkBrowserBackend>()).IsTypeOf<VlcNetworkBrowserBackend>();
+        await Assert.That(provider.GetRequiredService<INetworkSourceService>()).IsTypeOf<NetworkSourceService>();
+        await Assert.That(provider.GetRequiredService<HomePageViewModel>()).IsNotNull();
+        await Assert.That(provider.GetRequiredService<NetworkPageViewModel>()).IsNotNull();
+        await Assert.That(provider.GetRequiredService<VideosPageViewModel>()).IsNotNull();
+        await Assert.That(provider.GetRequiredService<MusicPageViewModel>()).IsNotNull();
+    }
 }

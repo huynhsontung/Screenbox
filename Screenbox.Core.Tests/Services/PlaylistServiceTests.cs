@@ -42,6 +42,10 @@ public class PlaylistServiceTests
         public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotImplementedException();
         public Task DeleteRecentEntryAsync(string id) => throw new NotImplementedException();
         public Task ClearRecentEntriesAsync() => throw new NotImplementedException();
+        public Task<List<NetworkSource>> ListNetworkSourcesAsync() => throw new NotImplementedException();
+        public Task UpsertNetworkSourceAsync(NetworkSource source) => throw new NotImplementedException();
+        public Task DeleteNetworkSourceAsync(string id) => throw new NotImplementedException();
+        public Task SetNetworkSourcePinnedAsync(string id, bool isPinned) => throw new NotImplementedException();
 
         public Task SavePlaylistAsync(PlaylistRecordDto playlist)
         {
