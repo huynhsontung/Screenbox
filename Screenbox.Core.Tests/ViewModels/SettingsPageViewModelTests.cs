@@ -18,7 +18,7 @@ public sealed class SettingsPageViewModelTests
         var playerSettings = new PlayerSettingsContext(storage);
         var librarySettings = new LibrarySettingsContext(storage);
         var playbackSettings = new PlaybackSettingsContext(storage);
-        var generalSettings = new GeneralSettingsContext(storage);
+        var generalSettings = new GeneralSettingsContext(storage, new StubPlatformInfoService());
         var filesService = new RecordingFilesService();
         var vm = new SettingsPageViewModel(
             playerSettings,

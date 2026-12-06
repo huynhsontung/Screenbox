@@ -42,7 +42,7 @@ public sealed class HomePageViewModelTests
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
         var settingsStorage = new MemorySettingsStorage();
-        var generalSettings = new GeneralSettingsContext(settingsStorage);
+        var generalSettings = new GeneralSettingsContext(settingsStorage, new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -99,7 +99,7 @@ public sealed class HomePageViewModelTests
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
         var settingsStorage = new MemorySettingsStorage();
-        var generalSettings = new GeneralSettingsContext(settingsStorage);
+        var generalSettings = new GeneralSettingsContext(settingsStorage, new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -139,7 +139,7 @@ public sealed class HomePageViewModelTests
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
         var settingsStorage = new MemorySettingsStorage();
-        var generalSettings = new GeneralSettingsContext(settingsStorage);
+        var generalSettings = new GeneralSettingsContext(settingsStorage, new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -193,7 +193,7 @@ public sealed class HomePageViewModelTests
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
         var settingsStorage = new MemorySettingsStorage();
-        var generalSettings = new GeneralSettingsContext(settingsStorage);
+        var generalSettings = new GeneralSettingsContext(settingsStorage, new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -240,7 +240,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var track1 = new RecentMediaItemViewModel(CreateDummyMedia("Track 1"), messenger);
         var track2 = new RecentMediaItemViewModel(CreateDummyMedia("Track 2"), messenger);
@@ -284,7 +284,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -319,7 +319,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -368,7 +368,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { ShowRecent = false };
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService()) { ShowRecent = false };
 
         var track1 = new RecentMediaItemViewModel(CreateDummyMedia("Track 1"), messenger);
         recentContext.Recent = (IRecentItem[])[track1];
@@ -404,7 +404,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var libraryContext = new LibraryContext();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -448,7 +448,7 @@ public sealed class HomePageViewModelTests
         var filesService = new RecordingFilesService { PickFolderResult = null };
         var queueService = new StubQueueService();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -482,7 +482,7 @@ public sealed class HomePageViewModelTests
         var expectedQueue = new QueueSession(CreateDummyMedia("Folder Track"));
         var queueService = new StubQueueService { CreateQueueResult = expectedQueue };
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -519,7 +519,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var filesService = new RecordingFilesService();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,
@@ -553,7 +553,7 @@ public sealed class HomePageViewModelTests
         var selection = new SelectionViewModel();
         var filesService = new RecordingFilesService();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
 
         var vm = new HomePageViewModel(
             recentContext,

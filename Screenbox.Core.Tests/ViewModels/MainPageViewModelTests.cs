@@ -25,17 +25,20 @@ public sealed class MainPageViewModelTests
     private static MediaViewModel CreateDummyMedia(string name = "Track 1") =>
         new(new UriMediaSource(new Uri($"https://example.com/{Uri.EscapeDataString(name)}.mp4"))) { Name = name };
 
-    private static (MainPageViewModel ViewModel, PlayerSettingsContext PlayerSettings, StubSearchService SearchService, RecordingNavigationService NavigationService) CreateViewModel()
+    private static (MainPageViewModel ViewModel, PlayerSettingsContext PlayerSettings, GeneralSettingsContext GeneralSettings, StubSearchService SearchService, RecordingNavigationService NavigationService) CreateViewModel(bool isXbox = false)
     {
-        var playerSettings = new PlayerSettingsContext(new MemorySettingsStorage())
+        var storage = new MemorySettingsStorage();
+        var playerSettings = new PlayerSettingsContext(storage)
         {
             RewindStep = 10,
             FastForwardStep = 15
         };
+        var generalSettings = new GeneralSettingsContext(storage, new StubPlatformInfoService(isXbox));
         var searchService = new StubSearchService();
         var navigationService = new RecordingNavigationService();
         var vm = new MainPageViewModel(
             playerSettings,
+            generalSettings,
             searchService,
             navigationService,
             new LibraryContext(),
@@ -44,13 +47,13 @@ public sealed class MainPageViewModelTests
             new StubPlaylistService(),
             new StubRecentMediaCoordinator(),
             NullLogger<MainPageViewModel>.Instance);
-        return (vm, playerSettings, searchService, navigationService);
+        return (vm, playerSettings, generalSettings, searchService, navigationService);
     }
 
     [Test]
     public async Task ProcessGamepadKeyDown_NonGamepadKeys_AreIgnored()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         int queueRequestCount = 0;
         object recipient = new();
         WeakReferenceMessenger.Default.Register<QueueRequestMessage>(recipient, (_, msg) =>
@@ -78,7 +81,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task ProcessGamepadKeyDown_EmptyQueue_ReturnsWithoutSendingActions()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         int actionCount = 0;
         object recipient = new();
         WeakReferenceMessenger.Default.Register<QueueRequestMessage>(recipient, (_, msg) => msg.Reply(new QueueSession()));
@@ -107,7 +110,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task ProcessGamepadKeyDown_ShouldersAndHorizontalThumbstick_SeekAndSendOsd()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         List<ChangeTimeRequestMessage> seekMessages = [];
         List<PlayerOsdUpdateMessage> osdMessages = [];
         object recipient = new();
@@ -152,7 +155,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task ProcessGamepadKeyDown_Triggers_SeekFourXOnlyWhenPlayerVisible()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         List<ChangeTimeRequestMessage> seekMessages = [];
         object recipient = new();
         WeakReferenceMessenger.Default.Register<QueueRequestMessage>(recipient, (_, msg) => msg.Reply(new QueueSession(CreateDummyMedia())));
@@ -187,7 +190,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task ProcessGamepadKeyDown_VerticalThumbstickAndGamepadX_AdjustVolumeAndTogglePlayback()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         List<ChangeVolumeRequestMessage> volumeMessages = [];
         List<PlayerOsdUpdateMessage> osdMessages = [];
         List<TogglePlayPauseMessage> playPauseMessages = [];
@@ -232,9 +235,9 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_GamepadView_TogglesInExpandedOrPlayerVisible_AndGuardsCompactBaseline()
+    public async Task ProcessGamepadKeyDown_GamepadView_TogglesAcrossAllNavigationViewDisplayModes()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         int toggleVisibilityCount = 0;
         object recipient = new();
         WeakReferenceMessenger.Default.Register<QueueRequestMessage>(recipient, (_, msg) => msg.Reply(new QueueSession(CreateDummyMedia())));
@@ -248,14 +251,53 @@ public sealed class MainPageViewModelTests
             await Assert.That(toggleVisibilityCount).IsEqualTo(1);
 
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Compact;
-            vm.PlayerVisible = true;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
-            await Assert.That(toggleVisibilityCount).IsEqualTo(2);
-
-            // Baseline Phase A contract: Compact mode with PlayerVisible == false is currently guarded off before M2.
             vm.PlayerVisible = false;
             vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
             await Assert.That(toggleVisibilityCount).IsEqualTo(2);
+
+            vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Minimal;
+            vm.PlayerVisible = false;
+            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            await Assert.That(toggleVisibilityCount).IsEqualTo(3);
+
+            vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Compact;
+            vm.PlayerVisible = true;
+            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            await Assert.That(toggleVisibilityCount).IsEqualTo(4);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
+
+    [Test]
+    public async Task TenFootModeChangedMessage_UpdatesIsTenFootEnabled_PreservingSearchAndGamepadView()
+    {
+        (MainPageViewModel vm, _, GeneralSettingsContext generalSettings, _, _) = CreateViewModel(isXbox: false);
+        int toggleVisibilityCount = 0;
+        object recipient = new();
+        WeakReferenceMessenger.Default.Register<QueueRequestMessage>(recipient, (_, msg) => msg.Reply(new QueueSession(CreateDummyMedia())));
+        WeakReferenceMessenger.Default.Register<TogglePlayerVisibilityMessage>(recipient, (_, _) => toggleVisibilityCount++);
+
+        try
+        {
+            await Assert.That(vm.IsTenFootEnabled).IsFalse();
+            vm.SearchQuery = "concert";
+
+            generalSettings.UseTenFootUi = true;
+            await Assert.That(vm.IsTenFootEnabled).IsTrue();
+            await Assert.That(vm.SearchQuery).IsEqualTo("concert");
+
+            vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Minimal;
+            vm.PlayerVisible = false;
+            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            await Assert.That(toggleVisibilityCount).IsEqualTo(1);
+
+            generalSettings.UseTenFootUi = false;
+            await Assert.That(vm.IsTenFootEnabled).IsFalse();
+            await Assert.That(vm.SearchQuery).IsEqualTo("concert");
         }
         finally
         {
@@ -267,7 +309,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task SubmitSearch_TrimsQueryAndSkipsWhitespaceOnly()
     {
-        (MainPageViewModel vm, _, StubSearchService searchService, RecordingNavigationService navigationService) = CreateViewModel();
+        (MainPageViewModel vm, _, _, StubSearchService searchService, RecordingNavigationService navigationService) = CreateViewModel();
         var expectedResult = new SearchResult(
             "rock",
             ImmutableList<MediaViewModel>.Empty,
@@ -299,7 +341,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task UpdateSearchSuggestions_AndClearSearchSuggestions_MaintainsCollectionCleanly()
     {
-        (MainPageViewModel vm, _, StubSearchService searchService, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, StubSearchService searchService, _) = CreateViewModel();
         var first = new SearchSuggestion(SearchSuggestionType.Song, "Alpha");
         var second = new SearchSuggestion(SearchSuggestionType.Artist, "Beta");
         var third = new SearchSuggestion(SearchSuggestionType.Album, "Gamma");
@@ -329,7 +371,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task SelectSuggestion_RoutesByDataType()
     {
-        (MainPageViewModel vm, _, _, RecordingNavigationService navigationService) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, RecordingNavigationService navigationService) = CreateViewModel();
         var isolatedMessenger = new StrongReferenceMessenger();
         var media = CreateDummyMedia("Song 1");
         var album = new AlbumViewModel("Album 1", "Artist 1", isolatedMessenger);
@@ -370,7 +412,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task TryGetPageTypeFromParameter_ResolvesNavigationMetadataAndRejectsInvalidInput()
     {
-        (MainPageViewModel vm, _, _, RecordingNavigationService navigationService) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, RecordingNavigationService navigationService) = CreateViewModel();
         navigationService.PageMappings[typeof(MusicPageViewModel)] = typeof(MusicPageViewModel);
 
         var commonNav = new RecordingNavigationService();
@@ -382,7 +424,7 @@ public sealed class MainPageViewModelTests
                 commonNav,
                 new RecordingFilesService(),
                 new PlayerSettingsContext(new MemorySettingsStorage()),
-                new GeneralSettingsContext(new MemorySettingsStorage()),
+                new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService()),
                 new StubQueueService(),
                 new PlaylistsContext());
 
@@ -415,7 +457,7 @@ public sealed class MainPageViewModelTests
     [Test]
     public async Task MessengerReceivers_UpdatePlayerVisibilityDisplayModeAndCriticalError()
     {
-        (MainPageViewModel vm, _, _, _) = CreateViewModel();
+        (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
 
         try
         {

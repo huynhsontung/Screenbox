@@ -85,6 +85,38 @@ public sealed partial class PlayerElementViewModelTests
         return tcs.Task;
     }
 
+    private static async Task InitializeMediaPlayerAsync(
+        PlayerElementViewModel vm,
+        PlayerContext playerContext,
+        TestMediaPlayer expectedPlayer)
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(PlayerContext.MediaPlayer) &&
+                ReferenceEquals(playerContext.MediaPlayer, expectedPlayer))
+            {
+                tcs.TrySetResult();
+            }
+        }
+
+        playerContext.PropertyChanged += OnPropertyChanged;
+        try
+        {
+            vm.Initialize([]);
+            if (ReferenceEquals(playerContext.MediaPlayer, expectedPlayer))
+            {
+                tcs.TrySetResult();
+            }
+
+            await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            playerContext.PropertyChanged -= OnPropertyChanged;
+        }
+    }
+
     [Test]
     public async Task SwitchFromVideoToAudioBeforeNaturalVideoSizeReset_ReleasesWakeLockImmediately()
     {
@@ -102,13 +134,13 @@ public sealed partial class PlayerElementViewModelTests
             {
                 vm = new PlayerElementViewModel(
                     playerContext,
-                    new TestPlayerService(),
+                    new TestPlayerService(mediaPlayer),
                     playerSettings,
                     smtc,
                     displayRequestService,
                     NullLogger<PlayerElementViewModel>.Instance);
-                vm.AttachMediaPlayer(mediaPlayer);
             });
+            await InitializeMediaPlayerAsync(vm!, playerContext, mediaPlayer);
 
             var videoItem = new TestPlaybackItem(new UriMediaSource(new Uri("https://example.com/video.mp4")));
             var audioItem = new TestPlaybackItem(new UriMediaSource(new Uri("https://example.com/audio.mp3")));
@@ -174,13 +206,13 @@ public sealed partial class PlayerElementViewModelTests
             {
                 vm = new PlayerElementViewModel(
                     playerContext,
-                    new TestPlayerService(),
+                    new TestPlayerService(mediaPlayer),
                     playerSettings,
                     smtc,
                     displayRequestService,
                     NullLogger<PlayerElementViewModel>.Instance);
-                vm.AttachMediaPlayer(mediaPlayer);
             });
+            await InitializeMediaPlayerAsync(vm!, playerContext, mediaPlayer);
 
             var videoItem = new TestPlaybackItem(new UriMediaSource(new Uri("https://example.com/video.mp4")));
             videoItem.VideoTrackList.AddTrack(new VideoTrack("1", "H264"));
@@ -311,13 +343,13 @@ public sealed partial class PlayerElementViewModelTests
             {
                 vm = new PlayerElementViewModel(
                     playerContext,
-                    new TestPlayerService(),
+                    new TestPlayerService(mediaPlayer),
                     playerSettings,
                     smtc,
                     displayRequestService,
                     NullLogger<PlayerElementViewModel>.Instance);
-                vm.AttachMediaPlayer(mediaPlayer);
             });
+            await InitializeMediaPlayerAsync(vm!, playerContext, mediaPlayer);
 
             var videoItem = new TestPlaybackItem(new UriMediaSource(new Uri("https://example.com/movie.mp4")));
             videoItem.VideoTrackList.AddTrack(new VideoTrack("1", "HEVC"));

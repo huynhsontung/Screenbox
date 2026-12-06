@@ -113,7 +113,7 @@ public sealed class RecentMediaCoordinatorTests
         var recentContext = new RecentContext(messenger);
         var libraryContext = new LibraryContext();
         var playlistsContext = new PlaylistsContext();
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { ShowRecent = true };
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService()) { ShowRecent = true };
         var filesService = new FilesService(NullLogger<FilesService>.Instance);
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
 
