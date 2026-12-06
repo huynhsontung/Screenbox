@@ -79,6 +79,11 @@ public sealed class RecentMediaCoordinatorTests
             Entries.Clear();
             return Task.CompletedTask;
         }
+
+        public Task<List<NetworkSource>> ListNetworkSourcesAsync() => Task.FromResult(new List<NetworkSource>());
+        public Task UpsertNetworkSourceAsync(NetworkSource source) => Task.CompletedTask;
+        public Task DeleteNetworkSourceAsync(string id) => Task.CompletedTask;
+        public Task SetNetworkSourcePinnedAsync(string id, bool isPinned) => Task.CompletedTask;
     }
 
     private static MediaViewModel CreateDummyMedia(string name) =>

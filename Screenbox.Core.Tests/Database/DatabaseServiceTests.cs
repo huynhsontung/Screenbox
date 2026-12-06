@@ -27,7 +27,7 @@ public sealed class DatabaseServiceTests
         using var connection = new SqliteConnection($"Data Source={dbPath}");
         connection.Open();
 
-        string[] requiredTables = ["library_folders", "media_records", "playback_progress", "recent_entries", "playlists", "playlist_items"];
+        string[] requiredTables = ["library_folders", "media_records", "playback_progress", "recent_entries", "playlists", "playlist_items", "network_sources"];
         foreach (string tableName in requiredTables)
         {
             using var cmd = connection.CreateCommand();
@@ -410,7 +410,7 @@ public sealed class DatabaseServiceTests
         string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
         using var connection = OpenNonPooledConnection(dbPath);
         long userVersion = ReadUserVersion(connection);
-        await Assert.That(userVersion).IsEqualTo(1L);
+        await Assert.That(userVersion).IsEqualTo(2L);
     }
 
     [Test]
@@ -455,7 +455,7 @@ public sealed class DatabaseServiceTests
     [Test]
     public async Task InitializeAsync_PlaylistsTableWithExtraColumn_DoesNotDropPlaylistData()
     {
-        foreach (int initialVersion in new[] { 0, 2 })
+        foreach (int initialVersion in new[] { 0, 1, 3 })
         {
             using var fixture = new TestDirectoryFixture();
             var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
@@ -485,7 +485,7 @@ public sealed class DatabaseServiceTests
             await Assert.That(playlist.Items.Count).IsEqualTo(2);
 
             using var verifyConnection = OpenNonPooledConnection(dbPath);
-            long expectedVersion = initialVersion == 0 ? 1L : 2L;
+            long expectedVersion = initialVersion <= 2 ? 2L : initialVersion;
             await Assert.That(ReadUserVersion(verifyConnection)).IsEqualTo(expectedVersion);
         }
     }
@@ -511,7 +511,7 @@ public sealed class DatabaseServiceTests
 
         using (var connection = OpenNonPooledConnection(dbPath))
         {
-            await Assert.That(ReadUserVersion(connection)).IsEqualTo(1L);
+            await Assert.That(ReadUserVersion(connection)).IsEqualTo(2L);
         }
 
         await dbService.SavePlaylistAsync(CreateSamplePlaylist("pl_after_corrupt", "Recovered DB"));
@@ -844,6 +844,113 @@ public sealed class DatabaseServiceTests
         List<MediaPlaybackProgress> progress = await recoveredService.LoadPlaybackProgressAsync();
         await Assert.That(progress).HasSingleItem();
         await Assert.That(progress[0].Position).IsEqualTo(TimeSpan.FromSeconds(42));
+    }
+
+    [Test]
+    public async Task NetworkSourceOperations_RoundtripOrderingAndNoPasswordColumn()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var dbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await dbService.InitializeAsync();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            using var pragmaCmd = connection.CreateCommand();
+            pragmaCmd.CommandText = "PRAGMA table_info(network_sources);";
+            using var reader = pragmaCmd.ExecuteReader();
+            var columns = new List<string>();
+            while (reader.Read())
+            {
+                columns.Add(reader.GetString(1));
+            }
+
+            await Assert.That(columns.Any(c => c.Contains("password", StringComparison.OrdinalIgnoreCase) || c.Contains("secret", StringComparison.OrdinalIgnoreCase))).IsFalse();
+        }
+
+        var unpinnedOlder = new NetworkSource("src_1", "Alpha NAS", NetworkProtocol.Smb, "nas1.local", "media", 445, "user1", false, DateTimeOffset.UtcNow.AddMinutes(-10));
+        var pinnedSource = new NetworkSource("src_2", "Beta WebDAV", NetworkProtocol.WebDav, "dav.local", "files", 8080, null, true, DateTimeOffset.UtcNow.AddMinutes(-20));
+        var unpinnedNewer = new NetworkSource("src_3", "Gamma HTTP", NetworkProtocol.Http, "192.168.1.25", "", null, null, false, DateTimeOffset.UtcNow);
+
+        await dbService.UpsertNetworkSourceAsync(unpinnedOlder);
+        await dbService.UpsertNetworkSourceAsync(pinnedSource);
+        await dbService.UpsertNetworkSourceAsync(unpinnedNewer);
+
+        List<NetworkSource> listed = await dbService.ListNetworkSourcesAsync();
+        await Assert.That(listed.Count).IsEqualTo(3);
+        await Assert.That(listed[0].Id).IsEqualTo("src_2");
+        await Assert.That(listed[1].Id).IsEqualTo("src_3");
+        await Assert.That(listed[2].Id).IsEqualTo("src_1");
+
+        await dbService.SetNetworkSourcePinnedAsync("src_1", true);
+        listed = await dbService.ListNetworkSourcesAsync();
+        await Assert.That(listed[0].Id).IsEqualTo("src_1");
+        await Assert.That(listed[0].IsPinned).IsTrue();
+
+        await dbService.DeleteNetworkSourceAsync("src_2");
+        listed = await dbService.ListNetworkSourcesAsync();
+        await Assert.That(listed.Count).IsEqualTo(2);
+        await Assert.That(listed.Any(s => s.Id == "src_2")).IsFalse();
+    }
+
+    [Test]
+    public async Task InitializeAsync_UpgradeFromV1AndCacheDrift_PreservesPlaylistsAndNetworkSources()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var initialService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await initialService.InitializeAsync();
+        await initialService.SavePlaylistAsync(CreateSamplePlaylist("pl_v1", "V1 Playlist"));
+        SqliteConnection.ClearAllPools();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            ExecuteNonQuery(connection, "DROP TABLE network_sources;");
+            ExecuteNonQuery(connection, "PRAGMA user_version = 1;");
+        }
+
+        var upgradedService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await upgradedService.InitializeAsync();
+
+        using (var verifyConnection = OpenNonPooledConnection(dbPath))
+        {
+            await Assert.That(ReadUserVersion(verifyConnection)).IsEqualTo(2L);
+        }
+
+        PlaylistRecordDto? playlist = await upgradedService.LoadPlaylistAsync("pl_v1");
+        await Assert.That(playlist).IsNotNull();
+        await Assert.That(playlist!.DisplayName).IsEqualTo("V1 Playlist");
+
+        await upgradedService.UpsertNetworkSourceAsync(
+            new NetworkSource("nas_keep", "Living Room NAS", NetworkProtocol.Smb, "192.168.1.50", "movies", 445, "guest", true, DateTimeOffset.UtcNow));
+        SqliteConnection.ClearAllPools();
+
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            ExecuteNonQuery(connection, "DROP TABLE media_records;");
+            ExecuteNonQuery(connection, "CREATE TABLE media_records (path TEXT PRIMARY KEY);");
+        }
+
+        var afterDriftService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await afterDriftService.InitializeAsync();
+
+        List<NetworkSource> sources = await afterDriftService.ListNetworkSourcesAsync();
+        await Assert.That(sources).HasSingleItem();
+        await Assert.That(sources[0].Id).IsEqualTo("nas_keep");
+        PlaylistRecordDto? keptPlaylist = await afterDriftService.LoadPlaylistAsync("pl_v1");
+        await Assert.That(keptPlaylist).IsNotNull();
     }
 
     private static SqliteConnection OpenNonPooledConnection(string dbPath)
