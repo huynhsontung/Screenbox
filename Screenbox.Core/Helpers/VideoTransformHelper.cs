@@ -21,26 +21,6 @@ public static class VideoTransformHelper
     }
 
     /// <summary>
-    /// Returns the next clockwise 90-degree rotation angle.
-    /// </summary>
-    /// <param name="currentRotationDegrees">The current rotation angle in degrees.</param>
-    /// <returns>The new normalized rotation angle in degrees.</returns>
-    public static int RotateClockwise(int currentRotationDegrees)
-    {
-        return (NormalizeRotation(currentRotationDegrees) + 90) % 360;
-    }
-
-    /// <summary>
-    /// Returns the next counter-clockwise 90-degree rotation angle.
-    /// </summary>
-    /// <param name="currentRotationDegrees">The current rotation angle in degrees.</param>
-    /// <returns>The new normalized rotation angle in degrees.</returns>
-    public static int RotateCounterClockwise(int currentRotationDegrees)
-    {
-        return (NormalizeRotation(currentRotationDegrees) + 270) % 360;
-    }
-
-    /// <summary>
     /// Returns whether the specified <see cref="VideoTransform"/> swaps video width and height
     /// (i.e., 90° or 270° rotation, with or without flipping).
     /// </summary>

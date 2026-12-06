@@ -157,20 +157,6 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void RotateVideoClockwise()
-    {
-        VideoRotation = VideoTransformHelper.RotateClockwise(VideoRotation);
-        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, VideoRotation);
-    }
-
-    [RelayCommand]
-    private void RotateVideoCounterClockwise()
-    {
-        VideoRotation = VideoTransformHelper.RotateCounterClockwise(VideoRotation);
-        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, VideoRotation);
-    }
-
-    [RelayCommand]
     private void ToggleFlipVideoHorizontal()
     {
         IsVideoFlippedHorizontally = !IsVideoFlippedHorizontally;
