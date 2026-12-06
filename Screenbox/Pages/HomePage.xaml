@@ -5,10 +5,12 @@
     xmlns:behaviors="using:Screenbox.Behaviors"
     xmlns:commands="using:Screenbox.Commands"
     xmlns:contract13NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,13)"
+    xmlns:contract13Present="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract,13)"
     xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
     xmlns:ctAnimations="using:CommunityToolkit.WinUI.Animations"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:enums="using:Screenbox.Core.Enums"
     xmlns:extensions="using:Screenbox.Extensions"
     xmlns:flyouts="using:Screenbox.Flyouts"
     xmlns:helpers="using:Screenbox.Helpers"
@@ -23,6 +25,7 @@
     xmlns:ui="using:CommunityToolkit.WinUI"
     xmlns:viewModels="using:Screenbox.Core.ViewModels"
     Loaded="{x:Bind ViewModel.OnLoaded}"
+    Unloaded="{x:Bind ViewModel.OnUnloaded}"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -32,6 +35,8 @@
                 <ResourceDictionary Source="ms-appx:///Styles/CommandBar.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <commands:OpenUrlCommand x:Key="HomeOpenUrlCommand" NextCommand="{x:Bind ViewModel.OpenUrlCommand}" />
+
             <templates:RecentItemTemplateSelector
                 x:Key="RecentItemTemplateSelector"
                 AlbumTemplate="{StaticResource AlbumGridViewItemTemplate}"
@@ -39,6 +44,32 @@
                 MediaCollectionTemplate="{StaticResource MediaCollectionGridViewItemTemplate}"
                 MediaTemplate="{StaticResource MediaGridViewItemTemplate}"
                 PlaylistTemplate="{StaticResource PlaylistGridViewItemTemplate}" />
+
+            <DataTemplate x:Key="RemovableDriveCardTemplate" x:DataType="models:RemovableDriveInfo">
+                <controls:CommonGridViewItem
+                    Title="{x:Bind Name}"
+                    AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatDriveAccessibleName(Name, IsAccessible, SupportedItemCount, Path)}"
+                    CanPlay="False"
+                    Caption="{x:Bind helpers:ItemLabelHelper.GetDriveCaption(IsAccessible, SupportedItemCount, Path)}"
+                    IsWideCard="True">
+                    <controls:CommonGridViewItem.PlaceholderIconSource>
+                        <FontIconSource FontSize="{StaticResource WideGridItemPlaceholderIconFontSize}" Glyph="&#xE88E;" />
+                    </controls:CommonGridViewItem.PlaceholderIconSource>
+                </controls:CommonGridViewItem>
+            </DataTemplate>
+
+            <DataTemplate x:Key="PinnedNetworkSourceCardTemplate" x:DataType="models:NetworkSource">
+                <controls:CommonGridViewItem
+                    Title="{x:Bind Name}"
+                    AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatNetworkSourceAccessibleName(Name, Protocol, Host, ShareOrPath)}"
+                    CanPlay="False"
+                    Caption="{x:Bind helpers:ItemLabelHelper.GetNetworkSourceSubtitle(Protocol, Host, ShareOrPath)}"
+                    IsWideCard="True">
+                    <controls:CommonGridViewItem.PlaceholderIconSource>
+                        <FontIconSource FontSize="{StaticResource WideGridItemPlaceholderIconFontSize}" Glyph="{x:Bind converters:GlyphConverter.ToNetworkProtocolGlyph(Protocol)}" />
+                    </controls:CommonGridViewItem.PlaceholderIconSource>
+                </controls:CommonGridViewItem>
+            </DataTemplate>
 
             <flyouts:MediaMenuFlyout
                 x:Key="ItemFlyout"
@@ -95,170 +126,595 @@
                 </MenuFlyoutItem>
                 <MenuFlyoutItem
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemUrlKey}"
+                    Command="{StaticResource HomeOpenUrlCommand}"
                     Icon="{ui:SymbolIcon Symbol=Globe}"
                     KeyTipPlacementMode="Left"
-                    Text="{x:Bind strings:Resources.OpenUrl}">
-                    <MenuFlyoutItem.Command>
-                        <commands:OpenUrlCommand NextCommand="{x:Bind ViewModel.OpenUrlCommand}" />
-                    </MenuFlyoutItem.Command>
-                </MenuFlyoutItem>
+                    Text="{x:Bind strings:Resources.OpenUrl}" />
             </MenuFlyout>
         </ResourceDictionary>
     </Page.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <Grid x:Name="DesktopContentGrid">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <Grid
-            x:Name="HeaderGrid"
-            Grid.Row="0"
-            MinHeight="{StaticResource PageHeaderMinHeight}"
-            Margin="{StaticResource BottomMediumMargin}"
-            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
-            <TextBlock
-                x:Name="HeaderText"
-                Style="{StaticResource TitleMediumTextBlockStyle}"
-                Text="{x:Bind strings:Resources.Home}" />
-            <sbuc:SplitButtonEx
-                x:Name="HeaderOpenButton"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                AutomationProperties.HelpText="{x:Bind strings:Resources.OpenFilesToolTip}"
-                AutomationProperties.Name="{x:Bind HeaderOpenButtonText.Text}"
-                Command="{x:Bind Common.OpenFilesCommand}"
-                Flyout="{StaticResource OpenFlyout}"
-                IsSecondaryButtonTabStop="True"
-                PrimaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandAddOpenFilesKey}"
-                PrimaryButtonToolTip="{x:Bind strings:Resources.OpenFilesToolTip}"
-                SecondaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandMoreOptionsKey}"
-                SecondaryButtonToolTip="{x:Bind strings:Resources.OpenFilesSecondaryToolTip}"
-                Style="{StaticResource DefaultSplitButtonStyle}">
-                <StackPanel Orientation="Horizontal">
-                    <FontIcon
-                        Margin="{StaticResource IconButtonStandardIconMargin}"
-                        FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                        Glyph="{StaticResource FolderOpenGlyph}" />
-                    <TextBlock
-                        x:Name="HeaderOpenButtonText"
-                        Margin="8,0,0,0"
-                        Text="{x:Bind strings:Resources.OpenFiles}" />
-                </StackPanel>
+            <Grid
+                x:Name="HeaderGrid"
+                Grid.Row="0"
+                MinHeight="{StaticResource PageHeaderMinHeight}"
+                Margin="{StaticResource BottomMediumMargin}"
+                Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
+                <TextBlock
+                    x:Name="HeaderText"
+                    Style="{StaticResource TitleMediumTextBlockStyle}"
+                    Text="{x:Bind strings:Resources.Home}" />
+                <sbuc:SplitButtonEx
+                    x:Name="HeaderOpenButton"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    AutomationProperties.HelpText="{x:Bind strings:Resources.OpenFilesToolTip}"
+                    AutomationProperties.Name="{x:Bind HeaderOpenButtonText.Text}"
+                    Command="{x:Bind Common.OpenFilesCommand}"
+                    Flyout="{StaticResource OpenFlyout}"
+                    IsSecondaryButtonTabStop="True"
+                    PrimaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandAddOpenFilesKey}"
+                    PrimaryButtonToolTip="{x:Bind strings:Resources.OpenFilesToolTip}"
+                    SecondaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandMoreOptionsKey}"
+                    SecondaryButtonToolTip="{x:Bind strings:Resources.OpenFilesSecondaryToolTip}"
+                    Style="{StaticResource DefaultSplitButtonStyle}">
+                    <StackPanel Orientation="Horizontal">
+                        <FontIcon
+                            Margin="{StaticResource IconButtonStandardIconMargin}"
+                            FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                            Glyph="{StaticResource FolderOpenGlyph}" />
+                        <TextBlock
+                            x:Name="HeaderOpenButtonText"
+                            Margin="8,0,0,0"
+                            Text="{x:Bind strings:Resources.OpenFiles}" />
+                    </StackPanel>
+                    <interactivity:Interaction.Behaviors>
+                        <behaviors:AutoFocusBehavior />
+                    </interactivity:Interaction.Behaviors>
+                </sbuc:SplitButtonEx>
+            </Grid>
+
+            <Grid
+                x:Name="RecentSubHeaderGrid"
+                Grid.Row="1"
+                MinHeight="48"
+                Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
+                <TextBlock
+                    x:Name="GridViewHeaderText"
+                    VerticalAlignment="Center"
+                    AutomationProperties.HeadingLevel="Level2"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="{x:Bind strings:Resources.Recent}" />
+                <controls:SelectionBarControl
+                    x:Name="SelectionBar"
+                    ctAnimations:Implicit.ShowAnimations="{StaticResource SelectionBarEntranceImplicitAnimation}"
+                    AddToQueueButtonCommand="{x:Bind ViewModel.AddSelectedToQueueCommand}"
+                    CheckBoxCommand="{StaticResource SelectDeselectAllCommand}"
+                    CheckBoxCommandParameter="{x:Bind RecentFilesGridView}"
+                    CheckBoxIsChecked="{x:Bind ViewModel.Selection.IsAllSelected, Mode=OneWay}"
+                    CheckBoxText="{x:Bind strings:Resources.ItemsSelected(ViewModel.Selection.SelectedCount), Mode=OneWay}"
+                    CloseButtonCommand="{x:Bind ViewModel.Selection.DisableSelectionModeCommand}"
+                    PlayButtonCommand="{x:Bind ViewModel.PlaySelectedCommand}"
+                    PlayNextButtonCommand="{x:Bind ViewModel.PlaySelectedNextCommand}"
+                    RemoveButtonCommand="{x:Bind ViewModel.RemoveSelectedCommand}"
+                    Selection="{x:Bind ViewModel.Selection}"
+                    Visibility="Collapsed" />
+            </Grid>
+
+            <GridView
+                x:Name="RecentFilesGridView"
+                Grid.Row="2"
+                Margin="0,16,0,0"
+                Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
+                ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
+                ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
+                IsItemClickEnabled="True"
+                ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
+                ItemTemplateSelector="{StaticResource RecentItemTemplateSelector}"
+                ItemsSource="{x:Bind ViewModel.Recent}"
+                KeyboardAcceleratorPlacementMode="Hidden"
+                SelectionMode="None">
+                <GridView.Resources>
+                    <commands:BindableCommand x:Key="MediaListViewItemPlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
+                </GridView.Resources>
+                <GridView.Footer>
+                    <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
+                </GridView.Footer>
+                <GridView.KeyboardAccelerators>
+                    <KeyboardAccelerator
+                        Key="A"
+                        Invoked="SelectDeselectAllKeyboardAccelerator_OnInvoked"
+                        Modifiers="Control" />
+                </GridView.KeyboardAccelerators>
                 <interactivity:Interaction.Behaviors>
-                    <behaviors:AutoFocusBehavior />
+                    <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextMedia, Mode=TwoWay}" Flyout="{StaticResource ItemFlyout}" />
+                    <behaviors:ListViewSelectionBehavior Selection="{x:Bind ViewModel.Selection}" />
+                    <behaviors:BringIntoViewWithOffsetBehavior FromBottom="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
+                    <behaviors:ThumbnailGridViewBehavior />
                 </interactivity:Interaction.Behaviors>
-            </sbuc:SplitButtonEx>
+            </GridView>
+
+            <!--  Empty recent list  -->
+            <ScrollViewer
+                x:Name="WelcomeViewer"
+                Grid.Row="2"
+                Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
+                Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="Collapsed">
+                <sbuc:ContentUnavailableView
+                    x:Name="WelcomePanel"
+                    Title="{x:Bind strings:Resources.WelcomePanelHeader}"
+                    IsOpen="False"
+                    Message="{x:Bind strings:Resources.WelcomePanelSubtext}">
+                    <FontIcon
+                        x:Name="WelcomePanelIcon"
+                        Margin="0,-16,-8,0"
+                        FontFamily="Segoe UI Emoji"
+                        FontSize="{StaticResource NoContentPanelIconFontSize}"
+                        Glyph="&#x1F44B;" />
+                    <sbuc:ContentUnavailableView.ActionContent>
+                        <sbuc:SplitButtonEx
+                            AutomationProperties.HelpText="{x:Bind strings:Resources.OpenFilesToolTip}"
+                            AutomationProperties.Name="{x:Bind strings:Resources.OpenFiles}"
+                            Command="{x:Bind Common.OpenFilesCommand}"
+                            Flyout="{StaticResource OpenFlyout}"
+                            IsSecondaryButtonTabStop="True"
+                            PrimaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandAddOpenFilesKey}"
+                            PrimaryButtonToolTip="{x:Bind strings:Resources.OpenFilesToolTip}"
+                            SecondaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandMoreOptionsKey}"
+                            SecondaryButtonToolTip="{x:Bind strings:Resources.OpenFilesSecondaryToolTip}"
+                            Style="{StaticResource AccentSplitButtonStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon
+                                    Margin="{StaticResource IconButtonStandardIconMargin}"
+                                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                                    Glyph="{StaticResource FolderOpenGlyph}" />
+                                <TextBlock Margin="8,0,0,0" Text="{x:Bind strings:Resources.OpenFiles}" />
+                            </StackPanel>
+                            <interactivity:Interaction.Behaviors>
+                                <behaviors:AutoFocusBehavior />
+                            </interactivity:Interaction.Behaviors>
+                        </sbuc:SplitButtonEx>
+                    </sbuc:ContentUnavailableView.ActionContent>
+                </sbuc:ContentUnavailableView>
+            </ScrollViewer>
         </Grid>
 
-        <Grid
-            x:Name="RecentSubHeaderGrid"
-            Grid.Row="1"
-            MinHeight="48"
-            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}">
-            <TextBlock
-                x:Name="GridViewHeaderText"
-                VerticalAlignment="Center"
-                AutomationProperties.HeadingLevel="Level2"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                Text="{x:Bind strings:Resources.Recent}" />
-            <controls:SelectionBarControl
-                x:Name="SelectionBar"
-                ctAnimations:Implicit.ShowAnimations="{StaticResource SelectionBarEntranceImplicitAnimation}"
-                AddToQueueButtonCommand="{x:Bind ViewModel.AddSelectedToQueueCommand}"
-                CheckBoxCommand="{StaticResource SelectDeselectAllCommand}"
-                CheckBoxCommandParameter="{x:Bind RecentFilesGridView}"
-                CheckBoxIsChecked="{x:Bind ViewModel.Selection.IsAllSelected, Mode=OneWay}"
-                CheckBoxText="{x:Bind strings:Resources.ItemsSelected(ViewModel.Selection.SelectedCount), Mode=OneWay}"
-                CloseButtonCommand="{x:Bind ViewModel.Selection.DisableSelectionModeCommand}"
-                PlayButtonCommand="{x:Bind ViewModel.PlaySelectedCommand}"
-                PlayNextButtonCommand="{x:Bind ViewModel.PlaySelectedNextCommand}"
-                RemoveButtonCommand="{x:Bind ViewModel.RemoveSelectedCommand}"
-                Selection="{x:Bind ViewModel.Selection}"
-                Visibility="Collapsed" />
-        </Grid>
-
-        <GridView
-            x:Name="RecentFilesGridView"
-            Grid.Row="2"
-            Margin="0,16,0,0"
-            Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
-            ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
-            ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
-            IsItemClickEnabled="True"
-            ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
-            ItemTemplateSelector="{StaticResource RecentItemTemplateSelector}"
-            ItemsSource="{x:Bind ViewModel.Recent}"
-            KeyboardAcceleratorPlacementMode="Hidden"
-            SelectionMode="None">
-            <GridView.Resources>
-                <commands:BindableCommand x:Key="MediaListViewItemPlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
-            </GridView.Resources>
-            <GridView.Footer>
-                <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
-            </GridView.Footer>
-            <GridView.KeyboardAccelerators>
-                <KeyboardAccelerator
-                    Key="A"
-                    Invoked="SelectDeselectAllKeyboardAccelerator_OnInvoked"
-                    Modifiers="Control" />
-            </GridView.KeyboardAccelerators>
-            <interactivity:Interaction.Behaviors>
-                <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextMedia, Mode=TwoWay}" Flyout="{StaticResource ItemFlyout}" />
-                <behaviors:ListViewSelectionBehavior Selection="{x:Bind ViewModel.Selection}" />
-                <behaviors:BringIntoViewWithOffsetBehavior FromBottom="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
-                <behaviors:ThumbnailGridViewBehavior />
-            </interactivity:Interaction.Behaviors>
-        </GridView>
-
-        <!--  Empty recent list  -->
+        <!--  10-foot Console/TV Media Hub  -->
         <ScrollViewer
-            x:Name="WelcomeViewer"
-            Grid.Row="2"
-            Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
+            x:Name="TenFootHubScrollViewer"
             Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
+            ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             HorizontalScrollBarVisibility="Disabled"
             HorizontalScrollMode="Disabled"
             VerticalScrollBarVisibility="Auto"
             Visibility="Collapsed">
-            <sbuc:ContentUnavailableView
-                x:Name="WelcomePanel"
-                Title="{x:Bind strings:Resources.WelcomePanelHeader}"
-                IsOpen="False"
-                Message="{x:Bind strings:Resources.WelcomePanelSubtext}">
-                <FontIcon
-                    x:Name="WelcomePanelIcon"
-                    Margin="0,-16,-8,0"
-                    FontFamily="Segoe UI Emoji"
-                    FontSize="{StaticResource NoContentPanelIconFontSize}"
-                    Glyph="&#x1F44B;" />
-                <sbuc:ContentUnavailableView.ActionContent>
-                    <sbuc:SplitButtonEx
-                        AutomationProperties.HelpText="{x:Bind strings:Resources.OpenFilesToolTip}"
-                        AutomationProperties.Name="{x:Bind strings:Resources.OpenFiles}"
-                        Command="{x:Bind Common.OpenFilesCommand}"
-                        Flyout="{StaticResource OpenFlyout}"
-                        IsSecondaryButtonTabStop="True"
-                        PrimaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandAddOpenFilesKey}"
-                        PrimaryButtonToolTip="{x:Bind strings:Resources.OpenFilesToolTip}"
-                        SecondaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandMoreOptionsKey}"
-                        SecondaryButtonToolTip="{x:Bind strings:Resources.OpenFilesSecondaryToolTip}"
-                        Style="{StaticResource AccentSplitButtonStyle}">
-                        <StackPanel Orientation="Horizontal">
-                            <FontIcon
-                                Margin="{StaticResource IconButtonStandardIconMargin}"
-                                FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                                Glyph="{StaticResource FolderOpenGlyph}" />
-                            <TextBlock Margin="8,0,0,0" Text="{x:Bind strings:Resources.OpenFiles}" />
-                        </StackPanel>
+            <StackPanel Spacing="24">
+                <!--  Row 1a: Continue Watching  -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.ShowContinueWatching, Mode=OneWay}">
+                    <TextBlock
+                        AutomationProperties.HeadingLevel="Level2"
+                        Foreground="{ThemeResource TvTextPrimaryBrush}"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind strings:Resources.HomeContinueWatching}" />
+                    <GridView
+                        x:Name="TenFootContinueWatchingGridView"
+                        ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
+                        IsItemClickEnabled="True"
+                        ItemContainerStyle="{StaticResource TenFootGridViewItemMediaCardStyle}"
+                        ItemTemplateSelector="{StaticResource RecentItemTemplateSelector}"
+                        ItemsSource="{x:Bind ViewModel.Recent}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                        ScrollViewer.HorizontalScrollMode="Enabled"
+                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                        ScrollViewer.VerticalScrollMode="Disabled"
+                        SelectionMode="None">
+                        <GridView.Resources>
+                            <commands:BindableCommand x:Key="MediaListViewItemPlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
+                        </GridView.Resources>
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
                         <interactivity:Interaction.Behaviors>
-                            <behaviors:AutoFocusBehavior />
+                            <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextMedia, Mode=TwoWay}" Flyout="{StaticResource ItemFlyout}" />
+                            <behaviors:ThumbnailGridViewBehavior />
                         </interactivity:Interaction.Behaviors>
-                    </sbuc:SplitButtonEx>
-                </sbuc:ContentUnavailableView.ActionContent>
-            </sbuc:ContentUnavailableView>
+                    </GridView>
+                </StackPanel>
+
+                <!--  Row 1b: 3-Card Guided Onboarding Hero  -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.ShowOnboardingHero, Mode=OneWay}">
+                    <TextBlock
+                        Foreground="{ThemeResource TvTextPrimaryBrush}"
+                        Style="{StaticResource TitleMediumTextBlockStyle}"
+                        Text="{x:Bind strings:Resources.WelcomePanelHeader}" />
+                    <TextBlock
+                        Foreground="{ThemeResource TvTextSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="{x:Bind strings:Resources.HomeOnboardingSubtitle}"
+                        TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button
+                            Grid.Column="0"
+                            MinHeight="128"
+                            Padding="20"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Top"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.ExecuteOnboardingActionCommand}"
+                            CommandParameter="{x:Bind enums:HomeOnboardingActionKind.BrowseUsbMedia}"
+                            CornerRadius="8">
+                            <StackPanel Spacing="8">
+                                <FontIcon
+                                    HorizontalAlignment="Left"
+                                    FontSize="28"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Glyph="&#xE88E;" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.HomeOnboardingBrowseUsbTitle}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TvTextSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.HomeOnboardingBrowseUsbSubtitle}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Grid.Column="1"
+                            MinHeight="128"
+                            Padding="20"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Top"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.ExecuteOnboardingActionCommand}"
+                            CommandParameter="{x:Bind enums:HomeOnboardingActionKind.NetworkSources}"
+                            CornerRadius="8">
+                            <StackPanel Spacing="8">
+                                <FontIcon
+                                    HorizontalAlignment="Left"
+                                    FontSize="28"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Glyph="&#xE8CE;" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.HomeOnboardingNetworkTitle}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TvTextSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.HomeOnboardingNetworkSubtitle}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Grid.Column="2"
+                            MinHeight="128"
+                            Padding="20"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            VerticalContentAlignment="Top"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{StaticResource HomeOpenUrlCommand}"
+                            CornerRadius="8">
+                            <StackPanel Spacing="8">
+                                <FontIcon
+                                    HorizontalAlignment="Left"
+                                    FontSize="28"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Glyph="&#xE774;" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.HomeOnboardingOpenUrlTitle}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TvTextSecondaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.HomeOnboardingOpenUrlSubtitle}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+
+                <!--  Row 2: USB & Removable Drives  -->
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.HeadingLevel="Level2"
+                            Foreground="{ThemeResource TvTextPrimaryBrush}"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            Text="{x:Bind strings:Resources.HomeUsbDrivesHeader}" />
+                        <Button
+                            Grid.Column="1"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            Command="{x:Bind ViewModel.RefreshDrivesCommand}"
+                            Content="{x:Bind strings:Resources.HomeUsbRefresh}" />
+                    </Grid>
+
+                    <TextBlock
+                        Foreground="{ThemeResource TvTextSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind strings:Resources.HomeUsbEmptyGuidance}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.ShowUsbPermissionGuidance, Mode=OneWay}" />
+
+                    <GridView
+                        ui:ListViewExtensions.Command="{x:Bind ViewModel.OpenDriveCommand}"
+                        IsItemClickEnabled="True"
+                        ItemContainerStyle="{StaticResource TenFootGridViewItemMediaCardStyle}"
+                        ItemTemplate="{StaticResource RemovableDriveCardTemplate}"
+                        ItemsSource="{x:Bind ViewModel.RemovableDrives}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                        ScrollViewer.HorizontalScrollMode="Enabled"
+                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                        ScrollViewer.VerticalScrollMode="Disabled"
+                        SelectionMode="None"
+                        Visibility="{x:Bind ViewModel.ShowUsbEmptyCard, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                    </GridView>
+
+                    <Border
+                        Padding="16"
+                        Background="{ThemeResource TvCardSurfaceBrush}"
+                        BorderBrush="{ThemeResource TvCardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Visibility="{x:Bind ViewModel.ShowUsbEmptyCard, Mode=OneWay}">
+                        <StackPanel Spacing="6">
+                            <TextBlock
+                                Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind strings:Resources.HomeUsbEmptyTitle}" />
+                            <TextBlock
+                                Foreground="{ThemeResource TvTextSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="{x:Bind strings:Resources.HomeUsbEmptyGuidance}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!--  Row 3: Network & Pinned Sources  -->
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.HeadingLevel="Level2"
+                            Foreground="{ThemeResource TvTextPrimaryBrush}"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            Text="{x:Bind strings:Resources.HomeNetworkSourcesHeader}" />
+                        <Button
+                            Grid.Column="1"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            Click="AddNetworkLocationButton_OnClick"
+                            Content="{x:Bind strings:Resources.HomeAddNetworkLocation}" />
+                        <Button
+                            Grid.Column="2"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            Command="{x:Bind ViewModel.OpenNetworkHubCommand}"
+                            Content="{x:Bind strings:Resources.HomeOpenNetworkHub}" />
+                    </Grid>
+
+                    <GridView
+                        ui:ListViewExtensions.Command="{x:Bind ViewModel.OpenNetworkSourceCommand}"
+                        IsItemClickEnabled="True"
+                        ItemContainerStyle="{StaticResource TenFootGridViewItemMediaCardStyle}"
+                        ItemTemplate="{StaticResource PinnedNetworkSourceCardTemplate}"
+                        ItemsSource="{x:Bind ViewModel.PinnedNetworkSources}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                        ScrollViewer.HorizontalScrollMode="Enabled"
+                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                        ScrollViewer.VerticalScrollMode="Disabled"
+                        SelectionMode="None"
+                        Visibility="{x:Bind ViewModel.HasPinnedNetworkSources, Mode=OneWay}">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                    </GridView>
+                </StackPanel>
+
+                <!--  Row 4: Library Shortcuts & Playlists  -->
+                <StackPanel Spacing="12">
+                    <TextBlock
+                        AutomationProperties.HeadingLevel="Level2"
+                        Foreground="{ThemeResource TvTextPrimaryBrush}"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind strings:Resources.HomeShortcutsHeader}" />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button
+                            Grid.Column="0"
+                            MinHeight="72"
+                            Padding="16"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.OpenShortcutCommand}"
+                            CommandParameter="{x:Bind enums:HomeShortcutTarget.Videos}"
+                            CornerRadius="8">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon
+                                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Glyph="{StaticResource MoviesGlyph}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.Videos}" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Grid.Column="1"
+                            MinHeight="72"
+                            Padding="16"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.OpenShortcutCommand}"
+                            CommandParameter="{x:Bind enums:HomeShortcutTarget.Music}"
+                            CornerRadius="8">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon
+                                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Glyph="{StaticResource AudioGlyph}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.Music}" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Grid.Column="2"
+                            MinHeight="72"
+                            Padding="16"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.OpenShortcutCommand}"
+                            CommandParameter="{x:Bind enums:HomeShortcutTarget.Network}"
+                            CornerRadius="8">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon Foreground="{ThemeResource TvTextPrimaryBrush}" Glyph="&#xE8CE;" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.Network}" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Grid.Column="3"
+                            MinHeight="72"
+                            Padding="16"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Background="{ThemeResource TvCardSurfaceBrush}"
+                            BorderBrush="{ThemeResource TvCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.OpenShortcutCommand}"
+                            CommandParameter="{x:Bind enums:HomeShortcutTarget.Playlists}"
+                            CornerRadius="8">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <FontIcon
+                                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Glyph="{StaticResource PlaylistGlyph}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TvTextPrimaryBrush}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind strings:Resources.Playlists}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.HasPlaylists, Mode=OneWay}">
+                    <TextBlock
+                        AutomationProperties.HeadingLevel="Level2"
+                        Foreground="{ThemeResource TvTextPrimaryBrush}"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind strings:Resources.HomePlaylistsHeader}" />
+                    <GridView
+                        ui:ListViewExtensions.Command="{x:Bind Common.OpenPlaylistCommand}"
+                        IsItemClickEnabled="True"
+                        ItemContainerStyle="{StaticResource TenFootGridViewItemMediaCardStyle}"
+                        ItemTemplate="{StaticResource PlaylistGridViewItemTemplate}"
+                        ItemsSource="{x:Bind ViewModel.Playlists}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                        ScrollViewer.HorizontalScrollMode="Enabled"
+                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                        ScrollViewer.VerticalScrollMode="Disabled"
+                        SelectionMode="None">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                        <interactivity:Interaction.Behaviors>
+                            <behaviors:ThumbnailGridViewBehavior />
+                        </interactivity:Interaction.Behaviors>
+                    </GridView>
+                </StackPanel>
+
+                <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
+            </StackPanel>
+            <interactivity:Interaction.Behaviors>
+                <behaviors:BringIntoViewWithOffsetBehavior FromBottom="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
+            </interactivity:Interaction.Behaviors>
         </ScrollViewer>
 
         <interactivity:Interaction.Behaviors>
@@ -266,6 +722,19 @@
         </interactivity:Interaction.Behaviors>
 
         <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="DisplayScaleStates">
+                <VisualState x:Name="Desktop" />
+                <VisualState x:Name="TenFoot">
+                    <VisualState.StateTriggers>
+                        <StateTrigger IsActive="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="DesktopContentGrid.Visibility" Value="Collapsed" />
+                        <Setter Target="TenFootHubScrollViewer.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+
             <VisualStateGroup x:Name="NavigationViewStates">
                 <VisualState x:Name="Expanded" />
                 <VisualState x:Name="Compact" />
@@ -299,7 +768,7 @@
             <VisualStateGroup x:Name="ContentStates">
                 <VisualState x:Name="Welcome">
                     <VisualState.StateTriggers>
-                        <ui:IsNullOrEmptyStateTrigger Value="{x:Bind ViewModel.Recent, Mode=OneWay}" />
+                        <StateTrigger IsActive="{x:Bind ViewModel.ShowDesktopWelcome, Mode=OneWay}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="HeaderOpenButton.Visibility" Value="Collapsed" />
@@ -318,7 +787,7 @@
                         <StateTrigger IsActive="{x:Bind helpers:GlobalizationHelper.IsRightToLeftLanguage}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="OpenMenuFlyoutFolderItemIcon.Glyph" Value="{StaticResource FolderListMirroredGlyph}" />
+                        <contract13Present:Setter Target="OpenMenuFlyoutFolderItemIcon.Glyph" Value="{StaticResource FolderListMirroredGlyph}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

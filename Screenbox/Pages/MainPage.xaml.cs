@@ -34,7 +34,7 @@ using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.Navig
 
 namespace Screenbox.Pages;
 
-public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootModeChangedMessage>
+public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootModeChangedMessage>, IRecipient<BackNavigationStateChangedMessage>
 {
     public Type ContentSourcePageType => ContentFrame.SourcePageType;
 
@@ -65,7 +65,8 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
         ActualThemeChanged += (_, _) => UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
         Unloaded += MainPage_Unloaded;
-        WeakReferenceMessenger.Default.Register(this);
+        WeakReferenceMessenger.Default.Register<TenFootModeChangedMessage>(this);
+        WeakReferenceMessenger.Default.Register<BackNavigationStateChangedMessage>(this);
 
         _pages = new Dictionary<string, Type>
         {
@@ -93,6 +94,11 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         UpdateBackdropMaterial(message.IsTenFootEnabled);
         UpdateTenFootShellSurfaces(message.IsTenFootEnabled);
         UpdateTenFootNavigationMode(message.IsTenFootEnabled);
+    }
+
+    public void Receive(BackNavigationStateChangedMessage message)
+    {
+        UpdateCanGoBack();
     }
 
     private bool IsNavViewGamepadEnabled(bool playerVisible) => !playerVisible;

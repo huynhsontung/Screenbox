@@ -47,6 +47,7 @@
             Caption="{x:Bind Media.Caption, Mode=OneWay}"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
             PlayCommandParameter="{x:Bind}"
+            ProgressValue="{x:Bind ResumeProgressPercent, Mode=OneWay}"
             ThumbnailSource="{x:Bind Media.Thumbnail, Mode=OneWay}">
             <controls:CommonGridViewItem.PlaceholderIconSource>
                 <FontIconSource FontSize="{StaticResource GridItemPlaceholderIconFontSize}" Glyph="{x:Bind converters:GlyphConverter.ToMediaTypeGlyph(Media.MediaInfo.MediaType), Mode=OneWay}" />

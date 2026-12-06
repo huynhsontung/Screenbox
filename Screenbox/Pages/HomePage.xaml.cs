@@ -1,6 +1,9 @@
+using System;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Commands;
 using Screenbox.Core.ViewModels;
+using Screenbox.Dialogs;
+using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 
@@ -35,5 +38,10 @@ public sealed partial class HomePage : Page
             _selectionCommand.ToggleSelection(RecentFilesGridView);
             args.Handled = true;
         }
+    }
+
+    private async void AddNetworkLocationButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        await AddNetworkLocationDialog.ShowAndSaveAsync(ViewModel.AddNetworkSourceAsync);
     }
 }

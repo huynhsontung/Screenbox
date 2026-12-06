@@ -71,7 +71,9 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
     /// </summary>
     /// <param name="storage">The settings storage backend.</param>
     /// <param name="platformInfo">The host platform identification service.</param>
-    public GeneralSettingsContext(ISettingsStorage storage, IPlatformInfoService platformInfo) : base(storage)
+    /// <param name="messenger">Optional messenger instance for broadcasting setting changes.</param>
+    public GeneralSettingsContext(ISettingsStorage storage, IPlatformInfoService platformInfo, IMessenger? messenger = null)
+        : base(storage, messenger)
     {
         _defaultUseTenFootUi = platformInfo.IsXbox;
     }

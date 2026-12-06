@@ -7,6 +7,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     d:DesignHeight="300"
     d:DesignWidth="400"
     mc:Ignorable="d">
@@ -47,6 +48,18 @@
                         x:Name="PlaceholderIcon"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         IconSource="{x:Bind PlaceholderIconSource, Mode=OneWay}" />
+                </Border>
+                <Border
+                    VerticalAlignment="Bottom"
+                    Background="{ThemeResource TvCardBottomScrimBrush}"
+                    CornerRadius="0,0,4,4"
+                    Visibility="{x:Bind HasProgress(ProgressValue), Mode=OneWay}">
+                    <muxc:ProgressBar
+                        Height="4"
+                        Margin="6,6,6,4"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{x:Bind ProgressValue, Mode=OneWay}" />
                 </Border>
             </Grid>
 

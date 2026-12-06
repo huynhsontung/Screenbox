@@ -16,7 +16,8 @@ public abstract partial class SettingsContextBase : ObservableRecipient
 {
     protected ISettingsStorage Storage { get; }
 
-    protected SettingsContextBase(ISettingsStorage storage)
+    protected SettingsContextBase(ISettingsStorage storage, IMessenger? messenger = null)
+        : base(messenger ?? WeakReferenceMessenger.Default)
     {
         Storage = storage;
     }
@@ -32,7 +33,8 @@ public abstract partial class SettingsContextBase<TSelf> : SettingsContextBase
 {
     private readonly Dictionary<string, object?> _cache = new();
 
-    protected SettingsContextBase(ISettingsStorage storage) : base(storage)
+    protected SettingsContextBase(ISettingsStorage storage, IMessenger? messenger = null)
+        : base(storage, messenger)
     {
     }
 

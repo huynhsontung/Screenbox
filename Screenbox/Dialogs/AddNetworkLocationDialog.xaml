@@ -1,0 +1,84 @@
+﻿<ContentDialog
+    x:Class="Screenbox.Dialogs.AddNetworkLocationDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:strings="using:Screenbox.Strings"
+    Title="{x:Bind strings:Resources.AddNetworkLocation}"
+    CloseButtonText="{x:Bind strings:Resources.Cancel}"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False"
+    PrimaryButtonClick="ContentDialog_OnPrimaryButtonClick"
+    PrimaryButtonText="{x:Bind strings:Resources.Save}"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    mc:Ignorable="d">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MinWidth="360" Spacing="12">
+            <muxc:InfoBar
+                x:Name="ErrorInfoBar"
+                IsClosable="False"
+                IsOpen="False"
+                Severity="Error" />
+
+            <ComboBox
+                x:Name="ProtocolBox"
+                HorizontalAlignment="Stretch"
+                Header="{x:Bind strings:Resources.NetworkProtocol}"
+                SelectedIndex="0"
+                SelectionChanged="ProtocolBox_OnSelectionChanged">
+                <ComboBoxItem Content="SMB" Tag="Smb" />
+                <ComboBoxItem Content="HTTP" Tag="Http" />
+                <ComboBoxItem Content="HTTPS" Tag="Https" />
+                <ComboBoxItem Content="FTP" Tag="Ftp" />
+                <ComboBoxItem Content="WebDAV" Tag="WebDav" />
+            </ComboBox>
+
+            <TextBox
+                x:Name="HostBox"
+                Header="{x:Bind strings:Resources.NetworkHost}"
+                PlaceholderText="{x:Bind strings:Resources.NetworkHostPlaceholder}"
+                TextChanged="InputField_OnTextChanged" />
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBox
+                    x:Name="ShareBox"
+                    Grid.Column="0"
+                    Header="{x:Bind strings:Resources.NetworkShareOrPath}"
+                    PlaceholderText="{x:Bind strings:Resources.NetworkSharePlaceholder}"
+                    TextChanged="InputField_OnTextChanged" />
+                <TextBox
+                    x:Name="PortBox"
+                    Grid.Column="1"
+                    Header="{x:Bind strings:Resources.NetworkPort}"
+                    InputScope="Number"
+                    PlaceholderText="445"
+                    TextChanged="InputField_OnTextChanged" />
+            </Grid>
+
+            <TextBox
+                x:Name="DisplayNameBox"
+                Header="{x:Bind strings:Resources.NetworkDisplayName}"
+                PlaceholderText="{x:Bind strings:Resources.NetworkDisplayNamePlaceholder}"
+                TextChanged="DisplayNameBox_OnTextChanged" />
+
+            <TextBox
+                x:Name="UsernameBox"
+                Header="{x:Bind strings:Resources.NetworkUsername}"
+                TextChanged="InputField_OnTextChanged" />
+
+            <PasswordBox x:Name="PasswordBox" Header="{x:Bind strings:Resources.NetworkPassword}" />
+
+            <CheckBox
+                x:Name="PinToHomeCheckBox"
+                Content="{x:Bind strings:Resources.PinToHome}"
+                IsChecked="True" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

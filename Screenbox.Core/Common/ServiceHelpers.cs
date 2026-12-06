@@ -95,5 +95,9 @@ public static class ServiceHelpers
         services.AddSingleton<IPlaybackMetadataService, VlcMetadataService>();
         services.AddSingleton<IMediaThumbnailService, MediaThumbnailService>();
         services.AddSingleton<ISubtitleService, SubtitleService>();
+        services.AddSingleton<IRemovableStorageService, RemovableStorageService>();
+        services.AddSingleton<ICredentialVaultService, CredentialVaultService>();
+        services.AddSingleton<INetworkBrowserBackend, VlcNetworkBrowserBackend>();
+        services.AddSingleton<INetworkSourceService, NetworkSourceService>();
     }
 }

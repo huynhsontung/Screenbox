@@ -1,6 +1,10 @@
 using System;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Screenbox.Core.Factories;
+using Screenbox.Core.Messages;
 using Screenbox.Dialogs;
 
 namespace Screenbox.Commands;
@@ -36,6 +40,14 @@ internal sealed partial class OpenUrlCommand : IRelayCommand
     private async Task OpenUrlAsync()
     {
         Uri? uri = await OpenUrlDialog.GetUrlAsync();
-        NextCommand?.Execute(uri);
+        if (NextCommand is not null)
+        {
+            NextCommand.Execute(uri);
+        }
+        else if (uri is not null)
+        {
+            MediaViewModelFactory mediaFactory = Ioc.Default.GetRequiredService<MediaViewModelFactory>();
+            WeakReferenceMessenger.Default.Send(new PlayMediaMessage(mediaFactory.Create(uri)));
+        }
     }
 }

@@ -51,6 +51,18 @@ public sealed partial class CommonGridViewItem : UserControl, IRecipient<TenFoot
     public static readonly DependencyProperty IsPlayingProperty = DependencyProperty.Register(
         nameof(IsPlaying), typeof(bool), typeof(CommonGridViewItem), new PropertyMetadata(default(bool)));
 
+    public static readonly DependencyProperty ProgressValueProperty = DependencyProperty.Register(
+        nameof(ProgressValue), typeof(double), typeof(CommonGridViewItem), new PropertyMetadata(0.0));
+
+    public double ProgressValue
+    {
+        get => (double)GetValue(ProgressValueProperty);
+        set => SetValue(ProgressValueProperty, value);
+    }
+
+    public Visibility HasProgress(double progressValue) =>
+        progressValue > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     public bool IsPlaying
     {
         get => (bool)GetValue(IsPlayingProperty);

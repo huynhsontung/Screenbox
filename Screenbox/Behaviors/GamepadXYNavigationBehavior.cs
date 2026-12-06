@@ -118,6 +118,7 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
     [DynamicWindowsRuntimeCast(typeof(NavigationView))]
     [DynamicWindowsRuntimeCast(typeof(NavigationViewItem))]
     [DynamicWindowsRuntimeCast(typeof(Control))]
+    [DynamicWindowsRuntimeCast(typeof(DependencyObject))]
     private void AssociatedObjectOnKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (!IsEnabled)
@@ -142,6 +143,7 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
             (AssociatedObject is NavigationView navView &&
              navView.PaneDisplayMode == NavigationViewPaneDisplayMode.Top &&
              IsTopNavTarget(navView, focusedElement));
+        bool isHorizontalList = IsInsideHorizontalListView(focusedElement as DependencyObject);
         switch (e.Key)
         {
             case VirtualKey.Up:
@@ -150,10 +152,10 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
             case VirtualKey.Down:
                 candidate = FocusManager.FindNextElement(FocusNavigationDirection.Down, options);
                 break;
-            case VirtualKey.Left when !isNavView:
+            case VirtualKey.Left when !isNavView && !isHorizontalList:
                 candidate = FocusManager.FindNextElement(FocusNavigationDirection.Left, options);
                 break;
-            case VirtualKey.Right when !isNavView:
+            case VirtualKey.Right when !isNavView && !isHorizontalList:
                 candidate = FocusManager.FindNextElement(FocusNavigationDirection.Right, options);
                 break;
         }
@@ -311,6 +313,29 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
                 ClearControlXYFocus(descendant);
             }
         }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ItemsStackPanel))]
+    private static bool IsInsideHorizontalListView(DependencyObject? focusedObj)
+    {
+        if (focusedObj is null)
+        {
+            return false;
+        }
+
+        ListViewBase? listView = focusedObj.FindAscendant<ListViewBase>();
+        if (listView is null)
+        {
+            return false;
+        }
+
+        if (listView.ItemsPanelRoot is ItemsStackPanel { Orientation: Orientation.Horizontal })
+        {
+            return true;
+        }
+
+        return ScrollViewer.GetHorizontalScrollMode(listView) != ScrollMode.Disabled &&
+               ScrollViewer.GetVerticalScrollMode(listView) == ScrollMode.Disabled;
     }
 
     private static void ClearControlXYFocus(Control control)

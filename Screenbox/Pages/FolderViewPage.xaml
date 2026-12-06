@@ -7,6 +7,7 @@
     xmlns:contract13NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,13)"
     xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
+    xmlns:ctc="using:CommunityToolkit.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:flyouts="using:Screenbox.Flyouts"
     xmlns:helpers="using:Screenbox.Helpers"
@@ -123,7 +124,31 @@
             Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             VerticalAlignment="Top"
             IsOpen="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
-            Message="{x:Bind strings:Resources.EmptyFolder}" />
+            Message="{x:Bind strings:Resources.EmptyFolder}">
+            <sbuc:ContentUnavailableView.ActionContent>
+                <ctc:WrapPanel
+                    HorizontalSpacing="12"
+                    Orientation="Horizontal"
+                    VerticalSpacing="12"
+                    Visibility="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}">
+                    <Button Command="{x:Bind ViewModel.BrowseNetworkCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8CE;" />
+                            <TextBlock Text="{x:Bind strings:Resources.BrowseNetwork}" />
+                        </StackPanel>
+                    </Button>
+                    <Button>
+                        <Button.Command>
+                            <commands:OpenUrlCommand />
+                        </Button.Command>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE774;" />
+                            <TextBlock Text="{x:Bind strings:Resources.OpenUrl}" />
+                        </StackPanel>
+                    </Button>
+                </ctc:WrapPanel>
+            </sbuc:ContentUnavailableView.ActionContent>
+        </sbuc:ContentUnavailableView>
 
         <interactivity:Interaction.Behaviors>
             <behaviors:GamepadXYNavigationBehavior />
