@@ -1212,24 +1212,25 @@
   <data name="Reset" xml:space="preserve">
     <value>Reset</value>
   </data>
-  <data name="VideoRotatedStatusMessage" xml:space="preserve">
-    <value>Rotated {0}°</value>
+  <data name="VideoRotationStatusMessage" xml:space="preserve">
+    <value>Rotation: {0}°</value>
     <comment>#Format[Int degrees]</comment>
   </data>
-  <data name="VideoFlippedHorizontalStatusMessage" xml:space="preserve">
-    <value>Flipped horizontally</value>
+  <data name="VideoFlipStatusMessage" xml:space="preserve">
+    <value>Flip: {0}</value>
+    <comment>#Format[String flip]</comment>
   </data>
-  <data name="VideoUnflippedHorizontalStatusMessage" xml:space="preserve">
-    <value>Unflipped horizontally</value>
+  <data name="VideoFlipHorizontal" xml:space="preserve">
+    <value>Horizontal</value>
   </data>
-  <data name="VideoFlippedVerticalStatusMessage" xml:space="preserve">
-    <value>Flipped vertically</value>
+  <data name="VideoFlipVertical" xml:space="preserve">
+    <value>Vertical</value>
   </data>
-  <data name="VideoUnflippedVerticalStatusMessage" xml:space="preserve">
-    <value>Unflipped vertically</value>
+  <data name="VideoFlipBoth" xml:space="preserve">
+    <value>Both</value>
   </data>
   <data name="VideoTransformResetStatusMessage" xml:space="preserve">
-    <value>Rotation &amp; flip reset</value>
+    <value>Rotate &amp; flip: Reset</value>
   </data>
 </root>
 

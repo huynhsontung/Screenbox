@@ -160,14 +160,14 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     private void ToggleFlipVideoHorizontal()
     {
         IsVideoFlippedHorizontally = !IsVideoFlippedHorizontally;
-        ApplyVideoTransform(PlaybackCommandKind.VideoFlipHorizontal, IsVideoFlippedHorizontally);
+        ApplyVideoTransform(PlaybackCommandKind.VideoFlip, (IsVideoFlippedHorizontally, IsVideoFlippedVertically));
     }
 
     [RelayCommand]
     private void ToggleFlipVideoVertical()
     {
         IsVideoFlippedVertically = !IsVideoFlippedVertically;
-        ApplyVideoTransform(PlaybackCommandKind.VideoFlipVertical, IsVideoFlippedVertically);
+        ApplyVideoTransform(PlaybackCommandKind.VideoFlip, (IsVideoFlippedHorizontally, IsVideoFlippedVertically));
     }
 
     [RelayCommand(CanExecute = nameof(HasVideoTransform))]

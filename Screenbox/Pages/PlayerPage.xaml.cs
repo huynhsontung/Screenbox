@@ -563,16 +563,22 @@ public sealed partial class PlayerPage : Page
             PlaybackCommandKind.Scale when value is double scale => Strings.Resources.ScaleStatus($"{scale * 100:0.##}%"),
             PlaybackCommandKind.Subtitle when value is string label => Strings.Resources.SubtitleStatus(label),
             PlaybackCommandKind.SubtitleOff => Strings.Resources.SubtitleStatus(Strings.Resources.None),
-            PlaybackCommandKind.VideoRotate when value is int degrees => Strings.Resources.VideoRotatedStatusMessage(degrees),
-            PlaybackCommandKind.VideoFlipHorizontal when value is bool isFlipped
-                => isFlipped ? Strings.Resources.VideoFlippedHorizontalStatusMessage : Strings.Resources.VideoUnflippedHorizontalStatusMessage,
-            PlaybackCommandKind.VideoFlipVertical when value is bool isFlipped
-                => isFlipped ? Strings.Resources.VideoFlippedVerticalStatusMessage : Strings.Resources.VideoUnflippedVerticalStatusMessage,
+            PlaybackCommandKind.VideoRotate when value is int degrees => Strings.Resources.VideoRotationStatusMessage(degrees),
+            PlaybackCommandKind.VideoFlip when value is (bool horizontal, bool vertical)
+                => Strings.Resources.VideoFlipStatusMessage(GetVideoFlipStatusValue(horizontal, vertical)),
             PlaybackCommandKind.VideoTransformReset => Strings.Resources.VideoTransformResetStatusMessage,
             _ when value is string str => str,
             _ => string.Empty,
         };
     }
+
+    private static string GetVideoFlipStatusValue(bool horizontal, bool vertical) => (horizontal, vertical) switch
+    {
+        (true, true) => Strings.Resources.VideoFlipBoth,
+        (true, false) => Strings.Resources.VideoFlipHorizontal,
+        (false, true) => Strings.Resources.VideoFlipVertical,
+        (false, false) => Strings.Resources.None,
+    };
 
     private HorizontalAlignment GetBadgeHorizontalAlignment(PlaybackCommandKind kind)
     {
