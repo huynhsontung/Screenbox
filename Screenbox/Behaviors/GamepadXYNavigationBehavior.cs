@@ -120,6 +120,7 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
     [DynamicWindowsRuntimeCast(typeof(NavigationView))]
     [DynamicWindowsRuntimeCast(typeof(NavigationViewItem))]
     [DynamicWindowsRuntimeCast(typeof(Control))]
+    [DynamicWindowsRuntimeCast(typeof(DependencyObject))]
     private void AssociatedObject_OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (!IsEnabled)
@@ -138,7 +139,9 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
             (AssociatedObject is NavigationView navView &&
              navView.PaneDisplayMode == NavigationViewPaneDisplayMode.Top &&
              IsTopNavTarget(navView, focusedElement));
-        if (direction is FocusNavigationDirection.Left or FocusNavigationDirection.Right && isNavView)
+        bool isHorizontalList = IsInsideHorizontalListView(focusedElement as DependencyObject);
+        if (direction is FocusNavigationDirection.Left or FocusNavigationDirection.Right &&
+            (isNavView || isHorizontalList))
         {
             return;
         }
@@ -303,6 +306,29 @@ internal sealed partial class GamepadXYNavigationBehavior : Behavior<FrameworkEl
                 ClearControlXYFocus(descendant);
             }
         }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ItemsStackPanel))]
+    private static bool IsInsideHorizontalListView(DependencyObject? focusedObj)
+    {
+        if (focusedObj is null)
+        {
+            return false;
+        }
+
+        ListViewBase? listView = focusedObj.FindAscendant<ListViewBase>();
+        if (listView is null)
+        {
+            return false;
+        }
+
+        if (listView.ItemsPanelRoot is ItemsStackPanel { Orientation: Orientation.Horizontal })
+        {
+            return true;
+        }
+
+        return ScrollViewer.GetHorizontalScrollMode(listView) != ScrollMode.Disabled &&
+               ScrollViewer.GetVerticalScrollMode(listView) == ScrollMode.Disabled;
     }
 
     private static void ClearControlXYFocus(Control control)

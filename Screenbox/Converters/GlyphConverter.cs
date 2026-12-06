@@ -2,6 +2,7 @@ using Screenbox.Core.MediaSources;
 using System;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Windows.Media;
@@ -312,5 +313,41 @@ public static partial class GlyphConverter
 
         return isPlaylistFile ? PlaylistGlyph : FolderGlyph;
     }
+
+    public static string ToOnboardingGlyph(HomeOnboardingActionKind kind) => kind switch
+    {
+        HomeOnboardingActionKind.BrowseUsbMedia => "\uE88E",
+        HomeOnboardingActionKind.NetworkSources => "\uE8CE",
+        HomeOnboardingActionKind.OpenUrl => "\uE774",
+        _ => "\uEA69"
+    };
+
+    public static string ToHomeShortcutGlyph(HomeShortcutTarget target) => target switch
+    {
+        HomeShortcutTarget.Videos => MoviesGlyph,
+        HomeShortcutTarget.Music => AudioGlyph,
+        HomeShortcutTarget.Network => "\uE8CE",
+        HomeShortcutTarget.Playlists => "\U000F00A8",
+        _ => "\uEA69"
+    };
+
+    public static string ToPinGlyph(bool isPinned) => isPinned ? "\uE77A" : "\uE718";
+
+    public static string ToNetworkProtocolGlyph(NetworkProtocol protocol) => protocol switch
+    {
+        NetworkProtocol.Upnp => "\uE8CD",
+        NetworkProtocol.Http or NetworkProtocol.Https => "\uE774",
+        NetworkProtocol.WebDav => "\uE753",
+        _ => "\uE8CE"
+    };
+
+    public static string ToBrowseEntryGlyph(BrowseEntry entry) => entry.Kind switch
+    {
+        BrowseEntryKind.Server => "\uE8CD",
+        BrowseEntryKind.Folder => "\uE8B7",
+        BrowseEntryKind.Playlist => "\U000F00A8",
+        BrowseEntryKind.Stream => "\uE774",
+        _ => ToMediaTypeGlyph(entry.MediaType)
+    };
 }
 

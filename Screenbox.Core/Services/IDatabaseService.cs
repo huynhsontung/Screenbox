@@ -8,8 +8,8 @@ namespace Screenbox.Core.Services;
 /// <summary>
 /// Manages the application's SQLite database.
 /// Cache tables (<c>library_folders</c>, <c>media_records</c>, <c>playback_progress</c>, and <c>recent_entries</c>)
-/// are rebuildable, whereas <c>playlists</c> and <c>playlist_items</c> store durable user data preserved across
-/// schema upgrades and salvaged when recovering from database corruption.
+/// are rebuildable, whereas <c>playlists</c>, <c>playlist_items</c>, and <c>network_sources</c> store durable user data
+/// preserved across schema upgrades and salvaged when recovering from database corruption.
 /// </summary>
 public interface IDatabaseService
 {
@@ -64,4 +64,16 @@ public interface IDatabaseService
 
     /// <summary>Clears all recent entries.</summary>
     Task ClearRecentEntriesAsync();
+
+    /// <summary>Lists all saved network sources ordered by pinned state, last accessed time, and name.</summary>
+    Task<List<NetworkSource>> ListNetworkSourcesAsync();
+
+    /// <summary>Inserts or updates a durable network source entry (never persisting passwords).</summary>
+    Task UpsertNetworkSourceAsync(NetworkSource source);
+
+    /// <summary>Deletes a saved network source by identifier.</summary>
+    Task DeleteNetworkSourceAsync(string id);
+
+    /// <summary>Updates the pinned state of a saved network source.</summary>
+    Task SetNetworkSourcePinnedAsync(string id, bool isPinned);
 }

@@ -4,19 +4,20 @@ using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using Screenbox.Core;
+using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
+using Screenbox.Dialogs;
 using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Navigation;
 
-// The Blank Page item template is documented at https://go.microsoft.com/fwlink/?LinkId=234238
-
 namespace Screenbox.Pages;
 
 /// <summary>
-/// An empty page that can be used on its own or navigated to within a Frame.
+/// Unified Network Hub page surfacing saved/pinned shares, discovered DLNA/UPnP/mDNS servers,
+/// and in-app network directory browsing.
 /// </summary>
 public sealed partial class NetworkPage : Page, IContentFrame, IInnerFrameHost
 {
@@ -26,7 +27,7 @@ public sealed partial class NetworkPage : Page, IContentFrame, IInnerFrameHost
 
     public object? FrameContent => FolderViewFrame.Content;
 
-    public bool CanGoBack => FolderViewFrame.CanGoBack;
+    public bool CanGoBack => ViewModel.CanGoBack || FolderViewFrame.CanGoBack;
 
     internal NetworkPageViewModel ViewModel => (NetworkPageViewModel)DataContext;
 
@@ -39,25 +40,38 @@ public sealed partial class NetworkPage : Page, IContentFrame, IInnerFrameHost
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        FolderViewFrame.Navigate(typeof(FolderListViewPage), new[] { KnownFolders.MediaServerDevices },
-            new SuppressNavigationTransitionInfo());
-    }
-
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
-    {
-        base.OnNavigatedFrom(e);
-        if (FolderViewFrame.Content is FolderListViewPage page)
+        if (e.Parameter is IReadOnlyList<StorageFolder> or NavigationMetadata { Parameter: IReadOnlyList<StorageFolder> })
         {
-            page.ViewModel.PropertyChanged -= FolderViewModel_PropertyChanged;
+            FolderViewFrame.Visibility = Visibility.Visible;
+            FolderViewFrame.Navigate(typeof(FolderListViewPage), e.Parameter, new SuppressNavigationTransitionInfo());
+            return;
         }
+
+        FolderViewFrame.Visibility = Visibility.Collapsed;
+        if (e.Parameter is NetworkSource or NavigationMetadata { Parameter: NetworkSource })
+        {
+            ViewModel.OnNavigatedTo(e.Parameter);
+            return;
+        }
+
+        await ViewModel.LoadHubCommand.ExecuteAsync(null);
     }
 
     public void GoBack()
     {
-        FolderViewFrame.GoBack(new SuppressNavigationTransitionInfo());
+        if (ViewModel.CanGoBack)
+        {
+            ViewModel.GoBackCommand.Execute(null);
+            return;
+        }
+
+        if (FolderViewFrame.CanGoBack)
+        {
+            FolderViewFrame.GoBack(new SuppressNavigationTransitionInfo());
+        }
     }
 
     public void NavigateContent(Type pageType, object? parameter)
@@ -65,33 +79,26 @@ public sealed partial class NetworkPage : Page, IContentFrame, IInnerFrameHost
         FolderViewFrame.Navigate(pageType, parameter, new SuppressNavigationTransitionInfo());
     }
 
-    private void BreadcrumbBar_OnItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    private async void AddNetworkLocationButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (FolderViewFrame.Content is not FolderListViewPage view) return;
-        IReadOnlyList<StorageFolder> crumbs = view.ViewModel.BreadcrumbLocations.Take(args.Index + 1).ToArray();
-        FolderViewFrame.Navigate(typeof(FolderListViewPage), crumbs, new SuppressNavigationTransitionInfo());
+        await AddNetworkLocationDialog.ShowAndSaveAsync(ViewModel.AddSourceAsync);
+    }
+
+    private async void BreadcrumbBar_OnItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (FolderViewFrame.Visibility == Visibility.Visible &&
+            FolderViewFrame.Content is FolderListViewPage view)
+        {
+            IReadOnlyList<StorageFolder> crumbs = view.ViewModel.BreadcrumbLocations.Take(args.Index + 1).ToArray();
+            FolderViewFrame.Navigate(typeof(FolderListViewPage), crumbs, new SuppressNavigationTransitionInfo());
+            return;
+        }
+
+        await ViewModel.GoToBreadcrumbCommand.ExecuteAsync(args.Index);
     }
 
     private void FolderViewFrame_OnNavigated(object sender, NavigationEventArgs e)
     {
         ViewModel.OnNavigatedTo(e.Parameter);
-        if (ViewModel.Breadcrumbs.Count == 1)
-        {
-            FolderListViewPage page = (FolderListViewPage)e.Content;
-            page.ViewModel.PropertyChanged -= FolderViewModel_PropertyChanged;
-            page.ViewModel.PropertyChanged += FolderViewModel_PropertyChanged;
-        }
-    }
-
-    private void FolderViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (sender is not FolderViewPageViewModel vm)
-            return;
-        switch (e.PropertyName)
-        {
-            case nameof(FolderViewPageViewModel.IsEmpty):
-                VisualStateManager.GoToState(this, vm.IsEmpty ? "NoNetworkDrive" : "FolderView", true);
-                break;
-        }
     }
 }

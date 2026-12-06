@@ -86,6 +86,7 @@ public sealed partial class VideosPage : Page, IContentFrame, IInnerFrameHost
     {
         if (args.SelectedItemContainer is { Tag: { } tag } && tag.ToString() is { } navItemTag)
         {
+            ViewModel.IsAllVideosTabSelected = string.Equals(navItemTag, "all", StringComparison.Ordinal);
             NavView_Navigate(navItemTag);
         }
     }
@@ -123,5 +124,6 @@ public sealed partial class VideosPage : Page, IContentFrame, IInnerFrameHost
             .FirstOrDefault(n => n.Tag.Equals(item.Key));
 
         LibraryNavView.SelectedItem = selectedItem;
+        ViewModel.IsAllVideosTabSelected = string.Equals(item.Key, "all", StringComparison.Ordinal);
     }
 }
