@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using LibVLCSharp.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
@@ -74,5 +75,26 @@ public class ServiceHelpersTests
         IPlaylistThumbnailService thumbnailService = provider.GetRequiredService<IPlaylistThumbnailService>();
         await Assert.That(thumbnailService).IsNotNull();
         await Assert.That(thumbnailService).IsTypeOf<PlaylistThumbnailService>();
+    }
+
+    [Test]
+    public async Task PopulateCoreServices_ResolvesPlatformInfoGeneralSettingsAndGamepadHints()
+    {
+        ServiceCollection services = new();
+        ServiceHelpers.PopulateCoreServices(services);
+        services.AddLogging();
+        services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        IPlatformInfoService platformInfo = provider.GetRequiredService<IPlatformInfoService>();
+        GeneralSettingsContext generalSettings = provider.GetRequiredService<GeneralSettingsContext>();
+        GamepadHintsViewModel gamepadHints = provider.GetRequiredService<GamepadHintsViewModel>();
+
+        await Assert.That(platformInfo).IsNotNull();
+        await Assert.That(platformInfo).IsTypeOf<SystemPlatformInfoService>();
+        await Assert.That(generalSettings).IsNotNull();
+        await Assert.That(gamepadHints).IsNotNull();
+        await Assert.That(gamepadHints.IsTenFootEnabled).IsEqualTo(generalSettings.UseTenFootUi);
     }
 }

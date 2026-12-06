@@ -32,7 +32,7 @@ public sealed class CommonViewModelTests
         var navigationService = new RecordingNavigationService();
         var queueService = new StubQueueService();
         var playerSettings = new PlayerSettingsContext(new MemorySettingsStorage());
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
         var vm = new CommonViewModel(
             navigationService,
             filesService,
@@ -187,7 +187,7 @@ public sealed class CommonViewModelTests
             recipient,
             (_, msg) => msg.Reply(NavigationViewDisplayMode.Expanded));
 
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), defaultUseTenFootUi: false);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService(isXbox: false));
         var vm = new CommonViewModel(
             new RecordingNavigationService(),
             new RecordingFilesService(),

@@ -102,7 +102,7 @@ public sealed partial class PlayQueueCoordinatorTests
         var filesService = new StubFilesService();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
         var settingsStorage = new MemorySettingsStorage();
-        var generalSettings = new GeneralSettingsContext(settingsStorage) { ShowRecent = true };
+        var generalSettings = new GeneralSettingsContext(settingsStorage, new StubPlatformInfoService()) { ShowRecent = true };
         var playbackSettings = new PlaybackSettingsContext(settingsStorage);
         var queueService = new QueueService(mediaFactory, filesService, generalSettings);
         var playbackControl = new PlaybackControlService(filesService, queueService);

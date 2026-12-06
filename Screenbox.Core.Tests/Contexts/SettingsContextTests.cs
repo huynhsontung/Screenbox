@@ -40,7 +40,7 @@ public partial class SettingsContextTests
     public async Task GeneralSettingsContext_WhenThemeChanged_UpdatesStorageAndBroadcastsMessage()
     {
         var storage = new MemorySettingsStorage();
-        var context = new GeneralSettingsContext(storage);
+        var context = new GeneralSettingsContext(storage, new StubPlatformInfoService());
 
         PropertyChangedMessage<ElementTheme>? receivedMessage = null;
         SettingChangedMessage<GeneralSettingsContext, ElementTheme>? receivedDomainMessage = null;
@@ -87,7 +87,7 @@ public partial class SettingsContextTests
     {
         var storage = new MemorySettingsStorage();
         var playerContext = new PlayerSettingsContext(storage);
-        var generalContext = new GeneralSettingsContext(storage);
+        var generalContext = new GeneralSettingsContext(storage, new StubPlatformInfoService());
 
         int playerCount = 0;
         object recipient = new();
@@ -169,7 +169,7 @@ public partial class SettingsContextTests
         storage.SetValue("General/ShowRecent", 12345);
 
         var playerContext = new PlayerSettingsContext(storage);
-        var generalContext = new GeneralSettingsContext(storage);
+        var generalContext = new GeneralSettingsContext(storage, new StubPlatformInfoService());
 
         await Assert.That(playerContext.RewindStep).IsEqualTo(5);
         await Assert.That(playerContext.FastForwardStep).IsEqualTo(5);
@@ -208,7 +208,7 @@ public partial class SettingsContextTests
     public async Task GeneralSettingsContext_DefaultValuesAndPersistence_RoundTrip()
     {
         var storage = new MemorySettingsStorage();
-        var context = new GeneralSettingsContext(storage);
+        var context = new GeneralSettingsContext(storage, new StubPlatformInfoService());
 
         await Assert.That(context.Theme).IsEqualTo(ElementTheme.Default);
         await Assert.That(context.Language).IsEqualTo(string.Empty);
@@ -222,7 +222,7 @@ public partial class SettingsContextTests
         context.EnqueueAllFilesInFolder = true;
         context.UseMultipleInstances = true;
 
-        var reloaded = new GeneralSettingsContext(storage);
+        var reloaded = new GeneralSettingsContext(storage, new StubPlatformInfoService());
         await Assert.That(reloaded.Theme).IsEqualTo(ElementTheme.Light);
         await Assert.That(reloaded.Language).IsEqualTo("en-US");
         await Assert.That(reloaded.ShowRecent).IsFalse();
@@ -234,14 +234,14 @@ public partial class SettingsContextTests
     public async Task GeneralSettingsContext_UseTenFootUi_UsesPlatformDefaultAndPersistsChanges()
     {
         var xboxStorage = new MemorySettingsStorage();
-        var xboxContext = new GeneralSettingsContext(xboxStorage, defaultUseTenFootUi: true);
+        var xboxContext = new GeneralSettingsContext(xboxStorage, new StubPlatformInfoService(isXbox: true));
         await Assert.That(xboxContext.UseTenFootUi).IsTrue();
 
         var desktopStorage = new MemorySettingsStorage();
-        var desktopContext = new GeneralSettingsContext(desktopStorage, defaultUseTenFootUi: false);
+        var desktopContext = new GeneralSettingsContext(desktopStorage, new StubPlatformInfoService(isXbox: false));
         await Assert.That(desktopContext.UseTenFootUi).IsFalse();
 
-        var uncachedXboxContext = new GeneralSettingsContext(new MemorySettingsStorage(), defaultUseTenFootUi: true);
+        var uncachedXboxContext = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService(isXbox: true));
         int uncachedNotifications = 0;
         uncachedXboxContext.PropertyChanged += (_, _) => uncachedNotifications++;
         uncachedXboxContext.UseTenFootUi = true;
@@ -275,7 +275,7 @@ public partial class SettingsContextTests
             await Assert.That(tenFootMessage).IsNotNull();
             await Assert.That(tenFootMessage!.IsTenFootEnabled).IsTrue();
 
-            var reloadedContext = new GeneralSettingsContext(desktopStorage, defaultUseTenFootUi: false);
+            var reloadedContext = new GeneralSettingsContext(desktopStorage, new StubPlatformInfoService(isXbox: false));
             await Assert.That(reloadedContext.UseTenFootUi).IsTrue();
         }
         finally
@@ -288,7 +288,7 @@ public partial class SettingsContextTests
     public async Task GeneralSettingsContext_RapidUseTenFootUiToggling_EmitsExactNotificationsWithoutDuplicates()
     {
         var storage = new MemorySettingsStorage();
-        var context = new GeneralSettingsContext(storage, defaultUseTenFootUi: false);
+        var context = new GeneralSettingsContext(storage, new StubPlatformInfoService(isXbox: false));
 
         int tenFootMessageCount = 0;
         bool lastTenFootState = false;
