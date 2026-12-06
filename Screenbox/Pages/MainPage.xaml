@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedVisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
+    xmlns:behaviors="using:Screenbox.Behaviors"
     xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
     xmlns:ctAnimations="using:CommunityToolkit.WinUI.Animations"
@@ -56,9 +57,17 @@
     </Page.Resources>
 
     <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
         <sbuc:TitleBar
             x:Name="AppTitleBar"
             Title="{x:Bind strings:ManifestResources.AppShortName}"
+            Grid.Row="0"
+            Grid.RowSpan="2"
             Margin="{StaticResource AppTitleBarExpandedMargin}"
             ctAnimations:Implicit.HideAnimations="{StaticResource FadeOutImplicitAnimation}"
             ctAnimations:Implicit.ShowAnimations="{StaticResource FadeInImplicitAnimation}"
@@ -74,6 +83,8 @@
 
         <sbuc:NavigationViewEx
             x:Name="NavView"
+            Grid.Row="0"
+            Grid.RowSpan="2"
             AllowDrop="True"
             BackButtonAccessKey="{x:Bind strings:KeyboardResources.NavigationBackButtonKey}"
             BackRequested="NavView_BackRequested"
@@ -228,6 +239,9 @@
             <sbuc:NavigationViewEx.Overlay>
                 <Frame x:Name="PlayerFrame" />
             </sbuc:NavigationViewEx.Overlay>
+            <interactivity:Interaction.Behaviors>
+                <behaviors:GamepadXYNavigationBehavior IsEnabled="{x:Bind IsNavViewGamepadEnabled(ViewModel.PlayerVisible), Mode=OneWay}" />
+            </interactivity:Interaction.Behaviors>
 
             <Grid x:Name="ContentGrid" Padding="{x:Bind Common.MainContentGridPadding, Mode=OneWay}">
                 <Frame
@@ -244,9 +258,18 @@
             </Grid>
         </sbuc:NavigationViewEx>
 
+        <controls:GamepadHintsBar
+            x:Name="BrowseHintsBar"
+            Grid.Row="2"
+            Margin="{x:Bind GetBrowseHintsMargin(Common.IsTenFootEnabled), Mode=OneWay}"
+            Hints="{x:Bind HintsViewModel.Hints, Mode=OneWay}"
+            Visibility="{x:Bind HintsViewModel.ShouldShowBrowseHints, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
+
         <!--  Critical error  -->
         <controls:ErrorInfo
             x:Name="CriticalErrorInfo"
+            Grid.Row="0"
+            Grid.RowSpan="3"
             Margin="0,32,0,0"
             Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             Description="{x:Bind strings:Resources.CriticalError}"
@@ -310,6 +333,22 @@
                         <Setter Target="AppTitleBar.Visibility" Value="Collapsed" />
                         <Setter Target="NavView.ContentVisibility" Value="Collapsed" />
                         <Setter Target="NavView.OverlayZIndex" Value="2" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TopTenFoot">
+                    <VisualState.Setters>
+                        <Setter Target="AppTitleBar.(Grid.RowSpan)" Value="1" />
+                        <Setter Target="AppTitleBar.HeightMode" Value="Standard" />
+                        <Setter Target="AppTitleBar.Margin" Value="16,0,0,0" />
+                        <Setter Target="NavView.(Grid.Row)" Value="1" />
+                        <Setter Target="NavView.(Grid.RowSpan)" Value="1" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TopTenFootXbox">
+                    <VisualState.Setters>
+                        <Setter Target="AppTitleBar.Visibility" Value="Collapsed" />
+                        <Setter Target="NavView.(Grid.Row)" Value="1" />
+                        <Setter Target="NavView.(Grid.RowSpan)" Value="1" />
                     </VisualState.Setters>
                 </VisualState>
 
@@ -462,6 +501,8 @@
                     <VisualState.Setters>
                         <Setter Target="RootGrid.Background" Value="{ThemeResource TvBackgroundBaseBrush}" />
                         <Setter Target="NavView.Background" Value="{ThemeResource TvShellSurfaceBrush}" />
+                        <Setter Target="ContentGrid.Padding" Value="0" />
+                        <Setter Target="NavViewSearchBox.Width" Value="188" />
                         <Setter Target="NotificationView.Padding" Value="22,0,22,24" />
                     </VisualState.Setters>
                 </VisualState>

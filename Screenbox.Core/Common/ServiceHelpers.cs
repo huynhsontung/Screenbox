@@ -45,6 +45,7 @@ public static class ServiceHelpers
         services.AddTransient<PlaylistsPageViewModel>();
         services.AddTransient<SelectionViewModel>();
         services.AddSingleton<CommonViewModel>();   // Shared between many pages
+        services.AddSingleton<GamepadHintsViewModel>();
         services.AddSingleton<PlaybackSessionViewModel>(); // Playback customization settings; Avoid thread lock
         services.AddSingleton<VolumeViewModel>();   // Avoid thread lock
 
@@ -76,6 +77,7 @@ public static class ServiceHelpers
         services.AddSingleton<IRecentMediaCoordinator, RecentMediaCoordinator>();
 
         // Services
+        services.AddSingleton<IPlatformInfoService, SystemPlatformInfoService>();
         services.AddSingleton<ISettingsStorage, SettingsStorage>();
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton<IPlayerService, PlayerService>();

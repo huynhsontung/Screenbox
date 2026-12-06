@@ -312,6 +312,10 @@
                 <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
             </StackPanel>
         </ScrollViewer>
+
+        <interactivity:Interaction.Behaviors>
+            <behaviors:GamepadXYNavigationBehavior />
+        </interactivity:Interaction.Behaviors>
     </Grid>
 </Page>
 

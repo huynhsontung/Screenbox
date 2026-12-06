@@ -69,6 +69,7 @@
         <ListView
             x:Name="ListView"
             Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
+            extensions:ListViewExtensions.ItemIsFocusEngagementEnabled="False"
             ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
@@ -105,6 +106,10 @@
             VerticalAlignment="Top"
             Text="{x:Bind strings:Resources.EmptyFolder}"
             Visibility="{x:Bind ViewModel.IsEmpty, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
+
+        <interactivity:Interaction.Behaviors>
+            <behaviors:GamepadXYNavigationBehavior />
+        </interactivity:Interaction.Behaviors>
     </Grid>
 </Page>
 

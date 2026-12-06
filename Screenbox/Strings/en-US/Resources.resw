@@ -1206,5 +1206,59 @@
   <data name="SettingsTenFootModeDescription" xml:space="preserve">
     <value>Optimize layout, spacing, and navigation for television screens and gamepads</value>
   </data>
+  <data name="GamepadButtonA" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="GamepadButtonB" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="GamepadButtonX" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="GamepadButtonY" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="GamepadButtonMenu" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="GamepadButtonLeftRightShoulder" xml:space="preserve">
+    <value>LB / RB</value>
+  </data>
+  <data name="GamepadHintSelect" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="GamepadHintPlay" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="GamepadHintPause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="GamepadHintPlayPause" xml:space="preserve">
+    <value>Play/Pause</value>
+  </data>
+  <data name="GamepadHintSearch" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="GamepadHintOptions" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="GamepadHintBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="GamepadHintSkip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="GamepadHintQueue" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="GamepadHintHideOsd" xml:space="preserve">
+    <value>Hide OSD</value>
+  </data>
+  <data name="GamepadHintConfirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="GamepadHintCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
 </root>
 

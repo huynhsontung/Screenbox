@@ -18,8 +18,10 @@ namespace Screenbox.Pages;
 /// <summary>
 /// An empty page that can be used on its own or navigated to within a Frame.
 /// </summary>
-public sealed partial class NetworkPage : Page, IContentFrame
+public sealed partial class NetworkPage : Page, IContentFrame, IInnerFrameHost
 {
+    Frame IInnerFrameHost.InnerFrame => FolderViewFrame;
+
     public Type ContentSourcePageType => FolderViewFrame.SourcePageType;
 
     public object? FrameContent => FolderViewFrame.Content;

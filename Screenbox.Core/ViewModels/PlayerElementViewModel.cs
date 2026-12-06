@@ -174,19 +174,14 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                     initException = ExceptionDispatchInfo.Capture(e);  // Passable exception
                 }
 
-                if (player is not VlcMediaPlayer vlcMediaPlayer)
-                {
-                    throw new InvalidOperationException("PlayerService must return a VlcMediaPlayer instance.");
-                }
-
                 if (ct.IsCancellationRequested)
                 {
                     // A newer Initialize() call won the race; discard this player to avoid a leak.
-                    _playerService.DisposePlayer(vlcMediaPlayer);
+                    _playerService.DisposePlayer(player);
                     return;
                 }
 
-                AttachMediaPlayer(vlcMediaPlayer);
+                AttachMediaPlayer(player);
 
                 initException?.Throw();
             }
@@ -464,9 +459,8 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         _transportControlsService.UpdatePlaybackPosition(sender.Position, TimeSpan.Zero, sender.NaturalDuration);
     }
 
-    internal void AttachMediaPlayer(IMediaPlayer player)
+    private void AttachMediaPlayer(IMediaPlayer player)
     {
-        MediaPlayer = player;
         _sizedPlaybackItem = null;
         _awaitingVideoSizeAfterItemChange = false;
         player.PlaybackStateChanged += OnPlaybackStateChanged;
@@ -474,6 +468,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         player.PositionChanged += OnPositionChanged;
         player.MediaFailed += OnMediaFailed;
         player.PlaybackItemChanged += OnPlaybackItemChanged;
+        MediaPlayer = player;
     }
 
     private void OnPlaybackItemChanged(IMediaPlayer sender, ValueChangedEventArgs<IPlaybackItem?> args)

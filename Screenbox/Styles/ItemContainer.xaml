@@ -408,6 +408,7 @@
         BasedOn="{StaticResource MediaListViewItemStyle}"
         TargetType="ListViewItem">
         <Setter Property="MinHeight" Value="{StaticResource TenFootListViewItemMinHeight}" />
+        <Setter Property="IsFocusEngagementEnabled" Value="False" />
         <Setter Property="FocusVisualMargin" Value="{StaticResource TenFootFocusVisualMargin}" />
         <Setter Property="FocusVisualPrimaryThickness" Value="{StaticResource TenFootFocusVisualPrimaryThickness}" />
         <Setter Property="FocusVisualSecondaryThickness" Value="{StaticResource TenFootFocusVisualSecondaryThickness}" />

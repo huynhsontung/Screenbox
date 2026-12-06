@@ -17,8 +17,10 @@ namespace Screenbox.Pages;
 /// <summary>
 /// An empty page that can be used on its own or navigated to within a Frame.
 /// </summary>
-public sealed partial class VideosPage : Page, IContentFrame
+public sealed partial class VideosPage : Page, IContentFrame, IInnerFrameHost
 {
+    Frame IInnerFrameHost.InnerFrame => ContentFrame;
+
     public Type ContentSourcePageType => ContentFrame.SourcePageType;
 
     public object? FrameContent => ContentFrame.Content;

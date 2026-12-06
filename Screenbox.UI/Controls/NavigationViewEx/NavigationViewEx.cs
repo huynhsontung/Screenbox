@@ -20,6 +20,7 @@ using NavigationViewDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewDispl
 using NavigationViewDisplayModeChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewDisplayModeChangedEventArgs;
 using NavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
 using NavigationViewPaneClosingEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewPaneClosingEventArgs;
+using NavigationViewPaneDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewPaneDisplayMode;
 
 namespace Screenbox.UI.Controls;
 
@@ -63,6 +64,7 @@ public sealed partial class NavigationViewEx : NavigationView
     private const string RootSplitViewName = "RootSplitView";
     private const string PaneContentGridName = "PaneContentGrid";
     private const string ContentGridName = "ContentGrid";
+    private const string TopNavAreaName = "TopNavArea";
     private const string SearchButtonName = "PaneAutoSuggestButton";
     private const string PaneToggleButtonGridName = "PaneToggleButtonGrid";
     private const string NavViewBackButton = "NavigationViewBackButton";
@@ -93,9 +95,11 @@ public sealed partial class NavigationViewEx : NavigationView
     private Grid? _paneToggleButtonGrid;
     private Grid? _contentGrid;
     private Grid? _paneContentGrid;
+    private UIElement? _topNavArea;
     private Button? _paneSearchButton;
     private Button? _backButton;
     private Button? _closeButton;
+    private long _paneDisplayModeCallbackToken;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationViewEx"/> class.
@@ -117,12 +121,21 @@ public sealed partial class NavigationViewEx : NavigationView
 
     [DynamicWindowsRuntimeCast(typeof(SplitView))]
     [DynamicWindowsRuntimeCast(typeof(Grid))]
+    [DynamicWindowsRuntimeCast(typeof(UIElement))]
     protected override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
 
         _splitView = (SplitView?)GetTemplateChild(RootSplitViewName);
         _contentGrid = (Grid?)GetTemplateChild(ContentGridName);
+        _topNavArea = GetTemplateChild(TopNavAreaName) as UIElement;
+
+        if (_paneDisplayModeCallbackToken != 0)
+        {
+            UnregisterPropertyChangedCallback(PaneDisplayModeProperty, _paneDisplayModeCallbackToken);
+        }
+
+        _paneDisplayModeCallbackToken = RegisterPropertyChangedCallback(PaneDisplayModeProperty, OnPaneDisplayModeChanged);
 
         if (GetTemplateChild(PaneContentGridName) is Grid paneContentGrid)
         {
@@ -163,18 +176,27 @@ public sealed partial class NavigationViewEx : NavigationView
             // Invoke the search experience with the gamepad Y button.
             // https://learn.microsoft.com/en-us/previous-versions/windows/uwp/xbox-apps/designing-for-tv#search-experience
             // https://learn.microsoft.com/en-us/windows/uwp/ui-input/gamepad-and-remote-interactions#accelerator-support
-            if (e.Key == VirtualKey.GamepadY && _paneSearchButton is not null)
+            if (e.Key == VirtualKey.GamepadY && !HasOpenModalPopup())
             {
-                if (!IsPaneOpen)
+                if (PaneDisplayMode == NavigationViewPaneDisplayMode.Top &&
+                    AutoSuggestBox is { Visibility: Visibility.Visible, IsEnabled: true } autoSuggestBox &&
+                    autoSuggestBox.Focus(FocusState.Programmatic))
                 {
-                    IsPaneOpen = true;
+                    e.Handled = true;
+                    return;
                 }
 
-                var autoSuggestBox = AutoSuggestBox;
-                autoSuggestBox?.Focus(FocusState.Programmatic);
+                if (_paneSearchButton is not null)
+                {
+                    if (!IsPaneOpen)
+                    {
+                        IsPaneOpen = true;
+                    }
 
-                e.Handled = true;
-                return;
+                    AutoSuggestBox?.Focus(FocusState.Programmatic);
+                    e.Handled = true;
+                    return;
+                }
             }
 
             base.OnKeyDown(e);
@@ -217,6 +239,12 @@ public sealed partial class NavigationViewEx : NavigationView
             _overlayChildRectangle.Tapped -= OverlayLightDismissLayer_OnTapped;
         }
 
+        if (_paneDisplayModeCallbackToken != 0)
+        {
+            UnregisterPropertyChangedCallback(PaneDisplayModeProperty, _paneDisplayModeCallbackToken);
+            _paneDisplayModeCallbackToken = 0;
+        }
+
         _overlayRoot = null;
         _overlayChildBorder = null;
         _overlayChildRectangle = null;
@@ -224,6 +252,7 @@ public sealed partial class NavigationViewEx : NavigationView
         _paneToggleButtonGrid = null;
         _contentGrid = null;
         _paneContentGrid = null;
+        _topNavArea = null;
         _paneSearchButton = null;
         _backButton = null;
         _closeButton = null;
@@ -294,6 +323,39 @@ public sealed partial class NavigationViewEx : NavigationView
         {
             _paneContentGrid.Visibility = ContentVisibility;
         }
+
+        if (_topNavArea is not null)
+        {
+            _topNavArea.Visibility = PaneDisplayMode == NavigationViewPaneDisplayMode.Top
+                ? ContentVisibility
+                : Visibility.Collapsed;
+        }
+    }
+
+    private void OnPaneDisplayModeChanged(DependencyObject sender, DependencyProperty dp)
+    {
+        UpdateContentVisibility();
+        UpdateOverlayLayout();
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ToolTip))]
+    private bool HasOpenModalPopup()
+    {
+        IReadOnlyList<Popup> popups = XamlRoot is not null
+            ? VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)
+            : Window.Current is not null
+                ? VisualTreeHelper.GetOpenPopups(Window.Current)
+                : Array.Empty<Popup>();
+
+        foreach (Popup popup in popups)
+        {
+            if (popup.IsOpen && popup.Child is not ToolTip)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void LoadOverlay()
@@ -351,18 +413,26 @@ public sealed partial class NavigationViewEx : NavigationView
             return;
         }
 
-        switch (DisplayMode)
+        if (PaneDisplayMode == NavigationViewPaneDisplayMode.Top)
         {
-            case NavigationViewDisplayMode.Expanded:
-            case NavigationViewDisplayMode.Compact:
-                Grid.SetColumn(_overlayRoot, 1);
-                Grid.SetColumnSpan(_overlayRoot, 1);
-                break;
-            case NavigationViewDisplayMode.Minimal:
-            default:
-                Grid.SetColumn(_overlayRoot, 0);
-                Grid.SetColumnSpan(_overlayRoot, 2);
-                break;
+            Grid.SetColumn(_overlayRoot, 0);
+            Grid.SetColumnSpan(_overlayRoot, 2);
+        }
+        else
+        {
+            switch (DisplayMode)
+            {
+                case NavigationViewDisplayMode.Expanded:
+                case NavigationViewDisplayMode.Compact:
+                    Grid.SetColumn(_overlayRoot, 1);
+                    Grid.SetColumnSpan(_overlayRoot, 1);
+                    break;
+                case NavigationViewDisplayMode.Minimal:
+                default:
+                    Grid.SetColumn(_overlayRoot, 0);
+                    Grid.SetColumnSpan(_overlayRoot, 2);
+                    break;
+            }
         }
 
         UpdateOverlayLightDismissLayerFill();

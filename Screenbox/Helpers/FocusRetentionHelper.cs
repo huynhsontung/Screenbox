@@ -1,4 +1,6 @@
+using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
+using Screenbox.Core.Messages;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -75,9 +77,17 @@ public static class FocusRetentionHelper
             triggerOverride,
             fallbackFocusElement);
 
+        bool dialogCounted = false;
+
         void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
         {
             sender.Opened -= OnOpened;
+            if (!dialogCounted)
+            {
+                dialogCounted = true;
+                WeakReferenceMessenger.Default.Send(new ModalDialogVisibilityChangedMessage(true));
+            }
+
             RegisterOpenedPopups(snapshot);
             if (initialFocusElement is not null)
             {
@@ -88,6 +98,12 @@ public static class FocusRetentionHelper
         void OnClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
         {
             sender.Closed -= OnClosed;
+            if (dialogCounted)
+            {
+                dialogCounted = false;
+                WeakReferenceMessenger.Default.Send(new ModalDialogVisibilityChangedMessage(false));
+            }
+
             ScheduleRestore(snapshot, DispatcherQueue.GetForCurrentThread());
         }
 

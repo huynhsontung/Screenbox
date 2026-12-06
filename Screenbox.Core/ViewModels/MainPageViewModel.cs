@@ -23,6 +23,7 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class MainPageViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>,
     IRecipient<NavigationViewDisplayModeRequestMessage>,
+    IRecipient<TenFootModeChangedMessage>,
     IRecipient<CriticalErrorMessage>
 {
     private const int TriggerSeekMultiplier = 4;
@@ -31,6 +32,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool PlayerVisible { get; set; }
     [ObservableProperty] public partial bool ShouldUseMargin { get; set; }
     [ObservableProperty] public partial bool IsPaneOpen { get; set; }
+    [ObservableProperty] public partial bool IsTenFootEnabled { get; set; }
     [ObservableProperty] public partial string SearchQuery { get; set; }
     [ObservableProperty] public partial string CriticalErrorMessage { get; set; }
     [ObservableProperty] public partial bool HasCriticalError { get; set; }
@@ -40,6 +42,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     public partial NavigationViewDisplayMode NavigationViewDisplayMode { get; set; }
 
     private readonly PlayerSettingsContext _playerSettings;
+    private readonly GeneralSettingsContext _generalSettings;
     private readonly ISearchService _searchService;
     private readonly INavigationService _navigationService;
     private readonly ILibraryCoordinator _libraryCoordinator;
@@ -56,13 +59,15 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     /// </value>
     public ObservableCollection<SearchSuggestion> SearchSuggestions { get; }
 
-    public MainPageViewModel(PlayerSettingsContext playerSettings, ISearchService searchService, INavigationService navigationService,
+    public MainPageViewModel(PlayerSettingsContext playerSettings, GeneralSettingsContext generalSettings,
+        ISearchService searchService, INavigationService navigationService,
         LibraryContext libraryContext, ILibraryCoordinator libraryCoordinator,
         PlaylistsContext playlistsContext, IPlaylistService playlistService,
         IRecentMediaCoordinator recentMediaCoordinator,
         ILogger<MainPageViewModel> logger)
     {
         _playerSettings = playerSettings;
+        _generalSettings = generalSettings;
         _searchService = searchService;
         _navigationService = navigationService;
         _libraryCoordinator = libraryCoordinator;
@@ -70,13 +75,20 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         _playlistService = playlistService;
         _recentMediaCoordinator = recentMediaCoordinator;
         _logger = logger;
+        IsTenFootEnabled = _generalSettings.UseTenFootUi;
         SearchQuery = string.Empty;
         CriticalErrorMessage = string.Empty;
         SearchSuggestions = new ObservableCollection<SearchSuggestion>();
 
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
         Messenger.Register<NavigationViewDisplayModeRequestMessage>(this);
+        Messenger.Register<TenFootModeChangedMessage>(this);
         Messenger.Register<CriticalErrorMessage>(this);
+    }
+
+    public void Receive(TenFootModeChangedMessage message)
+    {
+        IsTenFootEnabled = message.IsTenFootEnabled;
     }
 
     public void Receive(CriticalErrorMessage message)
@@ -141,7 +153,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             case VirtualKey.GamepadX:
                 Messenger.Send(new TogglePlayPauseMessage(true));
                 break;
-            case VirtualKey.GamepadView when PlayerVisible || NavigationViewDisplayMode == NavigationViewDisplayMode.Expanded:
+            case VirtualKey.GamepadView:
                 Messenger.Send(new TogglePlayerVisibilityMessage());
                 break;
             default:
