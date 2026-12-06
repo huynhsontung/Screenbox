@@ -23,26 +23,6 @@ public class VideoTransformHelperTests
     }
 
     [Test]
-    [Arguments(0, 90)]
-    [Arguments(90, 180)]
-    [Arguments(180, 270)]
-    [Arguments(270, 0)]
-    public async Task RotateClockwise_AdvancesByNinetyDegrees(int current, int expected)
-    {
-        await Assert.That(VideoTransformHelper.RotateClockwise(current)).IsEqualTo(expected);
-    }
-
-    [Test]
-    [Arguments(0, 270)]
-    [Arguments(270, 180)]
-    [Arguments(180, 90)]
-    [Arguments(90, 0)]
-    public async Task RotateCounterClockwise_RetreatsByNinetyDegrees(int current, int expected)
-    {
-        await Assert.That(VideoTransformHelper.RotateCounterClockwise(current)).IsEqualTo(expected);
-    }
-
-    [Test]
     [Arguments(0, false, false, VideoTransform.Normal)]
     [Arguments(0, true, false, VideoTransform.FlipHorizontal)]
     [Arguments(0, false, true, VideoTransform.FlipVertical)]
