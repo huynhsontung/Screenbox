@@ -201,7 +201,7 @@ public sealed partial class PlayerControls : UserControl
         inlines.Clear();
         string? sentence = Clip.Problem switch
         {
-            ClipOutcome.NotMatroska => Strings.Resources.ClipNotMatroska,
+            ClipOutcome.NotSupported => Strings.Resources.ClipNotSupported,
             ClipOutcome.CannotCut => Strings.Resources.ClipCannotCut,
             ClipOutcome.NothingInRange => Strings.Resources.ClipNothingInRange,
             _ => Clip.IsSaving ? Strings.Resources.ClipSaving(Clip.SavingName) : null

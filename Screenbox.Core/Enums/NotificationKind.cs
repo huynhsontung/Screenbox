@@ -18,6 +18,7 @@ public enum NotificationKind
     FrameSaved,
     ClipSaved,
     ClipSaveFailed,
+    ClipCannotConvert,
     SubtitleAdded,
     PlaylistCreated,
     PlaylistDeleted,

@@ -20,7 +20,11 @@ public static class ClipTracks
     public static ulong? Audio(IReadOnlyList<int> vlcAudioIds, int selectedId, IReadOnlyList<MatroskaTrack> tracks)
     {
         ulong[] audio = tracks.Where(track => track.Type == AudioTrackType).Select(track => track.Number).Order().ToArray();
-        int position = vlcAudioIds.Order().ToList().IndexOf(selectedId);
-        return position >= 0 && vlcAudioIds.Count == audio.Length ? audio[position] : null;
+        return AudioPosition(vlcAudioIds, selectedId) is { } position && vlcAudioIds.Count == audio.Length ? audio[position] : null;
     }
+
+    /// <summary>Where the playing track sits among VLC's audio tracks in ES id order, or null.</summary>
+    /// <remarks>VLC's mp4 demuxer also adds tracks in track ID order, so this is the nth audio track by ID.</remarks>
+    public static int? AudioPosition(IReadOnlyList<int> vlcAudioIds, int selectedId) =>
+        vlcAudioIds.Order().ToList().IndexOf(selectedId) is var position and >= 0 ? position : null;
 }

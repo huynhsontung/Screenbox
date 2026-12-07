@@ -14,14 +14,17 @@ public enum ClipOutcome
     /// <summary>The clip was written.</summary>
     Saved,
 
-    /// <summary>The source is not a Matroska or WebM file, so it cannot be cut without re-encoding.</summary>
-    NotMatroska,
+    /// <summary>The source is not a Matroska, WebM or MP4 file, so it cannot be cut without re-encoding.</summary>
+    NotSupported,
 
     /// <summary>The source is Matroska but laid out in a way this cannot copy, such as clusters of unknown size.</summary>
     CannotCut,
 
     /// <summary>Nothing lies between the marks, or the file has no video keyframe to start from.</summary>
     NothingInRange,
+
+    /// <summary>The clip's video or audio cannot go into the chosen container without re-encoding.</summary>
+    CannotConvert,
 }
 
 /// <summary>
@@ -41,7 +44,7 @@ public enum ClipOutcome
 /// left out, as other lossless cutters do.
 /// </para>
 /// </remarks>
-public static class MatroskaClipWriter
+public static partial class MatroskaClipWriter
 {
     private const uint EbmlHeaderId = 0x1A45DFA3;
     private const uint DocTypeId = 0x4282;
@@ -73,6 +76,7 @@ public static class MatroskaClipWriter
     private const uint BlockGroupId = 0xA0;
     private const uint BlockId = 0xA1;
     private const uint ReferenceBlockId = 0xFB;
+    private const uint BlockDurationId = 0x9B;
     private const uint CuesId = 0x1C53BB6B;
     private const uint CuePointId = 0xBB;
     private const uint CueTimeId = 0xB3;
@@ -114,7 +118,7 @@ public static class MatroskaClipWriter
             return ClipOutcome.CannotCut;
         }
 
-        if (file is null) return ClipOutcome.NotMatroska;
+        if (file is null) return ClipOutcome.NotSupported;
         if (file.HasUnknownSizeCluster) return ClipOutcome.CannotCut;
         if (file.Video is not { } video) return ClipOutcome.NothingInRange;
 
@@ -383,14 +387,17 @@ public static class MatroskaClipWriter
         }
     }
 
-    private readonly record struct Block(ulong Track, long Time, bool IsKeyframe, int Offset, int Length, int TimestampOffset);
+    /// <param name="DataEnd">Where the block's frame data ends.</param>
+    /// <param name="Duration">The BlockDuration, when the block has one.</param>
+    private readonly record struct Block(ulong Track, long Time, bool IsKeyframe, int Offset, int Length, int TimestampOffset, int DataEnd, long? Duration);
 
     /// <summary>The blocks in a cluster's data, in file order.</summary>
     private static IEnumerable<Block> ParseBlocks(byte[] data, long clusterTimestamp)
     {
         foreach ((uint id, int dataStart, int size, int start) in Children(data, 0, data.Length))
         {
-            int blockStart = dataStart;
+            int blockStart = dataStart, blockEnd = dataStart + size;
+            long? duration = null;
             bool isKeyframe;
             if (id == SimpleBlockId)
             {
@@ -403,7 +410,8 @@ public static class MatroskaClipWriter
                 bool referencesOthers = false;
                 foreach ((uint childId, int childData, int childSize, _) in Children(data, dataStart, dataStart + size))
                 {
-                    if (childId == BlockId && childSize >= 4) blockStart = childData;
+                    if (childId == BlockId && childSize >= 4) (blockStart, blockEnd) = (childData, childData + childSize);
+                    if (childId == BlockDurationId && childSize <= 8) duration = (long)ReadUint(data.AsSpan(childData, childSize));
                     referencesOthers |= childId == ReferenceBlockId;
                 }
 
@@ -419,7 +427,7 @@ public static class MatroskaClipWriter
             if (!TryReadVint(data, ref position, out long track, out _) || position + 3 > data.Length) continue;
             short relative = BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(position, 2));
             if (id == SimpleBlockId) isKeyframe = (data[position + 2] & 0x80) != 0;
-            yield return new Block((ulong)track, clusterTimestamp + relative, isKeyframe, start, dataStart + size - start, position);
+            yield return new Block((ulong)track, clusterTimestamp + relative, isKeyframe, start, dataStart + size - start, position, blockEnd, duration);
         }
     }
 

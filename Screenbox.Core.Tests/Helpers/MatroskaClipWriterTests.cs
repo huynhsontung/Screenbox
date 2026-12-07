@@ -146,7 +146,7 @@ public sealed class MatroskaClipWriterTests
         using MemoryStream clip = new();
         using MemoryStream notMatroska = new(Encoding.ASCII.GetBytes("....ftypisom, an MP4 file"));
 
-        await Assert.That(MatroskaClipWriter.Write(notMatroska, clip, TimeSpan.Zero, TimeSpan.FromSeconds(1), null, null)).IsEqualTo(ClipOutcome.NotMatroska);
+        await Assert.That(MatroskaClipWriter.Write(notMatroska, clip, TimeSpan.Zero, TimeSpan.FromSeconds(1), null, null)).IsEqualTo(ClipOutcome.NotSupported);
         await Assert.That(MatroskaClipWriter.Write(Source(unknownSizeClusters: true), clip, TimeSpan.Zero, TimeSpan.FromSeconds(1), null, null)).IsEqualTo(ClipOutcome.CannotCut);
         await Assert.That(MatroskaClipWriter.Write(Source(), clip, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(3), null, null)).IsEqualTo(ClipOutcome.NothingInRange);
     }

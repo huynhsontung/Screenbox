@@ -72,6 +72,7 @@ public sealed partial class NotificationView : UserControl
             NotificationKind.FrameSaved => Strings.Resources.FrameSavedNotificationTitle,
             NotificationKind.ClipSaved => Strings.Resources.ClipSavedNotificationTitle(PlayerControls.ClipTime(TimeSpan.FromSeconds(numericValue ?? 0))),
             NotificationKind.ClipSaveFailed => Strings.Resources.ClipSaveFailedNotificationTitle,
+            NotificationKind.ClipCannotConvert => Strings.Resources.ClipCannotConvertNotificationTitle,
             NotificationKind.SubtitleAdded => Strings.Resources.SubtitleAddedNotificationTitle,
             NotificationKind.PlaylistCreated => Strings.Resources.PlaylistCreatedNotificationTitle(title ?? string.Empty),
             NotificationKind.PlaylistDeleted => Strings.Resources.PlaylistDeletedNotificationTitle(title ?? string.Empty),
@@ -99,6 +100,7 @@ public sealed partial class NotificationView : UserControl
             NotificationKind.SubtitleLoadFailed => message,
             NotificationKind.FrameSaveFailed => message,
             NotificationKind.ClipSaveFailed => message,
+            NotificationKind.ClipCannotConvert => Strings.Resources.ClipCannotConvertNotificationMessage,
             NotificationKind.SubtitleAdded => message,
             _ => null,
         };

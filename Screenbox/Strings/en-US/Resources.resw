@@ -1778,8 +1778,8 @@
     <value>Saving {0}</value>
     <comment>#Format[String name]</comment>
   </data>
-  <data name="ClipNotMatroska" xml:space="preserve">
-    <value>This file can't be clipped without re-encoding. Clipping works on MKV files.</value>
+  <data name="ClipNotSupported" xml:space="preserve">
+    <value>This file can't be clipped without re-encoding. Clipping works on MKV and MP4 files.</value>
   </data>
   <data name="ClipCannotCut" xml:space="preserve">
     <value>This file can't be cut without re-encoding.</value>
@@ -1793,5 +1793,11 @@
   </data>
   <data name="ClipSaveFailedNotificationTitle" xml:space="preserve">
     <value>Couldn't save the clip</value>
+  </data>
+  <data name="ClipCannotConvertNotificationTitle" xml:space="preserve">
+    <value>Couldn't save as MP4</value>
+  </data>
+  <data name="ClipCannotConvertNotificationMessage" xml:space="preserve">
+    <value>This video or audio can't go in an MP4 without re-encoding. Save it as MKV instead.</value>
   </data>
 </root>

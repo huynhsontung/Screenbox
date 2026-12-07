@@ -23,8 +23,9 @@ namespace Screenbox.Core.ViewModels;
 /// <summary>Marks a stretch of the playing video and saves it as a copy, without re-encoding.</summary>
 public sealed partial class ClipViewModel : ObservableRecipient
 {
-    // Matroska files the writer can copy into the same format.
-    private static readonly string[] ClipFileTypes = [".mkv", ".webm"];
+    // Files the writers can copy without re-encoding: Matroska, and MP4.
+    private static readonly string[] ClipFileTypes = [".mkv", ".webm", ".mp4", ".m4v"];
+    private static readonly string[] Mp4FileTypes = [".mp4", ".m4v"];
 
     private const int ReadBufferSize = 128 * 1024;
 
@@ -85,7 +86,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
         _source = await ResolveSourceAsync();
         if (_source is null)
         {
-            Problem = ClipOutcome.NotMatroska;
+            Problem = ClipOutcome.NotSupported;
             return;
         }
 
@@ -107,7 +108,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
         TimeSpan? start = await Task.Run(async () =>
         {
             using Stream stream = await OpenAsync(source);
-            return MatroskaClipWriter.FindStart(stream, at);
+            return IsMp4(source) ? Mp4ClipWriter.FindStart(stream, at) : MatroskaClipWriter.FindStart(stream, at);
         });
 
         if (!ReferenceEquals(source, _source)) return;
@@ -134,12 +135,17 @@ public sealed partial class ClipViewModel : ObservableRecipient
         if (!CanSave || _source is not { } source || MarkIn is not { } start || MarkOut is not { } end) return;
 
         string type = source.FileType.ToLowerInvariant();
+        bool fromMp4 = IsMp4(source);
         string name = SafeFileName($"{_playQueue.CurrentItem?.Media.Name ?? source.DisplayName}, {(int)start.TotalMinutes}m{start.Seconds:00}s");
-        StorageFile? target = await _filesService.PickSaveFileAsync(name,
-            new Dictionary<string, IList<string>> { [type.TrimStart('.').ToUpperInvariant()] = [type] });
+
+        // The source's own format comes first, so it is the default; a Matroska clip can also go into an MP4.
+        Dictionary<string, IList<string>> types = new() { [type.TrimStart('.').ToUpperInvariant()] = [type] };
+        if (!fromMp4) types["MP4"] = [".mp4"];
+        StorageFile? target = await _filesService.PickSaveFileAsync(name, types);
         if (target is null) return;
 
-        var (audio, subtitle) = SelectedTracks();
+        bool toMp4 = IsMp4(target);
+        var (audio, subtitle, audioPosition) = SelectedTracks();
         using CancellationTokenSource saving = new();
         _saving = saving;
         SavingName = target.Name;
@@ -150,12 +156,16 @@ public sealed partial class ClipViewModel : ObservableRecipient
             outcome = await Task.Run(async () =>
             {
                 using Stream input = await OpenAsync(source);
-                MatroskaHeader? header = MatroskaSubtitleReader.ReadHeader(input, saving.Token);
-                if (header is null) return ClipOutcome.NotMatroska;
-                input.Position = 0;
                 using Stream output = await target.OpenStreamForWriteAsync();
                 output.SetLength(0);
-                return MatroskaClipWriter.Write(input, output, start, end, audio(header), subtitle(header), saving.Token);
+                if (fromMp4) return Mp4ClipWriter.Write(input, output, start, end, audioPosition, saving.Token);
+
+                MatroskaHeader? header = MatroskaSubtitleReader.ReadHeader(input, saving.Token);
+                if (header is null) return ClipOutcome.NotSupported;
+                input.Position = 0;
+                return toMp4
+                    ? MatroskaClipWriter.WriteMp4(input, output, start, end, audio(header), subtitle(header), saving.Token)
+                    : MatroskaClipWriter.Write(input, output, start, end, audio(header), subtitle(header), saving.Token);
             }, saving.Token);
         }
         catch (OperationCanceledException)
@@ -177,6 +187,14 @@ public sealed partial class ClipViewModel : ObservableRecipient
         }
 
         IsSaving = false;
+        if (outcome is ClipOutcome.CannotConvert)
+        {
+            // Only this format is out; the marks stay so the clip can be saved as MKV instead.
+            await TryDeleteAsync(target);
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.ClipCannotConvert));
+            return;
+        }
+
         if (outcome is not ClipOutcome.Saved)
         {
             await TryDeleteAsync(target);
@@ -222,8 +240,11 @@ public sealed partial class ClipViewModel : ObservableRecipient
         if (e.PropertyName == nameof(PlayQueueContext.CurrentItem) && IsClipping) Reset();
     }
 
-    /// <summary>The audio and subtitle tracks playing now, as functions of the file's tracks.</summary>
-    private (Func<MatroskaHeader, ulong?> Audio, Func<MatroskaHeader, ulong?> Subtitle) SelectedTracks()
+    /// <summary>
+    /// The audio and subtitle tracks playing now, as functions of a Matroska file's tracks, and the audio's position
+    /// among the audio tracks for an MP4.
+    /// </summary>
+    private (Func<MatroskaHeader, ulong?> Audio, Func<MatroskaHeader, ulong?> Subtitle, int? AudioPosition) SelectedTracks()
     {
         IPlaybackItem? item = MediaPlayer?.PlaybackItem;
         int[] audioIds = item?.AudioTracks.Select(track => int.TryParse(track.Id, out int id) ? id : -1).ToArray() ?? [];
@@ -233,9 +254,13 @@ public sealed partial class ClipViewModel : ObservableRecipient
 
         // shortcut: a subtitle added from a side file has no Matroska track, so the clip is saved without it.
         SubtitleTrackInfo? subtitle = subtitleIndex >= 0 && subtitleIndex < item!.SubtitleTracks.Count ? item.SubtitleTracks[subtitleIndex].EmbeddedInfo : null;
+        bool hasAudio = audioIndex >= 0 && audioIndex < audioIds.Length;
+
+        // shortcut: an MP4 clip keeps no subtitles; add tx3g copying if MP4 sources with subtitles turn up.
         return (
-            header => audioIndex >= 0 && audioIndex < audioIds.Length ? ClipTracks.Audio(audioIds, audioIds[audioIndex], header.Tracks) : null,
-            header => subtitle is null ? null : MatroskaSubtitleTrackMapper.Map(embedded, subtitle, header.Tracks)?.Number);
+            header => hasAudio ? ClipTracks.Audio(audioIds, audioIds[audioIndex], header.Tracks) : null,
+            header => subtitle is null ? null : MatroskaSubtitleTrackMapper.Map(embedded, subtitle, header.Tracks)?.Number,
+            hasAudio ? ClipTracks.AudioPosition(audioIds, audioIds[audioIndex]) : null);
     }
 
     private async Task<StorageFile?> ResolveSourceAsync()
@@ -244,6 +269,8 @@ public sealed partial class ClipViewModel : ObservableRecipient
         StorageFile? file = await _filesService.ResolveFileAsync(fileSource);
         return file is not null && ClipFileTypes.Contains(file.FileType, StringComparer.OrdinalIgnoreCase) ? file : null;
     }
+
+    private static bool IsMp4(StorageFile file) => Mp4FileTypes.Contains(file.FileType, StringComparer.OrdinalIgnoreCase);
 
     private static async Task<Stream> OpenAsync(StorageFile file) =>
         (await file.OpenReadAsync()).AsStreamForRead(ReadBufferSize);
