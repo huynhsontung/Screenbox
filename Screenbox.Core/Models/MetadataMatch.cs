@@ -1,3 +1,5 @@
+using Screenbox.Core.Enums;
+
 namespace Screenbox.Core.Models;
 
 /// <summary>
@@ -21,10 +23,26 @@ namespace Screenbox.Core.Models;
 /// deterministic measure applied identically to all of them.
 /// </para>
 /// </param>
+/// <param name="Format">What kind of release it is, when the provider says.</param>
+/// <param name="Episodes">How many episodes it has, when the provider says.</param>
 public sealed record MetadataMatch(
     string ProviderId,
     string Title,
     string? Synopsis,
     int? Year,
     string? PosterUrl,
-    double Confidence = 0);
+    double Confidence = 0,
+    MediaFormat Format = MediaFormat.Unknown,
+    int? Episodes = null);
+
+/// <summary>A match offered in Find match, with the provider it came from.</summary>
+/// <param name="Match">The provider's result.</param>
+/// <param name="Provider">The provider's <see cref="Services.IMetadataProvider.Name"/>.</param>
+public sealed record FoundMatch(MetadataMatch Match, string Provider)
+{
+    /// <summary>The value stored in <c>provider_pin</c> and compared with the scrape cache: "provider:id".</summary>
+    public string Key => Provider + ":" + Match.ProviderId;
+
+    /// <summary>Whether this is the match the folder has now.</summary>
+    public bool IsCurrent { get; init; }
+}

@@ -97,6 +97,13 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         string query = ResolveQuery(folderPath, folderName);
 
         FolderScrapeCacheDto? cached = await _databaseService.LoadScrapeCacheAsync(folderPath);
+
+        // The user chose this folder's match in Find match: no scan, not even a refresh, may change it.
+        if ((await _databaseService.LoadFolderMetadataAsync(folderPath))?.ProviderPin is { Length: > 0 })
+        {
+            return (cached is null ? null : await BuildMatchFromCacheAsync(folderPath, query, cached), false);
+        }
+
         if (cached is not null && !refresh)
         {
             // Already scraped (matched or not) - short-circuit without touching a provider, and
@@ -275,7 +282,50 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         return (null, null);
     }
 
-    private static string ResolveQuery(string folderPath, string folderName)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<FoundMatch>> FindMatchesAsync(string query, CancellationToken ct)
+    {
+        const int MaxResults = 8;
+        if (!_librarySettings.MetadataEnabled || string.IsNullOrWhiteSpace(query)) return [];
+
+        List<FoundMatch> found = [];
+        foreach (IMetadataProvider provider in _providerFactory.GetEnabledProviders())
+        {
+            foreach (MetadataMatch match in await provider.SearchAsync(query.Trim(), ct))
+            {
+                found.Add(new FoundMatch(match, provider.Name));
+                if (found.Count == MaxResults) return found;
+            }
+        }
+
+        return found;
+    }
+
+    /// <inheritdoc/>
+    public async Task PinMatchAsync(string folderPath, FoundMatch found, CancellationToken ct)
+    {
+        await _databaseService.SetFolderProviderPinAsync(folderPath, found.Key);
+        await _databaseService.SaveScrapeCacheAsync(new FolderScrapeCacheDto
+        {
+            Path = folderPath,
+            Provider = found.Provider,
+            ProviderId = found.Match.ProviderId,
+            Synopsis = found.Match.Synopsis,
+            Year = found.Match.Year,
+            LastScraped = DateTimeOffset.UtcNow
+        });
+
+        if (found.Match.PosterUrl is { Length: > 0 } posterUrl)
+        {
+            await _artworkService.SetScrapedPosterAsync(folderPath, posterUrl, ct);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task UnpinAsync(string folderPath) => _databaseService.SetFolderProviderPinAsync(folderPath, null);
+
+    /// <summary>What a scan searches for a folder: its normalized name, or its parent's for a bare season folder.</summary>
+    internal static string ResolveQuery(string folderPath, string folderName)
     {
         string query = SeriesNameNormalizer.Normalize(folderName);
         if (!string.IsNullOrEmpty(query))

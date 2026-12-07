@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Models.Serialization;
 
@@ -38,6 +39,8 @@ public sealed partial class AniListMetadataProvider : IMetadataProvider
               description
               startDate { year }
               coverImage { extraLarge large }
+              format
+              episodes
             }
           }
         }
@@ -155,7 +158,9 @@ public sealed partial class AniListMetadataProvider : IMetadataProvider
                     title!,
                     StripHtml(item.Description),
                     item.StartDate?.Year,
-                    PickCoverUrl(item.CoverImage)));
+                    PickCoverUrl(item.CoverImage),
+                    Format: MediaFormats.Parse(item.Format),
+                    Episodes: item.Episodes));
             }
 
             return matches;

@@ -155,6 +155,22 @@ public sealed partial class DatabaseService
     }
 
     /// <inheritdoc/>
+    public async Task SetFolderProviderPinAsync(string path, string? pin)
+    {
+        await EnsureInitializedAsync();
+        using var connection = CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO folder_metadata (path, provider_pin)
+            VALUES (@path, @pin)
+            ON CONFLICT(path) DO UPDATE SET provider_pin = excluded.provider_pin;
+            """;
+        cmd.Parameters.AddWithValue("@path", path);
+        cmd.Parameters.AddWithValue("@pin", (object?)pin ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <inheritdoc/>
     public async Task<string?> ClearManualFolderPosterAsync(string path)
     {
         await EnsureInitializedAsync();

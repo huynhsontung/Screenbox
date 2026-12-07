@@ -84,6 +84,12 @@ public interface IDatabaseService
     Task SetFolderCustomTitleAsync(string path, string? customTitle);
 
     /// <summary>
+    /// Sets the match the user chose for a folder ("provider:id"), or clears it when <paramref name="pin"/> is null,
+    /// without touching any other column.
+    /// </summary>
+    Task SetFolderProviderPinAsync(string path, string? pin);
+
+    /// <summary>
     /// Clears a folder's poster, but only when that poster is currently the user's own
     /// (<see cref="PosterSource.Manual"/>), and returns the file name that was cleared so the caller
     /// can delete it. Returns null, and changes nothing, when the folder has no row or its poster

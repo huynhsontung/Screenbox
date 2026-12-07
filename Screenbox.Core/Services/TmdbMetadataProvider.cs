@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Models.Serialization;
 
@@ -109,7 +110,8 @@ public sealed class TmdbMetadataProvider : IMetadataProvider
                     item.Name!,
                     item.Overview,
                     ParseYear(item.FirstAirDate),
-                    item.PosterPath is { Length: > 0 } path ? PosterBaseUrl + path : null));
+                    item.PosterPath is { Length: > 0 } path ? PosterBaseUrl + path : null,
+                    Format: MediaFormat.TvSeries));
             }
 
             return matches;

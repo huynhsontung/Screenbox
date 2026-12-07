@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Linq;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
@@ -43,6 +45,29 @@ public sealed class AniListMetadataProviderTests
 
         await Assert.That(await provider.GetPosterUrlAsync("1) { x }", CancellationToken.None)).IsNull();
         await Assert.That(handler.CallCount).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task SearchAsync_ReadsFormatAndEpisodes()
+    {
+        const string body = """
+            {"data":{"Page":{"media":[
+              {"id":1,"title":{"romaji":"Lantern Hours"},"format":"TV","episodes":24},
+              {"id":2,"title":{"romaji":"Lantern Hours"},"format":"OVA","episodes":2},
+              {"id":3,"title":{"romaji":"Lantern Hours: The Long Night"},"format":"MOVIE","episodes":null},
+              {"id":4,"title":{"romaji":"Lantern Hours Minis"},"format":"TV_SHORT"},
+              {"id":5,"title":{"romaji":"Lantern Hours Live"},"format":"MUSIC"}]}}}
+            """;
+        StubHttpMessageHandler handler = new(HttpStatusCode.OK, body);
+        AniListMetadataProvider provider = new(new HttpClient(handler));
+
+        IReadOnlyList<MetadataMatch> matches = await provider.SearchAsync("Lantern Hours", CancellationToken.None);
+
+        await Assert.That(matches.Select(m => m.Format)).IsEquivalentTo(
+            [MediaFormat.TvSeries, MediaFormat.Ova, MediaFormat.Film, MediaFormat.Short, MediaFormat.Unknown]);
+        await Assert.That(matches[0].Episodes).IsEqualTo(24);
+        await Assert.That(matches[2].Episodes).IsNull();
+        await Assert.That(handler.LastRequestBody).Contains("format");
     }
 
     [Test]

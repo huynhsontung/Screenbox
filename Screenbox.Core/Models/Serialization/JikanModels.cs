@@ -29,6 +29,12 @@ public sealed class JikanAnime
     [JsonPropertyName("year")]
     public int? Year { get; set; }
 
+    [JsonPropertyName("type")]
+    public string? Type { get; set; }
+
+    [JsonPropertyName("episodes")]
+    public int? Episodes { get; set; }
+
     [JsonPropertyName("images")]
     public JikanImages? Images { get; set; }
 }

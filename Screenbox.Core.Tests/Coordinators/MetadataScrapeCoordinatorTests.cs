@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -500,6 +502,88 @@ public sealed class MetadataScrapeCoordinatorTests
     // ------------------------------------------------------------------
     // Whole-library scan.
     // ------------------------------------------------------------------
+
+    // ------------------------------------------------------------------
+    // Find match: the user's choice, which scans never override.
+    // ------------------------------------------------------------------
+
+    [Test]
+    public async Task FindMatchesAsync_AsksEveryProviderAndStopsAtEight()
+    {
+        MetadataMatch[] five = [.. Enumerable.Range(1, 5).Select(i => new MetadataMatch($"{i}", "Lantern Hours", null, null, null))];
+        var first = new FakeMetadataProvider("anilist", five);
+        var second = new FakeMetadataProvider("jikan", five);
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
+        var coordinator = CreateCoordinatorWithFactory(settings, new FakeMetadataProviderFactory(first, second));
+
+        IReadOnlyList<FoundMatch> found = await coordinator.FindMatchesAsync(" Lantern Hours ", default);
+
+        await Assert.That(found.Count).IsEqualTo(8);
+        await Assert.That(found[0].Key).IsEqualTo("anilist:1");
+        await Assert.That(found[7].Key).IsEqualTo("jikan:3");
+        await Assert.That(second.LastQuery).IsEqualTo("Lantern Hours");
+    }
+
+    [Test]
+    public async Task FindMatchesAsync_MetadataOffOrBlank_AsksNoProvider()
+    {
+        var factory = new FakeMetadataProviderFactory(new FakeMetadataProvider("anilist"));
+        var off = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
+        var on = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
+
+        await Assert.That(await CreateCoordinatorWithFactory(off, factory).FindMatchesAsync("Lantern Hours", default)).IsEmpty();
+        await Assert.That(await CreateCoordinatorWithFactory(on, factory).FindMatchesAsync("  ", default)).IsEmpty();
+        await Assert.That(factory.ConstructionCount).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task PinMatchAsync_WritesThePinTheCacheAndThePoster()
+    {
+        using var fixture = new TestDirectoryFixture();
+        DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
+        const string path = @"D:\Shows\Lantern Hours";
+        var artwork = new FakeArtworkService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
+        var coordinator = new MetadataScrapeCoordinator(new FakeMetadataProviderFactory(), settings, db, artwork,
+            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
+        var found = new FoundMatch(new MetadataMatch("42", "Lantern Hours", "A synopsis.", 2019, "https://img.example/42.jpg"), "jikan");
+
+        await coordinator.PinMatchAsync(path, found, default);
+
+        FolderScrapeCacheDto? cache = await db.LoadScrapeCacheAsync(path);
+        await Assert.That((await db.LoadFolderMetadataAsync(path))?.ProviderPin).IsEqualTo("jikan:42");
+        await Assert.That(cache?.Provider).IsEqualTo("jikan");
+        await Assert.That(cache?.ProviderId).IsEqualTo("42");
+        await Assert.That(cache?.Year).IsEqualTo(2019);
+        await Assert.That(artwork.LastPosterUrl).IsEqualTo("https://img.example/42.jpg");
+    }
+
+    [Test]
+    public async Task ScrapeLibraryAsync_LeavesAPinnedFolderAlone_UntilItIsUnpinned()
+    {
+        using var fixture = new TestDirectoryFixture();
+        DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
+        const string path = @"D:\Shows\Lantern Hours";
+        var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("7", "Lantern Hours", null, null, "https://img.example/7.jpg")]);
+        var artwork = new FakeArtworkService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
+        var coordinator = new MetadataScrapeCoordinator(new FakeMetadataProviderFactory(provider), settings, db, artwork,
+            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
+        await coordinator.PinMatchAsync(path, new FoundMatch(new MetadataMatch("42", "Lantern Hours", null, 2017, null), "jikan"), default);
+
+        await coordinator.ScrapeLibraryAsync(null, default);
+        await coordinator.ScrapeFolderAsync(path, "Lantern Hours", default);
+
+        await Assert.That(provider.CallCount).IsEqualTo(0);
+        await Assert.That(artwork.SetScrapedPosterCallCount).IsEqualTo(0);
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("42");
+
+        await coordinator.UnpinAsync(path);
+        await coordinator.ScrapeLibraryAsync(null, default);
+
+        await Assert.That(provider.CallCount).IsEqualTo(1);
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("7");
+    }
 
     [Test]
     public async Task ScrapeLibraryAsync_ScrapesEveryKnownFolder()

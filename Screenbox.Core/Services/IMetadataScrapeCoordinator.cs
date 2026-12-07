@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Screenbox.Core.Contexts;
@@ -68,4 +69,20 @@ public interface IMetadataScrapeCoordinator
     /// </para>
     /// </summary>
     Task ScrapeLibraryAsync(IProgress<int>? progress, CancellationToken ct);
+
+    /// <summary>
+    /// Searches every enabled provider for <paramref name="query"/>, in their order, for the user to choose from: at most
+    /// eight results in all, unscored and unfiltered. Nothing, without asking a provider, when online metadata is off or
+    /// the query is blank.
+    /// </summary>
+    Task<IReadOnlyList<FoundMatch>> FindMatchesAsync(string query, CancellationToken ct);
+
+    /// <summary>
+    /// Makes <paramref name="found"/> the folder's match for good: pins it, records it in the scrape cache and applies
+    /// its poster, which still never replaces one the user chose. Scans leave a pinned folder alone.
+    /// </summary>
+    Task PinMatchAsync(string folderPath, FoundMatch found, CancellationToken ct);
+
+    /// <summary>Removes the folder's pin, so the next scan chooses its match again.</summary>
+    Task UnpinAsync(string folderPath);
 }
