@@ -42,5 +42,9 @@ public sealed class ThrowingDatabaseService : IDatabaseService
     public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw Fail();
     public Task<List<WatchStateDto>> ListWatchStateAsync() => throw Fail();
     public Task DeleteWatchStateAsync(string location) => throw Fail();
+    public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw Fail();
+    public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw Fail();
+    public Task DeleteRecentEntryAsync(string id) => throw Fail();
+    public Task ClearRecentEntriesAsync() => throw Fail();
     public Task<FolderStats> GetFolderStatsAsync(string folderPath) => throw Fail();
 }

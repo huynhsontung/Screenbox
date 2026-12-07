@@ -36,7 +36,7 @@ public sealed partial class CommonViewModel : ObservableRecipient,
     private readonly IFilesService _filesService;
     private readonly PlayerSettingsContext _playerSettings;
     private readonly GeneralSettingsContext _generalSettings;
-    private readonly IPlaylistService _playlistService;
+    private readonly IQueueService _queueService;
     private readonly PlaylistsContext _playlistsContext;
     private readonly WatchStateContext _watchStateContext;
     private readonly ILogger<CommonViewModel> _logger;
@@ -46,7 +46,7 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         IFilesService filesService,
         PlayerSettingsContext playerSettings,
         GeneralSettingsContext generalSettings,
-        IPlaylistService playlistService,
+        IQueueService queueService,
         PlaylistsContext playlistsContext,
         WatchStateContext watchStateContext,
         ILogger<CommonViewModel> logger)
@@ -55,7 +55,7 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         _filesService = filesService;
         _playerSettings = playerSettings;
         _generalSettings = generalSettings;
-        _playlistService = playlistService;
+        _queueService = queueService;
         _playlistsContext = playlistsContext;
         _watchStateContext = watchStateContext;
         _logger = logger;
@@ -117,15 +117,21 @@ public sealed partial class CommonViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void PlayNext(MediaViewModel media)
+    private void PlayNext(object? item)
     {
-        Messenger.SendPlayNext(media);
+        if (TryGetMedia(item) is { } media)
+        {
+            Messenger.SendPlayNext(media);
+        }
     }
 
     [RelayCommand]
-    private void AddToQueue(MediaViewModel media)
+    private void AddToQueue(object? item)
     {
-        Messenger.SendAddToQueue(media);
+        if (TryGetMedia(item) is { } media)
+        {
+            Messenger.SendAddToQueue(media);
+        }
     }
 
     /// <summary>
@@ -151,6 +157,12 @@ public sealed partial class CommonViewModel : ObservableRecipient,
             _logger.LogError(e, "Failed to change the watched state of '{Location}'.", media.Location);
         }
     }
+    private static MediaViewModel? TryGetMedia(object? item) => item switch
+    {
+        MediaViewModel media => media,
+        IMediaContainer container => container.Media,
+        _ => null
+    };
 
     [RelayCommand]
     private void OpenAlbum(AlbumViewModel? album)
@@ -186,7 +198,7 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         {
             IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync();
             if (files == null || files.Count == 0) return;
-            await Messenger.PlayFilesAsync(files, _playlistService, _generalSettings.EnqueueAllFilesInFolder);
+            await Messenger.PlayFilesAsync(files, _queueService, _generalSettings.EnqueueAllFilesInFolder);
         }
         catch (Exception e)
         {

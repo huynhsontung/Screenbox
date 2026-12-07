@@ -129,4 +129,18 @@ public interface IDatabaseService
 
     /// <summary>Returns aggregate media statistics for a library folder.</summary>
     Task<FolderStats> GetFolderStatsAsync(string folderPath);
+    /// <summary>Loads recent entries ordered by <c>last_played</c> descending, up to <paramref name="maxEntries"/>.</summary>
+    Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100);
+
+    /// <summary>
+    /// Upserts a recent entry, optionally removing <paramref name="replaceEntryId"/>,
+    /// and pruning entries beyond <paramref name="maxEntries"/>.
+    /// </summary>
+    Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100);
+
+    /// <summary>Deletes a single recent entry.</summary>
+    Task DeleteRecentEntryAsync(string id);
+
+    /// <summary>Clears all recent entries.</summary>
+    Task ClearRecentEntriesAsync();
 }

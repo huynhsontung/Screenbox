@@ -20,20 +20,23 @@ using Windows.System;
 
 namespace Screenbox.Core.ViewModels;
 
-public sealed partial class PlaylistViewModel : ObservableRecipient
+public sealed partial class PlaylistViewModel : ObservableRecipient,
+    IRecentItem,
+    IRecipient<QueuePlaybackStateChangedMessage>
 {
-    public ObservableCollection<MediaViewModel> Items { get; } = new();
+    public ObservableCollection<PlaylistItemViewModel> Items { get; } = new();
 
     public double ItemsCount => Items.Count;    // For binding
 
     [ObservableProperty] public partial string Name { get; set; } = string.Empty;
     [ObservableProperty] public partial bool IsPlaying { get; set; }
+    [ObservableProperty] public partial bool IsQueueActive { get; set; }
     [ObservableProperty] public partial object? Thumbnail { get; set; }
     [ObservableProperty] public partial DateTimeOffset LastUpdated { get; set; } = DateTimeOffset.Now;
 
     public string Id => _id.ToString();
 
-    private bool HasItems => Items.Count > 0;
+    public bool HasItems => Items.Count > 0;
 
     private Guid _id = Guid.NewGuid();
 
@@ -47,6 +50,16 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
         IPlaylistService playlistService,
         MediaViewModelFactory mediaFactory,
         ILogger<PlaylistViewModel> logger)
+        : this(playlistService, mediaFactory, logger, WeakReferenceMessenger.Default)
+    {
+    }
+
+    public PlaylistViewModel(
+        IPlaylistService playlistService,
+        MediaViewModelFactory mediaFactory,
+        ILogger<PlaylistViewModel> logger,
+        IMessenger messenger)
+        : base(messenger)
     {
         _playlistService = playlistService;
         _mediaFactory = mediaFactory;
@@ -55,27 +68,18 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
         _playlistSaveTimer = _dispatcherQueue.CreateTimer();
 
         Items.CollectionChanged += Items_CollectionChanged;
+
+        Messenger.Register<QueuePlaybackStateChangedMessage>(this);
+        RefreshPlaybackState();
     }
 
     private void Items_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         OnPropertyChanged(nameof(ItemsCount));
-
-        if (e.OldItems is not null)
-        {
-            foreach (MediaViewModel media in e.OldItems.OfType<MediaViewModel>())
-            {
-                media.PropertyChanged -= Media_OnPropertyChanged;
-            }
-        }
-
-        if (e.NewItems is not null)
-        {
-            foreach (MediaViewModel media in e.NewItems.OfType<MediaViewModel>())
-            {
-                media.PropertyChanged += Media_OnPropertyChanged;
-            }
-        }
+        OnPropertyChanged(nameof(HasItems));
+        PlayCommand.NotifyCanExecuteChanged();
+        PlayNextCommand.NotifyCanExecuteChanged();
+        AddToQueueCommand.NotifyCanExecuteChanged();
 
         _playlistSaveTimer.Debounce(async () =>
         {
@@ -88,16 +92,22 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
             {
                 _logger.LogError(ex, "Failed to persist playlist '{PlaylistId}'.", Id);
             }
-
-            PlayCommand.NotifyCanExecuteChanged();
-            PlayNextCommand.NotifyCanExecuteChanged();
-            AddToQueueCommand.NotifyCanExecuteChanged();
         }, TimeSpan.FromMilliseconds(50));
     }
 
-    public Playlist ToPlaylist()
+    public QueueSession ToQueueSession()
     {
-        return new Playlist(0, Items);
+        return new QueueSession(0, Items.Select(item => item.Media).ToList(), origin: QueueOrigin.ForPlaylist(this));
+    }
+
+    /// <summary>
+    /// Populates placeholder identity and display metadata without modifying <see cref="Items"/> or triggering persistence.
+    /// </summary>
+    public void LoadPlaceholder(string id, string displayName)
+    {
+        if (!Guid.TryParse(id, out _id)) return;
+        Name = displayName;
+        RefreshPlaybackState();
     }
 
     public void Load(PlaylistRecordDto persistentPlaylist)
@@ -106,7 +116,8 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
         Name = persistentPlaylist.DisplayName;
         LastUpdated = persistentPlaylist.LastUpdated;
         Items.Clear();
-        var itemSet = new HashSet<MediaViewModel>(persistentPlaylist.Items.Count);
+
+        RefreshPlaybackState();
 
         var albumFactory = new AlbumViewModelFactory();
         var artistFactory = new ArtistViewModelFactory();
@@ -116,7 +127,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
             try
             {
                 var vm = ToMediaViewModel(item, albumFactory, artistFactory);
-                Items.Add(itemSet.Add(vm) ? vm : new MediaViewModel(vm));
+                Items.Add(new PlaylistItemViewModel(vm));
             }
             catch { }
         }
@@ -129,34 +140,58 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
         await _playlistService.SavePlaylistAsync(persistentPlaylist);
     }
 
+    private void RefreshPlaybackState()
+    {
+        var request = new QueuePlaybackStateRequestMessage();
+        Messenger.Send(request);
+        if (request.HasReceivedResponse)
+        {
+            UpdatePlaybackState(request.Response);
+        }
+    }
+
     public async Task RenameAsync(string newDisplayName)
     {
         Name = newDisplayName;
         await SaveAsync();
     }
 
+    public void Receive(QueuePlaybackStateChangedMessage message)
+    {
+        UpdatePlaybackState(message.State);
+    }
+
+    private void UpdatePlaybackState(QueuePlaybackState state)
+    {
+        bool isActive = state.SessionId != Guid.Empty &&
+                        state.CurrentItem is not null &&
+                        (state.Origin?.Matches(RecentItemKind.Playlist, Id) ?? false);
+        IsQueueActive = isActive;
+        IsPlaying = isActive && state.IsPlaying;
+    }
+
     [RelayCommand(CanExecute = nameof(HasItems))]
     private void Play()
     {
-        if (Items.Any(media => media.IsMediaActive))
+        if (IsQueueActive)
         {
             Messenger.Send(new TogglePlayPauseMessage(showBadge: false));
             return;
         }
 
-        Messenger.Send(new SetQueueMessage(ToPlaylist(), true));
+        Messenger.Send(new SetQueueMessage(ToQueueSession(), true));
     }
 
     [RelayCommand(CanExecute = nameof(HasItems))]
     private void PlayNext()
     {
-        Messenger.SendPlayNext(Items);
+        Messenger.SendPlayNext(Items.Select(item => item.Media).ToList(), QueueOrigin.ForPlaylist(this));
     }
 
     [RelayCommand(CanExecute = nameof(HasItems))]
     private void AddToQueue()
     {
-        Messenger.SendAddToQueue(Items);
+        Messenger.SendAddToQueue(Items.Select(item => item.Media).ToList(), QueueOrigin.ForPlaylist(this));
     }
 
     [RelayCommand]
@@ -165,7 +200,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
         if (items.Count == 0) return;
         foreach (var item in items)
         {
-            Items.Add(Items.Contains(item) ? new MediaViewModel(item) : item);
+            Items.Add(new PlaylistItemViewModel(item));
         }
 
         //await SaveAsync();
@@ -178,27 +213,20 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
 
         foreach (var item in items)
         {
+            var entry = new PlaylistItemViewModel(item);
             if (insertIndex < 0 || insertIndex >= Items.Count)
             {
-                Items.Add(Items.Contains(item) ? new MediaViewModel(item) : item);
+                Items.Add(entry);
             }
             else
             {
-                Items.Insert(insertIndex, Items.Contains(item) ? new MediaViewModel(item) : item);
+                Items.Insert(insertIndex, entry);
                 insertIndex++;
             }
         }
 
         //await SaveAsync();
         Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistItemsAdded, title: Name, numericValue: items.Count));
-    }
-
-    private void Media_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MediaViewModel.IsPlaying) && sender is MediaViewModel media)
-        {
-            IsPlaying = media.IsPlaying;
-        }
     }
 
     private PlaylistRecordDto ToPersistentPlaylist()
@@ -208,7 +236,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
             Id = _id.ToString(),
             DisplayName = Name,
             LastUpdated = LastUpdated,
-            Items = Items.Select(ToRawMediaRecord).ToList()
+            Items = Items.Select(item => RawMediaRecordDto.FromMediaViewModel(item.Media)).ToList()
         };
     }
 
@@ -239,7 +267,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
             if (!string.IsNullOrEmpty(record.Title))
                 media.Name = record.Title;
 
-            media.MediaInfo = CreateMediaInfo(record);
+            media.MediaInfo = record.ToMediaInfo();
 
             if (media.MediaType == MediaPlaybackType.Music)
             {
@@ -249,6 +277,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
                 artistFactory.AddSong(media);
                 media.Album = albumFactory.SongsToAlbums[media];
                 media.Artists = artistFactory.SongsToArtists[media].ToArray();
+                media.Album.UpdateProperties();
             }
 
             if (record.DateAdded != default)
@@ -258,71 +287,5 @@ public sealed partial class PlaylistViewModel : ObservableRecipient
         }
 
         return media;
-    }
-
-    private static RawMediaRecordDto ToRawMediaRecord(MediaViewModel media)
-    {
-        return new RawMediaRecordDto
-        {
-            Path = media.Location,
-            Title = media.Name,
-            MediaType = media.MediaType,
-            DateAdded = media.DateAdded,
-            Duration = media.Duration,
-            Year = media.MediaType == MediaPlaybackType.Music
-                ? media.MediaInfo.MusicProperties.Year
-                : media.MediaInfo.VideoProperties.Year,
-            Artist = media.MediaInfo.MusicProperties.Artist,
-            Album = media.MediaInfo.MusicProperties.Album,
-            AlbumArtist = media.MediaInfo.MusicProperties.AlbumArtist,
-            Composers = media.MediaInfo.MusicProperties.Composers,
-            Genre = media.MediaInfo.MusicProperties.Genre,
-            TrackNumber = media.MediaInfo.MusicProperties.TrackNumber,
-            Bitrate = media.MediaInfo.MusicProperties.Bitrate,
-            Subtitle = media.MediaInfo.VideoProperties.Subtitle,
-            Producers = media.MediaInfo.VideoProperties.Producers,
-            Writers = media.MediaInfo.VideoProperties.Writers,
-            Width = media.MediaInfo.VideoProperties.Width,
-            Height = media.MediaInfo.VideoProperties.Height,
-            VideoBitrate = media.MediaInfo.VideoProperties.Bitrate,
-        };
-    }
-
-    private static MediaInfo CreateMediaInfo(RawMediaRecordDto record)
-    {
-        if (record.MediaType == MediaPlaybackType.Music)
-        {
-            return new MediaInfo(new MusicInfo
-            {
-                Title = record.Title,
-                Artist = record.Artist,
-                Album = record.Album,
-                AlbumArtist = record.AlbumArtist,
-                Composers = record.Composers,
-                Genre = record.Genre,
-                TrackNumber = record.TrackNumber,
-                Year = record.Year,
-                Duration = record.Duration,
-                Bitrate = record.Bitrate,
-            });
-        }
-
-        if (record.MediaType == MediaPlaybackType.Video)
-        {
-            return new MediaInfo(new VideoInfo
-            {
-                Title = record.Title,
-                Subtitle = record.Subtitle,
-                Producers = record.Producers,
-                Writers = record.Writers,
-                Year = record.Year,
-                Duration = record.Duration,
-                Width = record.Width,
-                Height = record.Height,
-                Bitrate = record.VideoBitrate,
-            });
-        }
-
-        return new MediaInfo(record.MediaType, record.Title, record.Year, record.Duration);
     }
 }

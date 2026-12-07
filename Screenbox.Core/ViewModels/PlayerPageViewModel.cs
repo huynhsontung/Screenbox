@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using CommunityToolkit.WinUI;
+
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
@@ -111,8 +112,9 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     private readonly IWindowService _windowService;
     private readonly PlayerSettingsContext _playerSettings;
     private readonly GeneralSettingsContext _generalSettings;
-    private readonly IPlaylistService _playlistService;
-    private readonly IFilesService _filesService;
+    private readonly IQueueService _queueService;
+    private readonly ISourceMetadataService _sourceMetadataService;
+    private readonly IPlaybackMetadataService _playbackMetadataService;
     private readonly PlayerContext _playerContext;
     private readonly MediaViewModelFactory _mediaFactory;
     private bool _visibilityOverride;
@@ -122,14 +124,18 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     public PlayerPageViewModel(IWindowService windowService,
         PlayerSettingsContext playerSettings, GeneralSettingsContext generalSettings,
-        IPlaylistService playlistService, IFilesService filesService, PlayerContext playerContext,
+        IQueueService queueService,
+        ISourceMetadataService sourceMetadataService,
+        IPlaybackMetadataService playbackMetadataService,
+        PlayerContext playerContext,
         INavigationService navigationService, MediaViewModelFactory mediaFactory)
     {
         _windowService = windowService;
         _playerSettings = playerSettings;
         _generalSettings = generalSettings;
-        _playlistService = playlistService;
-        _filesService = filesService;
+        _queueService = queueService;
+        _sourceMetadataService = sourceMetadataService;
+        _playbackMetadataService = playbackMetadataService;
         _playerContext = playerContext;
         _mediaFactory = mediaFactory;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -279,7 +285,17 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         _dispatcherQueue.TryEnqueue(() => UpdatePropertiesWithCurrentItem(current));
         if (current != null)
         {
-            await current.LoadDetailsAsync(_filesService);
+            if (!current.DetailsLoaded)
+            {
+                await current.LoadDetailsAsync(_sourceMetadataService);
+                _dispatcherQueue.TryEnqueue(() => UpdatePropertiesWithCurrentItem(current));
+            }
+
+            if (MediaPlayer?.PlaybackItem is { } playbackItem &&
+                ReferenceEquals(playbackItem.Source, current.Source))
+            {
+                await current.LoadDetailsAsync(_playbackMetadataService, playbackItem);
+            }
             await current.LoadThumbnailAsync();
 
             // Process again in case media type changed after loading details
@@ -310,7 +326,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
                     }
                     else
                     {
-                        await Messenger.PlayFilesAsync(items, _playlistService, _generalSettings.EnqueueAllFilesInFolder);
+                        await Messenger.PlayFilesAsync(items, _queueService, _generalSettings.EnqueueAllFilesInFolder);
                     }
 
                     return;
@@ -721,7 +737,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
                 _windowService.TryExitCompactLayoutAsync();
                 break;
             case WindowViewMode.Default:
-                Playlist playlist = Messenger.Send(new QueueRequestMessage());
+                QueueSession playlist = Messenger.Send(new QueueRequestMessage());
                 bool hasItemsInQueue = playlist.Items.Count > 0;
                 PlayerVisibility = hasItemsInQueue ? PlayerVisibilityState.Minimal : PlayerVisibilityState.Hidden;
                 break;

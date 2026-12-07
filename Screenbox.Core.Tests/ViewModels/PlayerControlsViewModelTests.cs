@@ -49,8 +49,9 @@ public sealed class PlayerControlsViewModelTests
         public Task PreviousAsync() => Task.CompletedTask;
         public void Clear() { }
         public Task EnqueueAsync(IReadOnlyList<IStorageItem> files, int insertIndex = -1) => Task.CompletedTask;
-        public void Enqueue(IReadOnlyList<MediaViewModel> items, int insertIndex = -1) { }
-        public void Remove(MediaViewModel item) { }
+        public Task PlayAsync(QueueItemViewModel item) => Task.CompletedTask;
+        public void Enqueue(IReadOnlyList<QueueItemViewModel> items, int insertIndex = -1) { }
+        public void Remove(QueueItemViewModel item) { }
         public void InsertNext(MediaViewModel item) { }
         public void ResetCurrentItem() { }
     }

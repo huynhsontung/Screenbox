@@ -68,6 +68,7 @@ public sealed partial class StorageItemViewModel : ObservableObject
     private const int CardDecodePixelWidth = 464;
 
     private readonly IFilesService _filesService;
+    private readonly ISourceMetadataService _sourceMetadataService;
     private readonly ILogger<StorageItemViewModel> _logger;
     private readonly IArtworkService _artworkService;
     private readonly IDatabaseService _databaseService;
@@ -82,13 +83,15 @@ public sealed partial class StorageItemViewModel : ObservableObject
         IStorageItem storageItem,
         IArtworkService artworkService,
         IDatabaseService databaseService,
-        IFolderStatsService folderStatsService)
+        IFolderStatsService folderStatsService,
+        ISourceMetadataService sourceMetadataService)
     {
         _filesService = filesService;
         _logger = logger;
         _artworkService = artworkService;
         _databaseService = databaseService;
         _folderStatsService = folderStatsService;
+        _sourceMetadataService = sourceMetadataService;
         StorageItem = storageItem;
         CaptionText = string.Empty;
         DateCreated = storageItem.DateCreated;
@@ -172,7 +175,7 @@ public sealed partial class StorageItemViewModel : ObservableObject
 
         try
         {
-            await media.LoadDetailsAsync(_filesService);
+            await media.LoadDetailsAsync(_sourceMetadataService);
         }
         catch (Exception e)
         {

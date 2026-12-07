@@ -34,55 +34,65 @@
                 <ResourceDictionary Source="ms-appx:///Styles/Progress.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <templates:ContinueWatchingTemplateSelector
-                x:Key="ContinueWatchingTemplateSelector"
-                MusicTemplate="{StaticResource MediaGridViewItemTemplate}"
-                VideoTemplate="{StaticResource ContinueWatchingGridViewItemTemplate}" />
+            <templates:RecentItemTemplateSelector
+                x:Key="RecentItemTemplateSelector"
+                AlbumTemplate="{StaticResource AlbumGridViewItemTemplate}"
+                ArtistTemplate="{StaticResource ArtistGridViewItemTemplate}"
+                MediaCollectionTemplate="{StaticResource MediaCollectionGridViewItemTemplate}"
+                MediaTemplate="{StaticResource MediaGridViewItemTemplate}"
+                PlaylistTemplate="{StaticResource PlaylistGridViewItemTemplate}" />
 
             <flyouts:MediaMenuFlyout
                 x:Key="ItemFlyout"
-                AddToQueueCommand="{x:Bind Common.AddToQueueCommand}"
+                AddToQueueCommand="{x:Bind ViewModel.AddToQueueCommand}"
                 ContextItem="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
                 IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
                 PlayCommand="{x:Bind ViewModel.PlayCommand}"
-                PlayNextCommand="{x:Bind Common.PlayNextCommand}"
+                PlayNextCommand="{x:Bind ViewModel.PlayNextCommand}"
                 ToggleWatchedCommand="{x:Bind Common.ToggleWatchedCommand}"
                 RemoveCommand="{x:Bind ViewModel.RemoveCommand}"
                 SelectCommand="{x:Bind ViewModel.Selection.SelectItemCommand}">
                 <flyouts:MediaMenuFlyout.AdditionalItems>
                     <MenuFlyoutItem
                         Command="{x:Bind Common.OpenAlbumCommand}"
-                        CommandParameter="{x:Bind ViewModel.ContextMedia.Album, Mode=OneWay}"
+                        CommandParameter="{x:Bind ViewModel.ContextAlbum, Mode=OneWay}"
                         Icon="{ui:FontIcon Glyph=&#xE93C;}"
                         Text="{x:Bind strings:Resources.ShowAlbum}"
-                        Visibility="{x:Bind ViewModel.ContextMedia.Album, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
+                        Visibility="{x:Bind ViewModel.ContextAlbum, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
                     <MenuFlyoutItem
                         Command="{x:Bind Common.OpenArtistCommand}"
-                        CommandParameter="{x:Bind ViewModel.ContextMedia.MainArtist, Mode=OneWay}"
+                        CommandParameter="{x:Bind ViewModel.ContextArtist, Mode=OneWay}"
                         Icon="{ui:FontIcon Glyph=&#xE77B;}"
                         Text="{x:Bind strings:Resources.ShowArtist}"
-                        Visibility="{x:Bind ViewModel.ContextMedia.MainArtist, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
+                        Visibility="{x:Bind ViewModel.ContextArtist, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
+                    <MenuFlyoutItem
+                        Command="{x:Bind Common.OpenPlaylistCommand}"
+                        CommandParameter="{x:Bind ViewModel.ContextPlaylist, Mode=OneWay}"
+                        Icon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
+                                           Glyph={StaticResource PlaylistGlyph}}"
+                        Text="{x:Bind strings:Resources.Open}"
+                        Visibility="{x:Bind ViewModel.ContextPlaylist, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
                 </flyouts:MediaMenuFlyout.AdditionalItems>
             </flyouts:MediaMenuFlyout>
 
             <MenuFlyout x:Key="ContinueWatchingFlyout">
                 <MenuFlyoutItem
-                    Command="{x:Bind ViewModel.PlayCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Text="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.ContextMedia.IsPlaying), Mode=OneWay}">
+                    Command="{x:Bind ViewModel.PlayMediaCommand}"
+                    CommandParameter="{x:Bind ViewModel.ContinueWatchingContextMedia, Mode=OneWay}"
+                    Text="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.ContinueWatchingContextMedia.IsPlaying), Mode=OneWay}">
                     <MenuFlyoutItem.Icon>
-                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.ContextMedia.IsPlaying), Mode=OneWay}" />
+                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.ContinueWatchingContextMedia.IsPlaying), Mode=OneWay}" />
                     </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
                 <MenuFlyoutItem
                     Command="{x:Bind Common.PlayNextCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
+                    CommandParameter="{x:Bind ViewModel.ContinueWatchingContextMedia, Mode=OneWay}"
                     Icon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
                                        Glyph={StaticResource PlayAddGlyph}}"
                     Text="{x:Bind strings:Resources.PlayNext}" />
                 <MenuFlyoutItem
                     Command="{x:Bind Common.AddToQueueCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
+                    CommandParameter="{x:Bind ViewModel.ContinueWatchingContextMedia, Mode=OneWay}"
                     Text="{x:Bind strings:Resources.AddToQueue}">
                     <MenuFlyoutItem.Icon>
                         <FontIcon
@@ -94,10 +104,10 @@
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem
                     Command="{x:Bind Common.ToggleWatchedCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Text="{x:Bind helpers:ItemLabelHelper.GetWatchedToggleLabel(ViewModel.ContextMedia.IsWatched), Mode=OneWay}">
+                    CommandParameter="{x:Bind ViewModel.ContinueWatchingContextMedia, Mode=OneWay}"
+                    Text="{x:Bind helpers:ItemLabelHelper.GetWatchedToggleLabel(ViewModel.ContinueWatchingContextMedia.IsWatched), Mode=OneWay}">
                     <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToWatchedToggleGlyph(ViewModel.ContextMedia.IsWatched), Mode=OneWay}" />
+                        <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToWatchedToggleGlyph(ViewModel.ContinueWatchingContextMedia.IsWatched), Mode=OneWay}" />
                     </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
             </MenuFlyout>
@@ -374,10 +384,10 @@
                     x:Name="ContinueWatchingGridView"
                     Margin="0,16,0,0"
                     Padding="{StaticResource GridViewContentPagePadding}"
-                    ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
+                    ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayMediaCommand}"
                     IsItemClickEnabled="True"
                     ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
-                    ItemTemplateSelector="{StaticResource ContinueWatchingTemplateSelector}"
+                    ItemTemplate="{StaticResource ContinueWatchingGridViewItemTemplate}"
                     ItemsSource="{x:Bind ViewModel.ContinueWatching}"
                     KeyboardAcceleratorPlacementMode="Hidden"
                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -391,7 +401,7 @@
                         </ItemsPanelTemplate>
                     </GridView.ItemsPanel>
                     <interactivity:Interaction.Behaviors>
-                        <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextMedia, Mode=TwoWay}" Flyout="{StaticResource ContinueWatchingFlyout}" />
+                        <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContinueWatchingContextMedia, Mode=TwoWay}" Flyout="{StaticResource ContinueWatchingFlyout}" />
                         <behaviors:ThumbnailGridViewBehavior />
                         <behaviors:ShelfWheelBehavior />
                     </interactivity:Interaction.Behaviors>
@@ -488,7 +498,7 @@
                     ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
                     IsItemClickEnabled="True"
                     ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
-                    ItemTemplate="{StaticResource MediaGridViewItemTemplate}"
+                    ItemTemplateSelector="{StaticResource RecentItemTemplateSelector}"
                     ItemsSource="{x:Bind ViewModel.Recent}"
                     KeyboardAcceleratorPlacementMode="Hidden"
                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -515,6 +525,7 @@
                         <behaviors:ListViewSelectionBehavior Selection="{x:Bind ViewModel.Selection}" />
                         <behaviors:BringIntoViewWithOffsetBehavior FromBottom="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
                         <behaviors:ShelfWheelBehavior />
+                        <behaviors:ThumbnailGridViewBehavior />
                     </interactivity:Interaction.Behaviors>
                 </GridView>
 

@@ -7,16 +7,16 @@ namespace Screenbox.Core.Models;
 /// </summary>
 public sealed class PlaybackNavigationResult
 {
-    public MediaViewModel NextItem { get; }
-    public Playlist? UpdatedPlaylist { get; }
+    public QueueItemViewModel NextItem { get; }
+    public QueueSession? UpdatedQueue { get; }
 
-    public PlaybackNavigationResult(MediaViewModel nextItem)
+    public PlaybackNavigationResult(QueueItemViewModel nextItem)
     {
         NextItem = nextItem;
     }
 
-    public PlaybackNavigationResult(Playlist updatedPlaylist, MediaViewModel nextItem) : this(nextItem)
+    public PlaybackNavigationResult(QueueSession updatedQueue, QueueItemViewModel nextItem) : this(nextItem)
     {
-        UpdatedPlaylist = updatedPlaylist;
+        UpdatedQueue = updatedQueue;
     }
 }

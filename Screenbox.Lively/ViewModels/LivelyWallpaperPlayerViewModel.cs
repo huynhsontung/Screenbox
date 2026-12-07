@@ -245,8 +245,8 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
 
     private void LoadMedia()
     {
-        Playlist reply = Messenger.Send(new QueueRequestMessage());
-        Media = reply.CurrentItem;
+        QueueSession reply = Messenger.Send(new QueueRequestMessage());
+        Media = reply.CurrentItem?.Media;
     }
 
     private static async Task<string> ReadToBase64Async(IRandomAccessStream source)

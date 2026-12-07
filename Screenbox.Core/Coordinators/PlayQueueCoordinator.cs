@@ -45,17 +45,15 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     IRecipient<SetQueueMessage>,
     IRecipient<ClearQueueMessage>,
     IRecipient<QueueRequestMessage>,
+    IRecipient<QueuePlaybackStateRequestMessage>,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
     IRecipient<UpdateMediaOptionsMessage>
 {
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
     private readonly PlayQueueContext _context;
-    private readonly IPlaylistService _playlistService;
+    private readonly IQueueService _queueService;
     private readonly IPlaybackControlService _playbackControlService;
-    private readonly IMediaListFactory _mediaListFactory;
-    private readonly IFilesService _filesService;
-    private readonly GeneralSettingsContext _generalSettings;
     private readonly PlaybackSettingsContext _playbackSettings;
     private readonly ISystemMediaTransportControlsService _transportControlsService;
     private readonly MediaViewModelFactory _mediaFactory;
@@ -66,7 +64,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     // Internal playlist model — separate from the observable context.Items collection.
     // Tracks shuffle backup, current index, and provides a snapshot for service calls.
-    private Playlist _playlist;
+    private QueueSession _queueSession;
 
     private Func<Task>? _delayPlay;
 
@@ -75,27 +73,27 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     private bool _deferCollectionChanged;
 
     private CancellationTokenSource? _currentItemCts;
+    private Guid _lastBroadcastSessionId;
+    private string? _lastBroadcastEntryId;
+    private RecentItemKind? _lastBroadcastOriginKind;
+    private QueuePlaybackState? _lastBroadcastState;
 
     public PlayQueueCoordinator(
         PlayQueueContext context,
-        IPlaylistService playlistService,
+        IQueueService queueService,
         IPlaybackControlService playbackControlService,
-        IMediaListFactory mediaListFactory,
-        IFilesService filesService,
-        GeneralSettingsContext generalSettings,
         PlaybackSettingsContext playbackSettings,
         ISystemMediaTransportControlsService transportControlsService,
         MediaViewModelFactory mediaFactory,
         PlayerContext playerContext,
         IPlayQueueBufferManager bufferManager,
-        ILogger<PlayQueueCoordinator> logger)
+        ILogger<PlayQueueCoordinator> logger,
+        IMessenger? messenger = null)
+        : base(messenger ?? WeakReferenceMessenger.Default)
     {
         _context = context;
-        _playlistService = playlistService;
+        _queueService = queueService;
         _playbackControlService = playbackControlService;
-        _mediaListFactory = mediaListFactory;
-        _filesService = filesService;
-        _generalSettings = generalSettings;
         _playbackSettings = playbackSettings;
         _transportControlsService = transportControlsService;
         _mediaFactory = mediaFactory;
@@ -104,7 +102,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
-        _playlist = new Playlist();
+        _queueSession = new QueueSession { SessionId = Guid.Empty };
 
         // Initialize context with persisted repeat mode.
         _context.RepeatMode = playbackSettings.RepeatMode;
@@ -112,7 +110,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         // React to context property changes.
         _context.PropertyChanged += OnContextPropertyChanged;
 
-        // Keep internal Playlist model in sync with the observable Items collection.
+        // Keep internal QueueSession model in sync with the observable Items collection.
         _context.Items.CollectionChanged += OnCollectionChanged;
 
         // Wire transport controls buttons to commands.
@@ -130,6 +128,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         Messenger.Register<SetQueueMessage>(this);
         Messenger.Register<ClearQueueMessage>(this);
         Messenger.Register<QueueRequestMessage>(this);
+        Messenger.Register<QueuePlaybackStateRequestMessage>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
         Messenger.Register<UpdateMediaOptionsMessage>(this);
     }
@@ -154,14 +153,15 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     private async Task ProcessPlayMediaAsync(PlayMediaMessage message)
     {
-        if (message.Existing)
+        if (message.Existing &&
+            _context.Items.FirstOrDefault(i => ReferenceEquals(i.Media, message.Value)) is { } existingItem)
         {
-            await PlayAsync(message.Value);
+            await PlayAsync(existingItem);
         }
         else
         {
             ClearQueue();
-            Playlist playlist = await _mediaListFactory.ParseMediaListAsync(message.Value);
+            QueueSession playlist = await _queueService.ParseQueueAsync(message.Value);
             ApplyQueueSnapshot(playlist, shouldPlay: true);
         }
     }
@@ -194,26 +194,29 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     /// <summary>
     /// Handles an update to playback options for a media item.
-    /// Updates the media's options and invalidates any cached playback item
-    /// if the item is not currently active.
+    /// Updates the media's options and invalidates any cached playback items
+    /// for queue slots that are not currently active.
     /// </summary>
     public void Receive(UpdateMediaOptionsMessage message)
     {
         var (media, options) = message;
         media.SetOptions(options);
 
-        // If the item is pre-buffered but not currently playing,
+        // If any slot for this media is pre-buffered but not currently playing,
         // evict it so it will be freshly created with new options when played.
-        if (media != _context.CurrentItem)
-        {
-            _bufferManager.CleanPlaybackItem(media);
-        }
+        _bufferManager.CleanPlaybackItems(media, exclude: _context.CurrentItem);
     }
 
     /// <summary>Returns a snapshot copy of the current queue to the requester.</summary>
     public void Receive(QueueRequestMessage message)
     {
-        message.Reply(new Playlist(_playlist));
+        message.Reply(new QueueSession(_queueSession));
+    }
+
+    /// <summary>Returns the current queue playback state snapshot to the requester.</summary>
+    public void Receive(QueuePlaybackStateRequestMessage message)
+    {
+        message.Reply(GetCurrentPlaybackState());
     }
 
     /// <summary>
@@ -292,24 +295,26 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     private void HandleShuffleModeChanged(bool value)
     {
-        if (_playlist.ShuffleMode == value) return;
+        if (_queueSession.ShuffleMode == value) return;
 
-        Playlist playlist;
+        QueueSession playlist;
         if (value)
         {
-            playlist = _playlistService.ShufflePlaylist(_playlist, _context.CurrentIndex);
+            playlist = _queueService.Shuffle(_queueSession, _context.CurrentIndex);
         }
         else
         {
-            if (_playlist.CanRestoreFromShuffle)
+            if (_queueSession.CanRestoreFromShuffle)
             {
-                playlist = _playlistService.RestoreFromShuffle(_playlist);
+                playlist = _queueService.RestoreFromShuffle(_queueSession);
             }
             else
             {
-                playlist = _playlistService.ShufflePlaylist(_playlist, _context.CurrentIndex);
-                playlist.ShuffleMode = false;
-                playlist.ShuffleBackup = null;
+                playlist = new QueueSession(_queueSession)
+                {
+                    ShuffleMode = false,
+                    ShuffleBackup = null
+                };
             }
         }
 
@@ -331,19 +336,19 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// <inheritdoc/>
     public bool CanNext()
     {
-        return _playbackControlService.CanNext(_playlist, _context.RepeatMode);
+        return _playbackControlService.CanNext(_queueSession, _context.RepeatMode);
     }
 
     /// <inheritdoc/>
     public bool CanPrevious()
     {
-        return _playbackControlService.CanPrevious(_playlist, _context.RepeatMode);
+        return _playbackControlService.CanPrevious(_queueSession, _context.RepeatMode);
     }
 
     /// <inheritdoc/>
     public async Task NextAsync()
     {
-        var result = await _playbackControlService.GetNextAsync(_playlist, _context.RepeatMode);
+        var result = await _playbackControlService.GetNextAsync(_queueSession, _context.RepeatMode);
         if (result is not null)
         {
             await ApplyNavigationResultAsync(result);
@@ -363,7 +368,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
             return;
         }
 
-        var result = await _playbackControlService.GetPreviousAsync(_playlist, _context.RepeatMode);
+        var result = await _playbackControlService.GetPreviousAsync(_queueSession, _context.RepeatMode);
         if (result is not null)
         {
             await ApplyNavigationResultAsync(result);
@@ -387,7 +392,10 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     #region Public Methods
 
     /// <inheritdoc/>
-    public void Enqueue(IReadOnlyList<MediaViewModel> items, int insertIndex = -1)
+    public Task PlayAsync(QueueItemViewModel item) => PlayAsync(item, allowExpand: true);
+
+    /// <inheritdoc/>
+    public void Enqueue(IReadOnlyList<QueueItemViewModel> items, int insertIndex = -1)
     {
         foreach (var item in items)
         {
@@ -404,7 +412,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     }
 
     /// <inheritdoc/>
-    public void Remove(MediaViewModel item)
+    public void Remove(QueueItemViewModel item)
     {
         // Stop playback before removing the active item.
         if (_context.CurrentItem == item)
@@ -419,8 +427,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// <inheritdoc/>
     public void InsertNext(MediaViewModel item)
     {
-        // Insert a copy so that the same MediaViewModel isn't in the queue twice.
-        _context.Items.Insert(_context.CurrentIndex + 1, new MediaViewModel(item));
+        _context.Items.Insert(_context.CurrentIndex + 1, new QueueItemViewModel(item));
     }
 
     /// <inheritdoc/>
@@ -439,24 +446,24 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     #region Private Methods
 
-    private async Task PlayAsync(MediaViewModel vm, bool allowExpand = true)
+    private async Task PlayAsync(QueueItemViewModel item, bool allowExpand)
     {
         if (MediaPlayer is null)
         {
-            _delayPlay = () => PlayAsync(vm, allowExpand);
+            _delayPlay = () => PlayAsync(item, allowExpand);
             return;
         }
 
-        if (allowExpand && vm.Source is IExpandableMediaSource expandable)
+        if (allowExpand && item.Media.Source is IExpandableMediaSource expandable)
         {
-            await ExpandAndPlayAsync(vm, expandable);
+            await ExpandAndPlayAsync(item, expandable);
             return;
         }
 
-        SetCurrentItem(vm, shouldPlay: true);
+        SetCurrentItem(item, shouldPlay: true);
     }
 
-    private bool ReplaceItemInQueue(MediaViewModel target, IReadOnlyList<MediaViewModel> replacements)
+    private bool ReplaceItemInQueue(QueueItemViewModel target, IReadOnlyList<QueueItemViewModel> replacements)
     {
         int index = _context.Items.IndexOf(target);
         if (index < 0) return false;
@@ -470,10 +477,27 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                 _context.Items.Insert(index + i, replacements[i]);
             }
 
+            if (_queueSession.ShuffleBackup is { } backup)
+            {
+                int backupIndex = backup.OriginalItems.IndexOf(target);
+                if (backupIndex >= 0)
+                {
+                    backup.OriginalItems.RemoveAt(backupIndex);
+                    for (int i = 0; i < replacements.Count; i++)
+                    {
+                        backup.OriginalItems.Insert(backupIndex + i, replacements[i]);
+                    }
+                }
+                else
+                {
+                    _queueSession.ShuffleBackup = null;
+                }
+            }
+
             _context.CurrentIndex = _context.CurrentItem is not null
                 ? _context.Items.IndexOf(_context.CurrentItem)
                 : -1;
-            _playlist = new Playlist(_context.CurrentIndex, _context.Items, _playlist);
+            _queueSession = new QueueSession(_context.CurrentIndex, _context.Items, _queueSession);
         }
         finally
         {
@@ -484,59 +508,80 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         return true;
     }
 
-    private async Task ExpandAndPlayAsync(MediaViewModel placeholder, IExpandableMediaSource expandable)
+    private async Task ExpandAndPlayAsync(QueueItemViewModel placeholder, IExpandableMediaSource expandable)
     {
         try
         {
             var expandedItems = await expandable.ExpandAsync();
             if (expandedItems.Count == 0)
             {
-                _logger.LogInformation("Expandable media source yielded 0 items, playing directly: {Location}", placeholder.Location);
+                _logger.LogInformation("Expandable media source yielded 0 items, playing directly: {Location}", placeholder.Media.Location);
                 await PlayAsync(placeholder, allowExpand: false);
                 return;
             }
 
-            var newVms = expandedItems.Select(_mediaFactory.Create).ToList();
+            QueueOrigin? expandedOrigin = placeholder.Origin ?? (expandedItems.Count > 1
+                ? QueueOrigin.ForMediaCollection(placeholder.Media.Name, placeholder.Media.Location)
+                : null);
+            var newItems = expandedItems
+                .Select(item => new QueueItemViewModel(_mediaFactory.Create(item), expandedOrigin))
+                .ToList();
 
             // Track whether the placeholder was the currently playing or targeted item before replacing.
             bool shouldAutoPlay = _context.CurrentItem == placeholder || _context.CurrentItem is null;
 
-            if (ReplaceItemInQueue(placeholder, newVms))
+            if (ReplaceItemInQueue(placeholder, newItems))
             {
                 // Only start playback of the first child if the placeholder was the active/target item.
                 // If the user already switched to another track while expanding, preserve their current playback.
                 if (shouldAutoPlay)
                 {
-                    await PlayAsync(newVms[0]);
+                    await PlayAsync(newItems[0]);
                 }
             }
             else
             {
-                _logger.LogInformation("Placeholder {Location} is no longer in the queue after expansion; aborting playback.", placeholder.Location);
+                _logger.LogInformation("Placeholder {Location} is no longer in the queue after expansion; aborting playback.", placeholder.Media.Location);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to expand playlist: {Location}", placeholder.Location);
-            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.MediaLoadFailed, message: $"{placeholder.Location}{Environment.NewLine}{ex.Message}"));
+            _logger.LogError(ex, "Failed to expand playlist: {Location}", placeholder.Media.Location);
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.MediaLoadFailed, message: $"{placeholder.Media.Location}{Environment.NewLine}{ex.Message}"));
         }
     }
 
-    private async Task CheckSubItemsAsync(MediaViewModel vm, IPlaybackItem playbackItem, CancellationToken cancellationToken)
+    private async Task CheckSubItemsAsync(QueueItemViewModel item, IPlaybackItem playbackItem, CancellationToken cancellationToken)
     {
         try
         {
             var subItems = await playbackItem.ExpandSubItemsAsync(TimeSpan.FromSeconds(5), cancellationToken);
-            if (subItems.Count > 0 && !cancellationToken.IsCancellationRequested && _context.CurrentItem == vm)
+            if (subItems.Count > 0 && !cancellationToken.IsCancellationRequested && _context.CurrentItem == item)
             {
                 void ReplaceAndPlay()
                 {
-                    if (_context.CurrentItem != vm) return;
+                    if (_context.CurrentItem != item) return;
 
-                    var newVms = subItems.Select(_mediaFactory.Create).ToList();
-                    if (ReplaceItemInQueue(vm, newVms))
+                    QueueOrigin? expandedOrigin = item.Origin ?? (subItems.Count > 1
+                        ? QueueOrigin.ForMediaCollection(item.Media.Name, item.Media.Location)
+                        : null);
+                    var newItems = subItems
+                        .Select(sub => new QueueItemViewModel(_mediaFactory.Create(sub), expandedOrigin))
+                        .ToList();
+                    if (ReplaceItemInQueue(item, newItems))
                     {
-                        SetCurrentItem(newVms[0], shouldPlay: true);
+                        if (expandedOrigin is { TrackItemsIndividually: false } && item.Origin is null)
+                        {
+                            // Upgrade from the single-media entry before SetCurrentItem so ProcessCurrentItemChangedAsync
+                            // sees the already-broadcast collection entry and does not emit a duplicate message.
+                            string? replacedEntryId = _queueSession.SessionId == _lastBroadcastSessionId &&
+                                                      _lastBroadcastOriginKind == RecentItemKind.SingleMedia
+                                ? _lastBroadcastEntryId
+                                : null;
+                            BroadcastSessionStarted(newItems[0], replacedEntryId);
+                        }
+
+                        SetCurrentItem(newItems[0], shouldPlay: true);
                     }
                 }
 
@@ -555,7 +600,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Sub-item parsing completed without additional items for {Location}", vm.Location);
+            _logger.LogDebug(ex, "Sub-item parsing completed without additional items for {Location}", item.Media.Location);
         }
     }
 
@@ -576,7 +621,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// updating <see cref="PlayQueueContext.CurrentIndex"/>, and broadcasting a
     /// <see cref="QueueCurrentItemChangedMessage"/> via the messenger.
     /// </summary>
-    private void SetCurrentItem(MediaViewModel? value, bool shouldPlay = false)
+    private void SetCurrentItem(QueueItemViewModel? value, bool shouldPlay = false)
     {
         void UpdateState()
         {
@@ -587,27 +632,46 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                     : null;
             }
 
-            if (_context.CurrentItem is not null)
+            if (_context.CurrentItem is { } previousItem && !ReferenceEquals(previousItem, value))
             {
-                _context.CurrentItem.IsMediaActive = false;
-                _context.CurrentItem.IsPlaying = false;
+                previousItem.IsMediaActive = false;
+                previousItem.IsPlaying = false;
+                if (!ReferenceEquals(previousItem.Media, value?.Media))
+                {
+                    previousItem.Media.IsMediaActive = false;
+                    previousItem.Media.IsPlaying = false;
+                }
             }
 
             if (value is not null)
             {
                 value.IsMediaActive = true;
+                value.Media.IsMediaActive = true;
                 _context.CurrentIndex = _context.Items.IndexOf(value);
-                _playlist.CurrentIndex = _context.CurrentIndex;
+                _queueSession.CurrentIndex = _context.CurrentIndex;
             }
             else
             {
                 _context.CurrentIndex = -1;
-                _playlist.CurrentIndex = -1;
+                _queueSession.CurrentIndex = -1;
+                if (_context.Items.Count == 0)
+                {
+                    _context.ActiveSessionId = Guid.Empty;
+                }
             }
 
-            // Assign CurrentItem after updating PlaybackItem and CurrentIndex so
+            // Assign CurrentItem and ActiveOrigin after updating PlaybackItem and CurrentIndex so
             // OnContextPropertyChanged -> ProcessCurrentItemChangedAsync sees the updated state.
+            _context.ActiveOrigin = value?.Origin;
             _context.CurrentItem = value;
+            _context.IsPlaying = MediaPlayer?.PlaybackState == MediaPlaybackState.Playing && value is not null;
+            if (value is not null)
+            {
+                value.IsPlaying = _context.IsPlaying;
+                value.Media.IsPlaying = _context.IsPlaying;
+            }
+
+            BroadcastPlaybackState();
 
             if (shouldPlay && value is not null)
             {
@@ -625,7 +689,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// breadcrumb logging, sub-item discovery, and concurrent updates to recent files,
     /// transport controls display, and the media thumbnail buffer.
     /// </summary>
-    private async Task ProcessCurrentItemChangedAsync(MediaViewModel? value)
+    private async Task ProcessCurrentItemChangedAsync(QueueItemViewModel? value)
     {
         _currentItemCts?.Cancel();
         _currentItemCts?.Dispose();
@@ -633,7 +697,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
         void PropagateCurrentItemChanged()
         {
-            Messenger.Send(new QueueCurrentItemChangedMessage(value, _playlist.NeighboringFilesQuery));
+            Messenger.Send(new QueueCurrentItemChangedMessage(value?.Media, _queueSession.NeighboringFilesQuery));
             RaiseCanNavigateChanged();
         }
 
@@ -648,25 +712,29 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         var cts = new CancellationTokenSource();
         _currentItemCts = cts;
         var token = cts.Token;
+        MediaViewModel media = value.Media;
 
         try
         {
             _logger.LogInformation("Play queue current item changed. {HasCurrentItem} {MediaType}",
                 true,
-                value.MediaType.ToString());
+                media.MediaType.ToString());
 
-            if (value.Source is IUriMediaSource && MediaPlayer?.PlaybackItem is { } currentPlaybackItem)
+            _dispatcherQueue.TryExecuteOrEnqueue(() =>
+            {
+                if (_context.CurrentItem != value) return;
+                BroadcastSessionStarted(value);
+            });
+
+            if (media.Source is IUriMediaSource && MediaPlayer?.PlaybackItem is { } currentPlaybackItem)
             {
                 await CheckSubItemsAsync(value, currentPlaybackItem, token);
             }
 
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested || _context.CurrentItem != value) return;
 
-            _bufferManager.UpdateBuffer(MediaPlayer, _playlist, _context.RepeatMode);
-            await Task.WhenAll(
-                _generalSettings.ShowRecent ? _filesService.AddToRecentAsync(value.Source, token) : Task.CompletedTask,
-                _transportControlsService.UpdateTransportControlsDisplayAsync(value)
-            );
+            _bufferManager.UpdateBuffer(MediaPlayer, _queueSession, _context.RepeatMode);
+            await _transportControlsService.UpdateTransportControlsDisplayAsync(media);
         }
         catch (OperationCanceledException)
         {
@@ -674,7 +742,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to complete post-processing for current item: {Location}", value.Location);
+            _logger.LogError(ex, "Failed to complete post-processing for current item: {Location}", media.Location);
         }
     }
 
@@ -684,14 +752,15 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     /// Collection-changed events are deferred during this operation to avoid
     /// redundant intermediate updates.
     /// </summary>
-    private void ApplyQueueSnapshot(Playlist playlist, bool shouldPlay = false)
+    private void ApplyQueueSnapshot(QueueSession playlist, bool shouldPlay = false)
     {
         void UpdateQueue()
         {
             try
             {
                 _deferCollectionChanged = true;
-                _playlist = playlist;
+                _queueSession = playlist;
+                _context.ActiveSessionId = playlist.IsEmpty ? Guid.Empty : playlist.SessionId;
                 _context.ShuffleMode = playlist.ShuffleMode;
 
                 // Use efficient synchronization for small lists; fall back to a full
@@ -709,7 +778,13 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                     }
                 }
 
+                bool currentItemUnchanged = ReferenceEquals(_context.CurrentItem, playlist.CurrentItem);
                 SetCurrentItem(playlist.CurrentItem, shouldPlay);
+
+                if (currentItemUnchanged && !playlist.IsEmpty && playlist.CurrentItem is { } activeItem)
+                {
+                    BroadcastSessionStarted(activeItem);
+                }
             }
             finally
             {
@@ -731,8 +806,15 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
             {
                 _deferCollectionChanged = true;
                 _context.Items.Clear();
-                _playlist = new Playlist();
+                _queueSession = new QueueSession { SessionId = Guid.Empty };
+                _context.ActiveSessionId = Guid.Empty;
+                _context.ActiveOrigin = null;
+                _context.IsPlaying = false;
+                _lastBroadcastSessionId = Guid.Empty;
+                _lastBroadcastEntryId = null;
+                _lastBroadcastOriginKind = null;
                 _context.ShuffleMode = false;
+                BroadcastPlaybackState();
             }
             finally
             {
@@ -746,14 +828,40 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     private async Task ApplyNavigationResultAsync(PlaybackNavigationResult result)
     {
-        if (result.UpdatedPlaylist is not null)
+        if (result.UpdatedQueue is not null)
         {
-            // Playlist was replaced by neighboring-file navigation.
-            ApplyQueueSnapshot(result.UpdatedPlaylist, shouldPlay: true);
+            // Queue was replaced by neighboring-file navigation.
+            ApplyQueueSnapshot(result.UpdatedQueue, shouldPlay: true);
         }
         else
         {
             await PlayAsync(result.NextItem);
+        }
+    }
+
+    #endregion
+
+    #region Playback State
+
+    /// <summary>
+    /// Gets the current immutable snapshot of queue session and playback state.
+    /// </summary>
+    public QueuePlaybackState GetCurrentPlaybackState()
+    {
+        return new QueuePlaybackState(
+            _context.ActiveSessionId,
+            _context.ActiveOrigin,
+            _context.CurrentItem?.Media,
+            _context.IsPlaying);
+    }
+
+    private void BroadcastPlaybackState()
+    {
+        var state = GetCurrentPlaybackState();
+        if (state != _lastBroadcastState)
+        {
+            _lastBroadcastState = state;
+            Messenger.Send(new QueuePlaybackStateChangedMessage(state));
         }
     }
 
@@ -766,11 +874,15 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         // MediaFailed is raised on a LibVLC native event thread; marshal observable property updates to the UI thread.
         _dispatcherQueue.TryEnqueue(() =>
         {
+            _context.IsPlaying = false;
             if (_context.CurrentItem is not null)
             {
                 _context.CurrentItem.IsPlaying = false;
-                _context.CurrentItem.IsAvailable = false;
+                _context.CurrentItem.Media.IsPlaying = false;
+                _context.CurrentItem.Media.IsAvailable = false;
             }
+
+            BroadcastPlaybackState();
         });
     }
 
@@ -779,16 +891,21 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         // PlaybackStateChanged is raised on a LibVLC native event thread; marshal observable property updates to the UI thread.
         _dispatcherQueue.TryEnqueue(() =>
         {
+            bool isPlaying = sender.PlaybackState == MediaPlaybackState.Playing;
+            _context.IsPlaying = isPlaying;
+
             if (_context.CurrentItem is not null)
             {
-                bool isPlaying = sender.PlaybackState == MediaPlaybackState.Playing;
                 if (isPlaying)
                 {
-                    _context.CurrentItem.IsAvailable = true;
+                    _context.CurrentItem.Media.IsAvailable = true;
                 }
 
                 _context.CurrentItem.IsPlaying = isPlaying;
+                _context.CurrentItem.Media.IsPlaying = isPlaying;
             }
+
+            BroadcastPlaybackState();
         });
     }
 
@@ -801,7 +918,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         {
             try
             {
-                var result = _playbackControlService.HandleMediaEnded(_playlist, _context.RepeatMode);
+                var result = _playbackControlService.HandleMediaEnded(_queueSession, _context.RepeatMode);
                 if (result is not null)
                 {
                     await ApplyNavigationResultAsync(result);
@@ -858,7 +975,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     }
 
     /// <summary>
-    /// Keeps the internal <see cref="_playlist"/> model in sync with the observable
+    /// Keeps the internal <see cref="_queueSession"/> model in sync with the observable
     /// <see cref="PlayQueueContext.Items"/> collection and updates shuffle backup bookkeeping
     /// when shuffle mode is active.
     /// </summary>
@@ -868,13 +985,65 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         // NotifyCanExecuteChanged explicitly at the end.
         if (_deferCollectionChanged) return;
 
+        if (_context.Items.Count == 0)
+        {
+            _context.CurrentIndex = -1;
+            _queueSession = new QueueSession { SessionId = Guid.Empty };
+            _context.ActiveSessionId = Guid.Empty;
+            _context.ActiveOrigin = null;
+            _lastBroadcastSessionId = Guid.Empty;
+            _lastBroadcastEntryId = null;
+            _lastBroadcastOriginKind = null;
+            RaiseCanNavigateChanged();
+            BroadcastPlaybackState();
+            return;
+        }
+
         _context.CurrentIndex = _context.CurrentItem is not null
             ? _context.Items.IndexOf(_context.CurrentItem)
             : -1;
-        _playlist = new Playlist(_context.CurrentIndex, _context.Items, _playlist);
+        _queueSession = new QueueSession(_context.CurrentIndex, _context.Items, _queueSession);
+        if (_queueSession.SessionId == Guid.Empty || _context.ActiveSessionId == Guid.Empty)
+        {
+            if (_queueSession.SessionId == Guid.Empty)
+            {
+                _queueSession.SessionId = Guid.NewGuid();
+            }
+
+            _context.ActiveSessionId = _queueSession.SessionId;
+            _context.ActiveOrigin = _context.CurrentItem?.Origin;
+            BroadcastPlaybackState();
+        }
+
         RaiseCanNavigateChanged();
 
-        _playlistService.UpdateShuffleBackup(_playlist, e);
+        _queueService.UpdateShuffleBackup(_queueSession, e);
+    }
+
+    private void BroadcastSessionStarted(QueueItemViewModel item, string? replacedEntryId = null)
+    {
+        QueueOrigin effectiveOrigin = item.Origin is { TrackItemsIndividually: false } containerOrigin
+            ? containerOrigin
+            : QueueOrigin.ForSingleMedia(item.Media);
+        string entryId = effectiveOrigin.GetEntryId();
+
+        // Skip redundant broadcasts when advancing between tracks of the same container origin in the same session,
+        // unless this is an explicit upgrade replacing a prior entry.
+        if (replacedEntryId is null &&
+            _queueSession.SessionId == _lastBroadcastSessionId &&
+            string.Equals(entryId, _lastBroadcastEntryId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastBroadcastSessionId = _queueSession.SessionId;
+        _lastBroadcastEntryId = entryId;
+        _lastBroadcastOriginKind = effectiveOrigin.Kind;
+
+        MediaViewModel? singleMedia = effectiveOrigin.Kind == RecentItemKind.SingleMedia
+            ? item.Media
+            : null;
+        Messenger.Send(new QueueSessionStartedMessage(effectiveOrigin, singleMedia, replacedEntryId));
     }
 
     #endregion

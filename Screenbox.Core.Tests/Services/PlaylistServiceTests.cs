@@ -1,113 +1,124 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Threading.Tasks;
-using Screenbox.Core.MediaSources;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
-using Windows.Media;
 
 namespace Screenbox.Core.Tests.Services;
 
 public class PlaylistServiceTests
 {
-    private readonly PlaylistService _service = new(null!, null!, null!);
-
-    private static MediaViewModel CreateMedia(string name) =>
-        new(new UriMediaSource(new Uri($"https://example.com/{name}.mp3"))) { Name = name };
-
-    [Test]
-    public async Task ShufflePlaylist_SetsShuffleModeAndPopulatesBackup()
+    private sealed class FakeDatabaseService : IDatabaseService
     {
-        var item1 = CreateMedia("song1");
-        var item2 = CreateMedia("song2");
-        var item3 = CreateMedia("song3");
-        var playlist = new Playlist(item1, new List<MediaViewModel> { item1, item2, item3 });
+        public readonly Dictionary<string, PlaylistRecordDto> Playlists = new();
 
-        var shuffled = _service.ShufflePlaylist(playlist, preserveIndex: 0);
+        public Task InitializeAsync() => Task.CompletedTask;
+        public Task<RawCacheLoadResultDto> LoadLibraryCacheAsync(MediaPlaybackType mediaType) => throw new NotImplementedException();
+        public Task SaveMusicCacheAsync(IReadOnlyList<string> folderPaths, IReadOnlyList<MusicCacheRecordDto> records) => throw new NotImplementedException();
+        public Task SaveVideoCacheAsync(IReadOnlyList<string> folderPaths, IReadOnlyList<VideoCacheRecordDto> records) => throw new NotImplementedException();
+        public Task ReplacePlaybackProgressAsync(IReadOnlyList<MediaPlaybackProgress> snapshot) => throw new NotImplementedException();
+        public Task<List<MediaPlaybackProgress>> LoadPlaybackProgressAsync() => throw new NotImplementedException();
+        public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw new NotImplementedException();
+        public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotImplementedException();
+        public Task SaveFolderMetadataAsync(FolderMetadataDto metadata) => Task.CompletedTask;
+        public Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path) => Task.FromResult<FolderMetadataDto?>(null);
+        public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => Task.FromResult(new List<FolderMetadataDto>());
+        public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => Task.FromResult<string?>(null);
+        public Task SetFolderCustomTitleAsync(string path, string? customTitle) => Task.CompletedTask;
+        public Task<string?> ClearManualFolderPosterAsync(string path) => Task.FromResult<string?>(null);
+        public Task DeleteFolderMetadataAsync(string path) => Task.CompletedTask;
+        public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => Task.CompletedTask;
+        public Task<FolderScrapeCacheDto?> LoadScrapeCacheAsync(string path) => Task.FromResult<FolderScrapeCacheDto?>(null);
+        public Task ClearScrapeCacheAsync() => Task.CompletedTask;
+        public Task SaveWatchStateAsync(WatchStateDto state) => Task.CompletedTask;
+        public Task<WatchStateDto?> LoadWatchStateAsync(string location) => Task.FromResult<WatchStateDto?>(null);
+        public Task<List<WatchStateDto>> ListWatchStateAsync() => Task.FromResult(new List<WatchStateDto>());
+        public Task DeleteWatchStateAsync(string location) => Task.CompletedTask;
+        public Task<FolderStats> GetFolderStatsAsync(string folderPath) => Task.FromResult(default(FolderStats));
+        public Task DeleteRecentEntryAsync(string id) => throw new NotImplementedException();
+        public Task ClearRecentEntriesAsync() => throw new NotImplementedException();
 
-        await Assert.That(shuffled.ShuffleMode).IsTrue();
-        await Assert.That(shuffled.CanRestoreFromShuffle).IsTrue();
-        await Assert.That(shuffled.Items[0]).IsEqualTo(item1);
+        public Task SavePlaylistAsync(PlaylistRecordDto playlist)
+        {
+            Playlists[playlist.Id] = playlist;
+            return Task.CompletedTask;
+        }
 
-        var restored = _service.RestoreFromShuffle(shuffled);
-        await Assert.That(restored.Items.Count).IsEqualTo(3);
+        public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id)
+        {
+            Playlists.TryGetValue(id, out var record);
+            return Task.FromResult(record);
+        }
+
+        public Task<List<PlaylistRecordDto>> ListPlaylistsAsync()
+        {
+            return Task.FromResult(new List<PlaylistRecordDto>(Playlists.Values));
+        }
+
+        public Task DeletePlaylistAsync(string id)
+        {
+            Playlists.Remove(id);
+            return Task.CompletedTask;
+        }
     }
 
     [Test]
-    public async Task RestoreFromShuffle_RestoresOriginalOrder()
+    public async Task AddToPlaylistAsync_ValidItems_AppendsAndSaves()
     {
-        var item1 = CreateMedia("song1");
-        var item2 = CreateMedia("song2");
-        var item3 = CreateMedia("song3");
-        var playlist = new Playlist(item1, new List<MediaViewModel> { item1, item2, item3 });
+        var db = new FakeDatabaseService();
+        var playlist = new PlaylistRecordDto
+        {
+            Id = "p1",
+            DisplayName = "My Playlist",
+            LastUpdated = DateTimeOffset.UtcNow,
+            Items = new List<RawMediaRecordDto>()
+        };
+        await db.SavePlaylistAsync(playlist);
 
-        var shuffled = _service.ShufflePlaylist(playlist);
-        var restored = _service.RestoreFromShuffle(shuffled);
+        var service = new PlaylistService(db, null!);
+        var media = new MediaViewModel(new Screenbox.Core.MediaSources.UriMediaSource(new Uri("https://example.com/test.mp3")))
+        {
+            Name = "Test Song"
+        };
 
-        await Assert.That(restored.Items[0]).IsEqualTo(item1);
-        await Assert.That(restored.Items[1]).IsEqualTo(item2);
-        await Assert.That(restored.Items[2]).IsEqualTo(item3);
+        await service.AddToPlaylistAsync("p1", new[] { media });
+
+        var updated = await service.LoadPlaylistAsync("p1");
+        await Assert.That(updated).IsNotNull();
+        await Assert.That(updated!.Items.Count).IsEqualTo(1);
+        await Assert.That(updated.Items[0].Title).IsEqualTo("Test Song");
     }
 
     [Test]
-    public async Task UpdateShuffleBackup_RemoveAction_RecordsRemoval()
+    public async Task AddToPlaylistAsync_NonExistentPlaylist_ThrowsInvalidOperationException()
     {
-        var item1 = CreateMedia("song1");
-        var item2 = CreateMedia("song2");
-        var item3 = CreateMedia("song3");
-        var playlist = new Playlist(item1, new List<MediaViewModel> { item1, item2, item3 });
-        var shuffled = _service.ShufflePlaylist(playlist);
+        var db = new FakeDatabaseService();
+        var service = new PlaylistService(db, null!);
+        var media = new MediaViewModel(new Screenbox.Core.MediaSources.UriMediaSource(new Uri("https://example.com/test.mp3")));
 
-        var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, item2, 1);
-        _service.UpdateShuffleBackup(shuffled, args);
-
-        var restored = _service.RestoreFromShuffle(shuffled);
-        await Assert.That(restored.Items.Contains(item2)).IsFalse();
-        await Assert.That(restored.Items.Count).IsEqualTo(2);
+        await Assert.That(async () => await service.AddToPlaylistAsync("non-existent", new[] { media }))
+            .Throws<InvalidOperationException>();
     }
 
     [Test]
-    public async Task UpdateShuffleBackup_ReplaceAction_UpdatesOriginalItem()
+    public async Task DeletePlaylistAsync_RemovesFromDatabase()
     {
-        var item1 = CreateMedia("song1");
-        var item2 = CreateMedia("song2");
-        var playlist = new Playlist(item1, new List<MediaViewModel> { item1, item2 });
-        var shuffled = _service.ShufflePlaylist(playlist);
+        var db = new FakeDatabaseService();
+        var playlist = new PlaylistRecordDto
+        {
+            Id = "p1",
+            DisplayName = "My Playlist",
+            LastUpdated = DateTimeOffset.UtcNow,
+            Items = new List<RawMediaRecordDto>()
+        };
+        await db.SavePlaylistAsync(playlist);
 
-        var newItem = CreateMedia("song1_replaced");
-        var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, newItem, item1, 0);
-        _service.UpdateShuffleBackup(shuffled, args);
+        var service = new PlaylistService(db, null!);
+        await service.DeletePlaylistAsync("p1");
 
-        var restored = _service.RestoreFromShuffle(shuffled);
-        await Assert.That(restored.Items.Contains(newItem)).IsTrue();
-        await Assert.That(restored.Items.Contains(item1)).IsFalse();
-    }
-
-    [Test]
-    public async Task UpdateShuffleBackup_ResetAction_ClearsBackup()
-    {
-        var item1 = CreateMedia("song1");
-        var item2 = CreateMedia("song2");
-        var playlist = new Playlist(item1, new List<MediaViewModel> { item1, item2 });
-        var shuffled = _service.ShufflePlaylist(playlist);
-
-        var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset);
-        _service.UpdateShuffleBackup(shuffled, args);
-
-        await Assert.That(shuffled.CanRestoreFromShuffle).IsFalse();
-    }
-
-    [Test]
-    public async Task GetMediaBufferIndices_ReturnsExpectedRangeAroundCurrent()
-    {
-        var indices = _service.GetMediaBufferIndices(currentIndex: 3, playlistCount: 10, MediaPlaybackAutoRepeatMode.None);
-        await Assert.That(indices.Count).IsEqualTo(5);
-        await Assert.That(indices[0]).IsEqualTo(1);
-        await Assert.That(indices[1]).IsEqualTo(2);
-        await Assert.That(indices[2]).IsEqualTo(3);
-        await Assert.That(indices[3]).IsEqualTo(4);
-        await Assert.That(indices[4]).IsEqualTo(5);
+        var loaded = await service.LoadPlaylistAsync("p1");
+        await Assert.That(loaded).IsNull();
     }
 }

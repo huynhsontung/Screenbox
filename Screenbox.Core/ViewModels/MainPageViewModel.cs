@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
-using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
@@ -50,7 +50,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     private readonly ILibraryCoordinator _libraryCoordinator;
     private readonly PlaylistsContext _playlistsContext;
     private readonly IPlaylistService _playlistService;
-    private readonly IPlaylistViewModelFactory _playlistFactory;
+    private readonly IRecentMediaCoordinator _recentMediaCoordinator;
     private readonly ILogger<MainPageViewModel> _logger;
 
     /// <summary>
@@ -63,7 +63,8 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
 
     public MainPageViewModel(PlayerSettingsContext playerSettings, GeneralSettingsContext generalSettings, ISearchService searchService, INavigationService navigationService,
         LibraryContext libraryContext, ILibraryCoordinator libraryCoordinator,
-        PlaylistsContext playlistsContext, IPlaylistService playlistService, IPlaylistViewModelFactory playlistFactory,
+        PlaylistsContext playlistsContext, IPlaylistService playlistService,
+        IRecentMediaCoordinator recentMediaCoordinator,
         ILogger<MainPageViewModel> logger)
     {
         _playerSettings = playerSettings;
@@ -73,7 +74,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         _libraryCoordinator = libraryCoordinator;
         _playlistsContext = playlistsContext;
         _playlistService = playlistService;
-        _playlistFactory = playlistFactory;
+        _recentMediaCoordinator = recentMediaCoordinator;
         _logger = logger;
         SearchQuery = string.Empty;
         CriticalErrorMessage = string.Empty;
@@ -123,8 +124,8 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         // All Gamepad keys are in the range of [195, 218]
         if ((int)key < 195 || (int)key > 218) return;
 
-        Playlist playlist = Messenger.Send(new QueueRequestMessage());
-        if (playlist.IsEmpty) return;
+        QueueSession queue = Messenger.Send(new QueueRequestMessage());
+        if (queue.IsEmpty) return;
 
         int rewindStep = _playerSettings.RewindStep;
         int fastForwardStep = _playerSettings.FastForwardStep;
@@ -263,6 +264,9 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             // This is necessary because playlist items may reference media that is not yet loaded in the library context
             // Fetching library may take too long so we can't wait for it to finish before fetching playlists
             await FetchPlaylistsAsync();
+
+            // Replace placeholder album/artist/playlist items now that both libraries and playlists are loaded
+            await _recentMediaCoordinator.LoadAsync(forceReload: true);
         }
         catch (Exception e)
         {
@@ -315,7 +319,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             _playlistsContext.Playlists.Clear();
             foreach (var p in loaded)
             {
-                var playlist = _playlistFactory.Create();
+                var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
                 try
                 {
                     playlist.Load(p);

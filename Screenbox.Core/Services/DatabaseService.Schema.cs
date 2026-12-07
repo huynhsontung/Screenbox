@@ -66,6 +66,8 @@ public sealed partial class DatabaseService
         EnsureReplaceableTable(connection, "playback_progress", CreatePlaybackProgressSql, "location", "position_ticks");
         EnsureReplaceableTable(connection, "folder_scrape_cache", CreateFolderScrapeCacheSql,
             "path", "provider", "provider_id", "synopsis", "year", "scraped_poster", "last_scraped");
+        EnsureReplaceableTable(connection, "recent_entries", CreateRecentEntriesSql,
+            "id", "kind", "source_id", "title", "subtitle", "token", "last_played");
         EnsurePlaylistsTable(connection);
         EnsurePlaylistItemsTable(connection);
         EnsureDurableTable(connection, FolderMetadataTableName, FolderMetadataColumns);
@@ -108,6 +110,7 @@ public sealed partial class DatabaseService
         ExecuteNonQuery(connection, CreateMediaRecordsSql);
         ExecuteNonQuery(connection, CreatePlaybackProgressSql);
         ExecuteNonQuery(connection, CreateFolderScrapeCacheSql);
+        ExecuteNonQuery(connection, CreateRecentEntriesSql);
         ExecuteNonQuery(connection, CreatePlaylistsSql);
         ExecuteNonQuery(connection, CreatePlaylistItemsSql);
         ExecuteNonQuery(connection, BuildCreateTableSql(FolderMetadataTableName, FolderMetadataColumns));
@@ -494,6 +497,18 @@ public sealed partial class DatabaseService
             year           INTEGER,
             scraped_poster TEXT,
             last_scraped   INTEGER
+        );
+        """;
+
+    private const string CreateRecentEntriesSql = """
+        CREATE TABLE IF NOT EXISTS recent_entries (
+            id          TEXT    PRIMARY KEY,
+            kind        INTEGER NOT NULL,
+            source_id   TEXT    NOT NULL,
+            title       TEXT    NOT NULL,
+            subtitle    TEXT,
+            token       TEXT,
+            last_played INTEGER NOT NULL
         );
         """;
 

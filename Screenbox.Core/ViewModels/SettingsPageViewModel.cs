@@ -108,9 +108,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
 
     private readonly IFilesService _filesService;
     private readonly LibraryContext _libraryContext;
-    private readonly RecentContext _recentContext;
     private readonly ILibraryCoordinator _libraryCoordinator;
     private readonly IMetadataScrapeCoordinator _metadataScrapeCoordinator;
+    private readonly IRecentMediaCoordinator _recentMediaCoordinator;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _storageDeviceRefreshTimer;
     private readonly DeviceWatcher? _portableStorageDeviceWatcher;
@@ -140,9 +140,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettingsContext generalSettings,
         IFilesService filesService,
         LibraryContext libraryContext,
-        RecentContext recentContext,
         ILibraryCoordinator libraryCoordinator,
         IMetadataScrapeCoordinator metadataScrapeCoordinator,
+        IRecentMediaCoordinator recentMediaCoordinator,
         IPlaybackProgressTracker playbackProgressTracker,
         IDiscordPresenceService discordPresenceService,
         ILogger<SettingsPageViewModel> logger)
@@ -153,9 +153,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettings = generalSettings;
         _filesService = filesService;
         _libraryContext = libraryContext;
-        _recentContext = recentContext;
         _libraryCoordinator = libraryCoordinator;
         _metadataScrapeCoordinator = metadataScrapeCoordinator;
+        _recentMediaCoordinator = recentMediaCoordinator;
         _playbackProgressTracker = playbackProgressTracker;
         _discordPresenceService = discordPresenceService;
         _logger = logger;
@@ -213,10 +213,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     partial void OnShowRecentChanged(bool value)
     {
         GeneralSettings.ShowRecent = value;
-        if (!value)
-        {
-            _recentContext.ClearLoaded();
-        }
     }
 
     partial void OnThemeChanged(int value)
@@ -433,9 +429,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void ClearRecentHistory()
+    private async Task ClearRecentHistory()
     {
-        _recentContext.Clear();
+        await _recentMediaCoordinator.ClearAsync();
     }
 
     [RelayCommand]

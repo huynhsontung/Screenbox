@@ -55,8 +55,6 @@ public static class ServiceHelpers
         services.AddSingleton<StorageItemViewModelFactory>();
         services.AddTransient<ArtistViewModelFactory>();
         services.AddTransient<AlbumViewModelFactory>();
-        services.AddSingleton<IMediaListFactory, MediaListFactory>();
-        services.AddSingleton<IPlaylistViewModelFactory, PlaylistViewModelFactory>();
 
         // Contexts
         services.AddSingleton<PlayerContext>();
@@ -79,6 +77,7 @@ public static class ServiceHelpers
         services.AddSingleton<IPlaybackProgressTracker, PlaybackProgressTracker>();
         services.AddSingleton<IMetadataScrapeCoordinator, MetadataScrapeCoordinator>();
         services.AddSingleton<ISubtitleResizeCoordinator, SubtitleResizeCoordinator>();
+        services.AddSingleton<IRecentMediaCoordinator, RecentMediaCoordinator>();
 
         // Services
         services.AddSingleton<ISettingsStorage, SettingsStorage>();
@@ -94,6 +93,7 @@ public static class ServiceHelpers
         services.AddSingleton<ICastService, CastService>();
         services.AddSingleton<ISystemMediaTransportControlsService, SystemMediaTransportControlsService>();
         services.AddSingleton<IPlaybackControlService, PlaybackControlService>();
+        services.AddSingleton<IQueueService, QueueService>();
         services.AddSingleton<IPlaylistService, PlaylistService>();
         services.AddSingleton<IWatchStateService, WatchStateService>();
         services.AddSingleton<IFolderStatsService, FolderStatsService>();
@@ -108,5 +108,7 @@ public static class ServiceHelpers
         // Opt-in too. Constructing it subscribes to nothing; only turning it on starts the helper and follows playback.
         // Its DiscordActivityLabels come from the app, which owns the strings.
         services.AddSingleton<IDiscordPresenceService, DiscordPresenceService>();
+        services.AddSingleton<ISourceMetadataService, StorageMetadataService>();
+        services.AddSingleton<IPlaybackMetadataService, VlcMetadataService>();
     }
 }

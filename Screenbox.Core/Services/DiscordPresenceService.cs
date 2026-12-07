@@ -178,7 +178,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
             }
 
             _ = ReadStatusAsync(pipe, session);
-            await LoadItemAsync(_playQueueContext.CurrentItem, session);
+            await LoadItemAsync(_playQueueContext.CurrentItem?.Media, session);
         }
         catch (Exception e)
         {

@@ -31,7 +31,7 @@ public sealed class FolderViewPageCategoryTests
                 string path = Path.Combine(library.Fixture.DirectoryPath, name);
                 Directory.CreateDirectory(path);
                 StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(path);
-                library.Folders.Add(new StorageItemViewModel(null!, null!, NullLogger<StorageItemViewModel>.Instance, folder, null!, null!, null!));
+                library.Folders.Add(new StorageItemViewModel(null!, null!, NullLogger<StorageItemViewModel>.Instance, folder, null!, null!, null!, null!));
             }
 
             return library;

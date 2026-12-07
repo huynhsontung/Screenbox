@@ -1,243 +1,25 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
+using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Diagnostics;
-using Screenbox.Core.Factories;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
-using Windows.Media;
 using Windows.Storage;
-using Windows.Storage.Search;
 using MediaPlaybackType = Screenbox.Core.Enums.MediaPlaybackType;
 
 namespace Screenbox.Core.Services;
 
 public sealed class PlaylistService : IPlaylistService
 {
-    private const string ThumbnailsFolderName = "Thumbnails";
-
-    private readonly IMediaListFactory _mediaListFactory;
     private readonly IDatabaseService _databaseService;
-    private readonly IFilesService _filesService;
+    private readonly IQueueService _queueService;
 
-    public PlaylistService(IMediaListFactory mediaListFactory, IDatabaseService databaseService, IFilesService filesService)
+    public PlaylistService(IDatabaseService databaseService, IQueueService queueService)
     {
-        _mediaListFactory = mediaListFactory;
         _databaseService = databaseService;
-        _filesService = filesService;
-    }
-
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public async Task<Playlist?> TryCreatePlaylistAsync(
-        IReadOnlyList<IStorageItem> storageItems,
-        StorageFileQueryResult? neighboringFilesQuery = null,
-        CancellationToken cancellationToken = default)
-    {
-        if (storageItems.Count == 0) return null;
-
-        Playlist? playlist;
-        if (storageItems.Count == 1 && storageItems[0] is StorageFile file)
-        {
-            playlist = await _mediaListFactory.ParseMediaListAsync(file, cancellationToken);
-            if (playlist.Items.Count == 1)
-            {
-                neighboringFilesQuery ??= await _filesService.GetNeighboringFilesQueryAsync(file);
-            }
-        }
-        else
-        {
-            playlist = await _mediaListFactory.TryParseMediaListAsync(storageItems, cancellationToken: cancellationToken);
-            if (playlist is null) return null;
-        }
-
-        playlist.NeighboringFilesQuery = neighboringFilesQuery;
-        return playlist;
-    }
-
-    public async Task<Playlist> AddNeighboringFilesAsync(Playlist playlist, CancellationToken cancellationToken = default)
-    {
-        if (playlist.NeighboringFilesQuery is not { } neighboringFilesQuery)
-        {
-            return playlist;
-        }
-
-        var neighboringFiles = await neighboringFilesQuery.GetFilesAsync();
-        var result = await _mediaListFactory.TryParseMediaListAsync(neighboringFiles, null, expandPlaylists: false, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (result?.Items.Count > 0)
-        {
-            var currentItem = playlist.CurrentItem;
-            if (currentItem != null)
-            {
-                // Replace the matching item (by location) with the existing CurrentItem to preserve
-                // VM identity. Without this, GetOrCreate creates a new VM for the same file that is a
-                // different object reference. Playlist uses IndexOf (reference equality) to find
-                // CurrentItem in the new list; if it fails, CurrentIndex becomes -1, which causes
-                // LoadFromPlaylist to set PlaybackItem to null and call VlcPlayer.Stop() on the UI
-                // thread, freezing the app.
-                int matchIndex = result.Items.FindIndex(vm =>
-                    vm.Location.Equals(currentItem.Location, StringComparison.OrdinalIgnoreCase));
-                if (matchIndex >= 0)
-                {
-                    result.Items[matchIndex] = currentItem;
-                    return new Playlist(currentItem, result.Items, playlist);
-                }
-
-                // Current item not found in neighboring files (edge case).
-                // Return the playlist unchanged to avoid losing the current position.
-                return playlist;
-            }
-
-            return new Playlist(result.Items, playlist);
-        }
-
-        return playlist;
-    }
-
-    public Playlist ShufflePlaylist(Playlist playlist, int? preserveIndex = null)
-    {
-        var shuffleBackup = new ShuffleBackup(new List<MediaViewModel>(playlist.Items));
-        var shuffled = new Playlist(playlist)
-        {
-            ShuffleMode = true,
-            ShuffleBackup = shuffleBackup
-        };
-
-        var random = new Random();
-
-        if (preserveIndex.HasValue && preserveIndex.Value >= 0 && preserveIndex.Value < shuffled.Items.Count)
-        {
-            var activeItem = shuffled.Items[preserveIndex.Value];
-            shuffled.Items.RemoveAt(preserveIndex.Value);
-            Shuffle(shuffled.Items, random);
-            shuffled.Items.Insert(0, activeItem);
-            shuffled.CurrentIndex = 0;
-        }
-        else
-        {
-            Shuffle(shuffled.Items, random);
-        }
-
-        return shuffled;
-    }
-
-    public Playlist RestoreFromShuffle(Playlist playlist)
-    {
-        Guard.IsNotNull(playlist.ShuffleBackup, nameof(playlist.ShuffleBackup));
-        var shuffleBackup = playlist.ShuffleBackup;
-        var backup = new List<MediaViewModel>(shuffleBackup.OriginalPlaylist);
-
-        foreach (var removal in shuffleBackup.Removals)
-        {
-            backup.Remove(removal);
-        }
-
-        return playlist.CurrentItem != null
-            ? new Playlist(playlist.CurrentItem, backup)
-            : new Playlist(backup);
-    }
-
-    public void UpdateShuffleBackup(Playlist playlist, NotifyCollectionChangedEventArgs e)
-    {
-        if (playlist.Items.Count <= 1)
-        {
-            playlist.ShuffleBackup = null;
-            return;
-        }
-
-        ShuffleBackup? backup = playlist.ShuffleBackup;
-        if (!playlist.ShuffleMode || backup is null)
-        {
-            return;
-        }
-
-        switch (e.Action)
-        {
-            case NotifyCollectionChangedAction.Remove when e.OldItems?.Count > 0:
-                foreach (object item in e.OldItems)
-                {
-                    if (item is MediaViewModel vm)
-                    {
-                        backup.Removals.Add(vm);
-                    }
-                }
-                break;
-
-            case NotifyCollectionChangedAction.Replace when e is
-            {
-                OldItems: { Count: { } oldCount }, NewItems: { Count: { } newCount }
-            } && oldCount == newCount && newCount > 0:
-                for (int i = 0; i < oldCount; i++)
-                {
-                    if (e.OldItems[i] is not MediaViewModel oldItem) continue;
-                    if (e.NewItems[i] is not MediaViewModel newItem) continue;
-                    int backupIndex = backup.OriginalPlaylist.IndexOf(oldItem);
-                    if (backupIndex >= 0)
-                    {
-                        backup.OriginalPlaylist[backupIndex] = newItem;
-                    }
-                }
-                break;
-
-            case NotifyCollectionChangedAction.Add when e.NewItems is not null:
-                foreach (object item in e.NewItems)
-                {
-                    if (item is MediaViewModel vm && !backup.Removals.Remove(vm))
-                    {
-                        playlist.ShuffleBackup = null;
-                        break;
-                    }
-                }
-                break;
-
-            case NotifyCollectionChangedAction.Reset:
-                playlist.ShuffleBackup = null;
-                break;
-        }
-    }
-
-    public IReadOnlyList<int> GetMediaBufferIndices(int currentIndex, int playlistCount, MediaPlaybackAutoRepeatMode repeatMode, int bufferSize = 5)
-    {
-        if (currentIndex < 0 || playlistCount == 0) return Array.Empty<int>();
-
-        int startIndex = Math.Max(currentIndex - 2, 0);
-        int endIndex = Math.Min(currentIndex + 2, playlistCount - 1);
-        var indices = new List<int>();
-
-        for (int i = startIndex; i <= endIndex; i++)
-        {
-            indices.Add(i);
-        }
-
-        // Add wrap-around indices for list repeat mode
-        if (repeatMode == MediaPlaybackAutoRepeatMode.List && indices.Count < bufferSize)
-        {
-            if (startIndex == 0 && endIndex < playlistCount - 1)
-            {
-                indices.Add(playlistCount - 1);
-            }
-
-            if (startIndex > 0 && endIndex == playlistCount - 1)
-            {
-                indices.Insert(0, 0);
-            }
-        }
-
-        return indices.AsReadOnly();
-    }
-
-    private static void Shuffle<T>(IList<T> list, Random rng)
-    {
-        int n = list.Count;
-        while (n > 1)
-        {
-            n--;
-            int k = rng.Next(n + 1);
-            (list[k], list[n]) = (list[n], list[k]);
-        }
+        _queueService = queueService;
     }
 
     /// <summary>
@@ -272,36 +54,6 @@ public sealed class PlaylistService : IPlaylistService
         await _databaseService.DeletePlaylistAsync(id);
     }
 
-    public async Task SaveThumbnailAsync(string mediaLocation, byte[] imageBytes)
-    {
-        StorageFolder thumbnailsFolder = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync(ThumbnailsFolderName, CreationCollisionOption.OpenIfExists);
-        string hash = GetHash(mediaLocation);
-        StorageFile file = await thumbnailsFolder.CreateFileAsync(hash + ".png", CreationCollisionOption.ReplaceExisting);
-        await FileIO.WriteBytesAsync(file, imageBytes);
-    }
-
-    public async Task<StorageFile?> GetThumbnailFileAsync(string mediaLocation)
-    {
-        StorageFolder thumbnailsFolder = await ApplicationData.Current.LocalCacheFolder.CreateFolderAsync(ThumbnailsFolderName, CreationCollisionOption.OpenIfExists);
-        string hash = GetHash(mediaLocation);
-        try
-        {
-            return await thumbnailsFolder.GetFileAsync(hash + ".png");
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string GetHash(string input)
-    {
-        using var sha256 = System.Security.Cryptography.SHA256.Create();
-        byte[] bytes = Encoding.UTF8.GetBytes(input.ToLowerInvariant());
-        byte[] hashBytes = sha256.ComputeHash(bytes);
-        return BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
-    }
-
     /// <summary>
     /// Appends media items to an existing persistent playlist and persists the updated playlist.
     /// </summary>
@@ -320,7 +72,7 @@ public sealed class PlaylistService : IPlaylistService
         foreach (MediaViewModel m in items)
         {
             if (m is null) continue;
-            playlist.Items.Add(ToRawMediaRecord(m));
+            playlist.Items.Add(RawMediaRecordDto.FromMediaViewModel(m));
         }
 
         playlist.LastUpdated = DateTimeOffset.Now;
@@ -330,8 +82,8 @@ public sealed class PlaylistService : IPlaylistService
     public async Task<IReadOnlyList<MediaViewModel>> ImportPlaylistItemsAsync(StorageFile file)
     {
         if (file is null) throw new ArgumentNullException(nameof(file));
-        var mediaList = await _mediaListFactory.ParseMediaListAsync(file);
-        return mediaList.Items;
+        var queue = await _queueService.ParseQueueAsync(file);
+        return queue.Items.Select(item => item.Media).ToList();
     }
 
     public async Task ExportPlaylistItemsAsync(IReadOnlyList<MediaViewModel> items, StorageFile file)
@@ -360,33 +112,4 @@ public sealed class PlaylistService : IPlaylistService
         byte[] bytes = Encoding.UTF8.GetBytes(sb.ToString());
         await FileIO.WriteBytesAsync(file, bytes);
     }
-
-    private static RawMediaRecordDto ToRawMediaRecord(MediaViewModel media)
-    {
-        return new RawMediaRecordDto
-        {
-            Path = media.Location,
-            Title = media.Name,
-            MediaType = media.MediaType,
-            DateAdded = media.DateAdded,
-            Duration = media.Duration,
-            Year = media.MediaType == MediaPlaybackType.Music
-                ? media.MediaInfo.MusicProperties.Year
-                : media.MediaInfo.VideoProperties.Year,
-            Artist = media.MediaInfo.MusicProperties.Artist,
-            Album = media.MediaInfo.MusicProperties.Album,
-            AlbumArtist = media.MediaInfo.MusicProperties.AlbumArtist,
-            Composers = media.MediaInfo.MusicProperties.Composers,
-            Genre = media.MediaInfo.MusicProperties.Genre,
-            TrackNumber = media.MediaInfo.MusicProperties.TrackNumber,
-            Bitrate = media.MediaInfo.MusicProperties.Bitrate,
-            Subtitle = media.MediaInfo.VideoProperties.Subtitle,
-            Producers = media.MediaInfo.VideoProperties.Producers,
-            Writers = media.MediaInfo.VideoProperties.Writers,
-            Width = media.MediaInfo.VideoProperties.Width,
-            Height = media.MediaInfo.VideoProperties.Height,
-            VideoBitrate = media.MediaInfo.VideoProperties.Bitrate,
-        };
-    }
-
 }

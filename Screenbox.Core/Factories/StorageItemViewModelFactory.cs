@@ -13,6 +13,7 @@ public sealed class StorageItemViewModelFactory
     private readonly IArtworkService _artworkService;
     private readonly IDatabaseService _databaseService;
     private readonly IFolderStatsService _folderStatsService;
+    private readonly ISourceMetadataService _sourceMetadataService;
 
     public StorageItemViewModelFactory(
         IFilesService filesService,
@@ -20,7 +21,8 @@ public sealed class StorageItemViewModelFactory
         ILogger<StorageItemViewModel> logger,
         IArtworkService artworkService,
         IDatabaseService databaseService,
-        IFolderStatsService folderStatsService)
+        IFolderStatsService folderStatsService,
+        ISourceMetadataService sourceMetadataService)
     {
         _filesService = filesService;
         _mediaFactory = mediaFactory;
@@ -28,11 +30,12 @@ public sealed class StorageItemViewModelFactory
         _artworkService = artworkService;
         _databaseService = databaseService;
         _folderStatsService = folderStatsService;
+        _sourceMetadataService = sourceMetadataService;
     }
 
     public StorageItemViewModel GetInstance(IStorageItem storageItem)
     {
         return new StorageItemViewModel(
-            _filesService, _mediaFactory, _logger, storageItem, _artworkService, _databaseService, _folderStatsService);
+            _filesService, _mediaFactory, _logger, storageItem, _artworkService, _databaseService, _folderStatsService, _sourceMetadataService);
     }
 }

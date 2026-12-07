@@ -269,7 +269,8 @@ Available contexts:
 - **`CastContext`**: Holds casting state including the active renderer watcher and selected renderer
 - **`LibraryContext`**: Holds library state including the `StorageLibrary` handles (`MusicStorageLibrary`, `VideosStorageLibrary`), loading flags, and the current `MusicLibrary` and `VideosLibrary` container objects. Written atomically by `LibraryCoordinator` after each fetch batch or on completion.
 - **`PlaylistsContext`**: Holds the application-wide collection of user playlists
-- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<MediaViewModel>`), `CurrentItem`, `CurrentIndex`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel that needs play queue state.
+- **`RecentContext`**: Holds the application-wide snapshot of recent media items (`IReadOnlyList<IRecentItem>`, capped at `MaxRecentItems = 100`, with `[NotifyPropertyChangedRecipients]`). Written atomically by `RecentMediaCoordinator`; observed and synced via `SyncItems()` in `HomePageViewModel`.
+- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<MediaViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
 
 #### Stateful Coordinators
 
@@ -285,7 +286,8 @@ Architectural rules for coordinators:
 Available coordinators:
 
 - **`LibraryCoordinator` / `ILibraryCoordinator`**: Stateful coordinator that owns library `StorageFileQueryResult` watchers, debounce timers, and Xbox removable-storage device watchers. Calls `ILibraryService.FetchMusicAsync` / `FetchVideosAsync` with an `IProgress<T>` handler that updates `LibraryContext.Music` / `LibraryContext.Videos` incrementally as each batch arrives, then applies the final result on completion. This provides live UI progress updates during long library scans.
-- **`PlayQueueCoordinator` / `IPlayQueueCoordinator`**: Stateful coordinator that owns the global play queue for the app session. Handles `PlayMediaMessage`, `SetQueueMessage`, `ClearQueueMessage`, and `QueueRequestMessage`. Wires Windows System Media Transport Controls (hardware media keys, repeat mode). Pre-buffers thumbnails for items adjacent to the current position. Drives `PlayQueueContext` state as a side effect of all queue mutations.
+- **`PlayQueueCoordinator` / `IPlayQueueCoordinator`**: Stateful coordinator that owns the global play queue for the app session. Handles `PlayMediaMessage`, `SetQueueMessage`, `ClearQueueMessage`, and `QueueRequestMessage`. Wires Windows System Media Transport Controls (hardware media keys, repeat mode). Pre-buffers thumbnails for items adjacent to the current position. Drives `PlayQueueContext` state as a side effect of all queue mutations and broadcasts `QueueSessionStartedMessage` when queue sessions start or upgrade.
+- **`RecentMediaCoordinator` / `IRecentMediaCoordinator`**: Stateful coordinator that manages the Recent Media list on the Home page. Listens to `QueueSessionStartedMessage`, `LibraryContext`, `PlaylistsContext`, and `GeneralSettingsContext` changes to track live recent shortcuts (`MediaViewModel`, `MediaCollectionViewModel`, `PlaylistViewModel`, `AlbumViewModel`, and `ArtistViewModel`), refreshes placeholders after `MainPageViewModel.FetchLibraries()` and background music rescans, and persists entries to SQLite (`recent_entries`). See [`RECENT_MEDIA_TRACKING.md`](RECENT_MEDIA_TRACKING.md) for full details.
 
 #### Helper Classes
 
@@ -337,6 +339,7 @@ All media-library state is stored in `screenbox.db` (SQLite, `LocalFolder`). Mos
 | `library_folders` | Cache | Tracks which folders belong to the music and video libraries |
 | `media_records` | Cache | Caches media-file metadata indexed by path; queried instead of crawling disk on subsequent launches |
 | `playback_progress` | Cache | Stores the last playback position per media location for resume-from-position |
+| `recent_entries` | Cache | Stores up to 100 recent media and playlist/container entries ordered by `last_played` |
 | `playlists` | Durable | One row per saved playlist (id, display name, last-updated timestamp) |
 | `playlist_items` | Durable | Ordered list of media snapshots for each playlist; cascade-deleted with the parent playlist |
 | `folder_metadata` | Durable | Custom folder display titles and poster choices, keyed on absolute folder path |

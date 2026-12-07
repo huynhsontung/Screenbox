@@ -38,8 +38,6 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         Vertical
     }
 
-    [ObservableProperty] public partial bool IsHolding { get; set; }
-
     public event EventHandler<EventArgs>? ClearViewRequested;
 
     public LibVLCSharp.Shared.MediaPlayer? VlcPlayer => (_playerContext.MediaPlayer as VlcMediaPlayer)?.VlcPlayer;
@@ -49,6 +47,8 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         get => _playerContext.MediaPlayer;
         set => _playerContext.MediaPlayer = value;
     }
+
+    public bool IsHolding { get; private set; }
 
     private readonly PlayerContext _playerContext;
     private readonly IPlayerService _playerService;
@@ -104,7 +104,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
     public void Initialize(string[] swapChainOptions)
     {
         // Unsubscribe events and set MediaPlayer to null immediately so that
-        // downstream consumers (e.g. MediaListViewModel._delayPlay) know the player
+        // downstream consumers (e.g. PlayQueueCoordinator._delayPlay) know the player
         // is unavailable and queue any incoming playback requests for later processing.
         IMediaPlayer? oldPlayer = MediaPlayer;
         if (oldPlayer != null)
@@ -145,7 +145,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                 var args = new List<string>();
                 if (_playerSettings.GlobalArguments.Length > 0)
                 {
-                    args.AddRange(_playerSettings.GlobalArguments.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+                    args.AddRange(VlcArgumentHelper.ParseArguments(_playerSettings.GlobalArguments));
                 }
 
                 if (_playerSettings.VideoUpscale != VideoUpscaleOption.Linear)

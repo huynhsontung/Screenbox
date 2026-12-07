@@ -9,7 +9,6 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
-using Screenbox.Core.Factories;
 using Screenbox.Core.Services;
 using Windows.Storage;
 
@@ -26,7 +25,7 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
 {
     [ObservableProperty]
-    public partial MediaViewModel? ContextMedia { get; set; }
+    public partial QueueItemViewModel? ContextItem { get; set; }
 
     /// <summary>The observable play queue state for data binding.</summary>
     public PlayQueueContext Queue { get; }
@@ -43,20 +42,20 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
 
     private readonly IPlayQueueCoordinator _coordinator;
     private readonly IFilesService _filesService;
-    private readonly IMediaListFactory _mediaListFactory;
+    private readonly IQueueService _queueService;
 
     public PlayQueuePanelViewModel(
         PlayQueueContext queue,
         IPlayQueueCoordinator coordinator,
         SelectionViewModel selection,
         IFilesService filesService,
-        IMediaListFactory mediaListFactory)
+        IQueueService queueService)
     {
         Queue = queue;
         _coordinator = coordinator;
         Selection = selection;
         _filesService = filesService;
-        _mediaListFactory = mediaListFactory;
+        _queueService = queueService;
         _hasItems = queue.Items.Count > 0;
         Queue.Items.CollectionChanged += ItemsOnCollectionChanged;
 
@@ -87,50 +86,50 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void RemoveSelected()
     {
-        List<MediaViewModel> copy = Selection.GetSelectedItems<MediaViewModel>();
+        List<QueueItemViewModel> copy = Selection.GetSelectedItems<QueueItemViewModel>();
         Selection.ClearSelection();
-        foreach (MediaViewModel item in copy)
+        foreach (QueueItemViewModel item in copy)
         {
             Remove(item);
         }
     }
 
     [RelayCommand]
-    private void Remove(MediaViewModel item)
+    private void Remove(QueueItemViewModel item)
     {
         _coordinator.Remove(item);
     }
 
     [RelayCommand]
-    private void PlaySingle(MediaViewModel media)
+    private async Task PlaySingleAsync(QueueItemViewModel item)
     {
-        if (Queue.CurrentItem == media && media.IsPlaying)
+        if (Queue.CurrentItem == item && item.IsPlaying)
         {
             Messenger.Send(new TogglePlayPauseMessage(false));
         }
         else
         {
-            Messenger.Send(new PlayMediaMessage(media, true));
+            await _coordinator.PlayAsync(item);
         }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void PlaySelectedNext()
     {
-        List<MediaViewModel> reverse = Selection.GetSelectedItems<MediaViewModel>();
+        List<QueueItemViewModel> reverse = Selection.GetSelectedItems<QueueItemViewModel>();
         if (reverse.Count == 0) return;
         reverse.Reverse();
         Selection.ClearSelection();
-        foreach (MediaViewModel item in reverse)
+        foreach (QueueItemViewModel item in reverse)
         {
             PlayNext(item);
         }
     }
 
     [RelayCommand]
-    private void PlayNext(MediaViewModel item)
+    private void PlayNext(QueueItemViewModel item)
     {
-        _coordinator.InsertNext(item);
+        _coordinator.InsertNext(item.Media);
     }
 
     [RelayCommand(CanExecute = nameof(IsSelectedItemNotFirst))]
@@ -150,7 +149,7 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
     }
 
     [RelayCommand(CanExecute = nameof(IsItemNotFirst))]
-    private void MoveItemUp(MediaViewModel item)
+    private void MoveItemUp(QueueItemViewModel item)
     {
         int index = Queue.Items.IndexOf(item);
         if (index <= 0) return;
@@ -173,7 +172,7 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
     }
 
     [RelayCommand(CanExecute = nameof(IsItemNotLast))]
-    private void MoveItemDown(MediaViewModel item)
+    private void MoveItemDown(QueueItemViewModel item)
     {
         int index = Queue.Items.IndexOf(item);
         if (index == -1 || index >= Queue.Items.Count - 1) return;
@@ -191,10 +190,10 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
         {
             IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync();
             if (files is null || files.Count == 0) return;
-            var mediaList = await _mediaListFactory.TryParseMediaListAsync(files);
-            if (mediaList?.Items.Count > 0)
+            var playlist = await _queueService.TryParseQueueAsync(files);
+            if (playlist?.Items.Count > 0)
             {
-                _coordinator.Enqueue(mediaList.Items);
+                _coordinator.Enqueue(playlist.Items);
             }
         }
         catch (Exception e)
@@ -208,10 +207,10 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
     /// </summary>
     public async Task EnqueueDroppedItemsAsync(IReadOnlyList<IStorageItem> items, int insertIndex)
     {
-        var mediaList = await _mediaListFactory.TryParseMediaListAsync(items);
-        if (mediaList?.Items.Count > 0)
+        var playlist = await _queueService.TryParseQueueAsync(items);
+        if (playlist?.Items.Count > 0)
         {
-            _coordinator.Enqueue(mediaList.Items, insertIndex);
+            _coordinator.Enqueue(playlist.Items, insertIndex);
         }
     }
 
@@ -229,7 +228,7 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
         Queue.Items.Count > 0 &&
         Selection.SelectedRanges[0].LastIndex < Queue.Items.Count - 1;
 
-    private bool IsItemNotFirst(MediaViewModel item) => Queue.Items.Count > 0 && Queue.Items[0] != item;
+    private bool IsItemNotFirst(QueueItemViewModel item) => Queue.Items.Count > 0 && Queue.Items[0] != item;
 
-    private bool IsItemNotLast(MediaViewModel item) => Queue.Items.Count > 0 && Queue.Items[Queue.Items.Count - 1] != item;
+    private bool IsItemNotLast(QueueItemViewModel item) => Queue.Items.Count > 0 && Queue.Items[Queue.Items.Count - 1] != item;
 }

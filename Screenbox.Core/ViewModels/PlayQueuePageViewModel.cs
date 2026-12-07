@@ -18,18 +18,18 @@ public sealed partial class PlayQueuePageViewModel : ObservableRecipient
     private readonly IFilesService _filesService;
     private readonly IPlayQueueCoordinator _coordinator;
     private readonly MediaViewModelFactory _mediaFactory;
-    private readonly IMediaListFactory _mediaListFactory;
+    private readonly IQueueService _queueService;
 
     public PlayQueuePageViewModel(
         IFilesService filesService,
         IPlayQueueCoordinator coordinator,
         MediaViewModelFactory mediaFactory,
-        IMediaListFactory mediaListFactory)
+        IQueueService queueService)
     {
         _filesService = filesService;
         _coordinator = coordinator;
         _mediaFactory = mediaFactory;
-        _mediaListFactory = mediaListFactory;
+        _queueService = queueService;
     }
 
     [RelayCommand]
@@ -50,10 +50,10 @@ public sealed partial class PlayQueuePageViewModel : ObservableRecipient
             StorageFolder? folder = await _filesService.PickFolderAsync();
             if (folder == null) return;
             IReadOnlyList<IStorageItem> items = await _filesService.GetSupportedItems(folder).GetItemsAsync();
-            var mediaList = await _mediaListFactory.TryParseMediaListAsync(items);
-            if (mediaList?.Items.Count > 0)
+            var playlist = await _queueService.TryParseQueueAsync(items);
+            if (playlist?.Items.Count > 0)
             {
-                _coordinator.Enqueue(mediaList.Items);
+                _coordinator.Enqueue(playlist.Items);
             }
         }
         catch (Exception e)
