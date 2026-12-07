@@ -33,9 +33,6 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<IReadOnlyList<IRecentItem>>>,
     IRecipient<QueueCurrentItemChangedMessage>
 {
-    /// <summary>The most items the Continue watching shelf shows.</summary>
-    private const int ContinueWatchingLimit = 25;
-
     /// <summary>Twice the hero's height, so the poster stays sharp at 200% display scaling.</summary>
     private const int HeroPosterDecodeHeight = 904;
 
@@ -256,7 +253,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     {
         try
         {
-            await _watchStateContext.RefreshAsync(ContinueWatchingLimit);
+            await _watchStateContext.RefreshAsync();
 
             // The shelf says how long each item has left, which needs its duration.
             await Task.WhenAll(ContinueWatching.Where(media => !media.DetailsLoaded).Select(SafeLoadDetailsAsync));
