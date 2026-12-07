@@ -25,6 +25,7 @@ using NavigationViewBackRequestedEventArgs = Microsoft.UI.Xaml.Controls.Navigati
 using NavigationViewDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode;
 using NavigationViewDisplayModeChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewDisplayModeChangedEventArgs;
 using NavigationViewItem = Microsoft.UI.Xaml.Controls.NavigationViewItem;
+using NavigationViewItemInvokedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewItemInvokedEventArgs;
 using NavigationViewSelectionChangedEventArgs = Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs;
 
 namespace Screenbox.Pages;
@@ -202,6 +203,30 @@ public sealed partial class MainPage : Page, IContentFrame
         else if (args.SelectedItemContainer?.Tag is string navItemTag)
         {
             NavView_Navigate(navItemTag);
+        }
+    }
+
+    // Clicking the item that is already selected raises no SelectionChanged, so without this it did nothing.
+    private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        switch (ContentFrame.Content, args.InvokedItemContainer?.Tag)
+        {
+            case (VideosPage page, "videos"):
+                page.ReturnToTop();
+                break;
+            case (MusicPage page, "music"):
+                page.ReturnToTop();
+                break;
+            case ({ } content, string tag and ("videos" or "music")) when !_pages.ContainsValue(content.GetType()):
+                // A folder, album or artist page is open, usually one opened from this section: start the section
+                // afresh at the top of its first tab rather than restoring where it was left.
+                Ioc.Default.GetRequiredService<CommonViewModel>().NavigationStates.Remove(_pages[tag]);
+                NavView_Navigate(tag);
+                break;
+            case (_, string tag):
+                // Also leaves a page opened from the selected item, such as a folder opened from Home.
+                NavView_Navigate(tag);
+                break;
         }
     }
 

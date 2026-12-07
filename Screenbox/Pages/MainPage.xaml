@@ -87,6 +87,7 @@
             ExpandedModeThresholdWidth="1058"
             IsPaneOpen="{x:Bind ViewModel.IsPaneOpen, Mode=TwoWay}"
             IsSettingsVisible="False"
+            ItemInvoked="NavView_ItemInvoked"
             IsTitleBarAutoPaddingEnabled="False"
             OpenPaneLength="264"
             PaneClosing="NavView_OnPaneClosing"

@@ -88,6 +88,9 @@ public sealed partial class MusicPage : Page, IContentFrame
         ContentFrame.GoBack();
     }
 
+    /// <summary>Scrolls the open tab back to its top.</summary>
+    public void ReturnToTop() => ScrollHelper.ScrollToTop(ContentFrame);
+
     public void NavigateContent(Type pageType, object? parameter)
     {
         ContentFrame.Navigate(pageType, parameter);
