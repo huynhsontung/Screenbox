@@ -48,7 +48,7 @@
 
         <!--  Online metadata is off: nothing to search with.  -->
         <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsMetadataOff}">
-            <TextBlock FontWeight="SemiBold" Text="{x:Bind strings:Resources.FindMatchMetadataOffHeader}" />
+            <TextBlock FontWeight="SemiBold" Text="{x:Bind OffHeader}" />
             <TextBlock Text="{x:Bind strings:Resources.FindMatchMetadataOff}" TextWrapping="Wrap" />
             <Button Click="OpenSettings_OnClick" Content="{x:Bind strings:Resources.OpenSettings}" />
         </StackPanel>

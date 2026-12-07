@@ -19,7 +19,7 @@ public sealed class FindMatchViewModelTests
     {
         var db = new DatabaseService(NullLogger<DatabaseService>.Instance) { DbFolderPath = directory };
         await db.InitializeAsync();
-        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = metadataEnabled };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = metadataEnabled, MetadataUseAniList = true };
         var coordinator = new MetadataScrapeCoordinator(new FakeMetadataProviderFactory(new FakeMetadataProvider("anilist", results)),
             settings, db, new FakeArtworkService(), NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
         return (new FindMatchViewModel(coordinator, db, settings), coordinator, db);
@@ -81,5 +81,24 @@ public sealed class FindMatchViewModelTests
         await Assert.That(off.IsMetadataOff).IsTrue();
         await Assert.That(off.Results.Count).IsEqualTo(0);
         await Assert.That(off.HasNoMatches).IsFalse();
+    }
+
+    [Test]
+    public async Task MetadataOnWithNoSourceTicked_SearchesNothing()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var db = new DatabaseService(NullLogger<DatabaseService>.Instance) { DbFolderPath = fixture.DirectoryPath };
+        await db.InitializeAsync();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
+        var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Lantern Hours", null, null, null)]);
+        var coordinator = new MetadataScrapeCoordinator(new FakeMetadataProviderFactory(provider), settings, db,
+            new FakeArtworkService(), NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
+        var vm = new FindMatchViewModel(coordinator, db, settings);
+
+        await vm.LoadAsync(Folder, "Season 2");
+
+        await Assert.That(vm.IsMetadataOff).IsTrue();
+        await Assert.That(vm.HasNoSources).IsTrue();
+        await Assert.That(provider.CallCount).IsEqualTo(0);
     }
 }

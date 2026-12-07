@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -288,12 +289,16 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         const int MaxResults = 8;
         if (!_librarySettings.MetadataEnabled || string.IsNullOrWhiteSpace(query)) return [];
 
+        // All at once, so the user waits for the slowest source rather than every source in turn.
+        IReadOnlyList<IMetadataProvider> providers = _providerFactory.GetEnabledProviders();
+        IReadOnlyList<MetadataMatch>[] results = await Task.WhenAll(providers.Select(p => p.SearchAsync(query.Trim(), ct)));
+
         List<FoundMatch> found = [];
-        foreach (IMetadataProvider provider in _providerFactory.GetEnabledProviders())
+        for (int i = 0; i < providers.Count; i++)
         {
-            foreach (MetadataMatch match in await provider.SearchAsync(query.Trim(), ct))
+            foreach (MetadataMatch match in results[i])
             {
-                found.Add(new FoundMatch(match, provider.Name));
+                found.Add(new FoundMatch(match, providers[i].Name));
                 if (found.Count == MaxResults) return found;
             }
         }

@@ -1707,7 +1707,10 @@
     <value>Online metadata is off</value>
   </data>
   <data name="FindMatchMetadataOff" xml:space="preserve">
-    <value>Nothing is searched until you turn it on in Settings.</value>
+    <value>Nothing is searched until you turn it on and tick a source in Settings.</value>
+  </data>
+  <data name="FindMatchNoSourcesHeader" xml:space="preserve">
+    <value>No source is ticked</value>
   </data>
   <data name="OpenSettings" xml:space="preserve">
     <value>Open Settings</value>

@@ -46,7 +46,11 @@ public sealed partial class FindMatchViewModel : ObservableObject
 
     public bool HasChoice => Selected is not null;
 
-    public bool IsMetadataOff => !_settings.MetadataEnabled;
+    /// <summary>Whether there is nothing to search with: online metadata is off, or no source is ticked.</summary>
+    public bool IsMetadataOff => !_settings.MetadataEnabled || Sources.Count == 0;
+
+    /// <summary>Whether online metadata is on but no source is ticked, which is how it starts.</summary>
+    public bool HasNoSources => _settings.MetadataEnabled && Sources.Count == 0;
 
     /// <summary>The ids of the sources ticked in Settings, in the order they are searched.</summary>
     public IReadOnlyList<string> Sources

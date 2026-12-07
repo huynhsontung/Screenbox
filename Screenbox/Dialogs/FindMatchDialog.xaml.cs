@@ -30,6 +30,8 @@ public sealed partial class FindMatchDialog : ContentDialog
 
     private bool IsMetadataOn => !ViewModel.IsMetadataOff;
 
+    private string OffHeader => ViewModel.HasNoSources ? Strings.Resources.FindMatchNoSourcesHeader : Strings.Resources.FindMatchMetadataOffHeader;
+
     private string SourceNames => JoinNames(ViewModel.Sources.Select(ProviderName).ToList());
 
     private string SourcesText => Strings.Resources.FindMatchSources(SourceNames);
