@@ -12,6 +12,8 @@ on:
 
 jobs:
   winget-submission:
+    # Forks must never update upstream's WinGet package.
+    if: github.repository == 'huynhsontung/Screenbox'
     runs-on: windows-latest
     permissions:
       contents: read
