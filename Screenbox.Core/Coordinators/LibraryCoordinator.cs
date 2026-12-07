@@ -219,7 +219,9 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator,
         if (SystemInformation.IsKnownFolderRequestAccessSupported)
         {
             var result = await KnownFolders.RequestAccessAsync(KnownFolderId.MusicLibrary);
-            hasAccess = result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+            hasAccess = result == KnownFoldersAccessStatus.Allowed ||
+                        (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                         result == KnownFoldersAccessStatus.AllowedPerAppFolder);
         }
 
         if (_musicQuery is null && hasAccess)
@@ -246,7 +248,9 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator,
         if (SystemInformation.IsKnownFolderRequestAccessSupported)
         {
             var result = await KnownFolders.RequestAccessAsync(KnownFolderId.VideosLibrary);
-            hasAccess = result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+            hasAccess = result == KnownFoldersAccessStatus.Allowed ||
+                        (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                         result == KnownFoldersAccessStatus.AllowedPerAppFolder);
         }
 
         if (_videosQuery is null && hasAccess)

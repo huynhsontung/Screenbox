@@ -244,7 +244,7 @@ Screenbox implements a comprehensive service-oriented architecture using [Micros
 - **`ISystemMediaTransportControlsService`**: Windows media key integration
 
 **Persistence Services**
-- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. Routine schema changes migrate the durable tables in place; a database that cannot be opened at all is still recovered by deleting and recreating the file, which does lose the durable tables (see [SQLite Database Schema](#sqlite-database-schema)). Registered as a singleton and initialized early at app startup.
+- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. Routine schema changes migrate the durable tables in place. Only true corruption (`SQLITE_CORRUPT`/`SQLITE_NOTADB`) triggers recovery: playlists are salvaged, the damaged file is kept as `screenbox.db.corrupt`, and a new file is created, so the other durable tables start empty (see [SQLite Database Schema](#sqlite-database-schema)). Registered as a singleton and initialized early at app startup.
 - **`IPlaybackProgressTracker`**: Tracks and persists the playback progress for each media item, enabling resume-from-position functionality. Handles the `SuspendingMessage` to flush state to the database on app suspension.
 
 **System Integration Services**
@@ -270,7 +270,7 @@ Available contexts:
 - **`LibraryContext`**: Holds library state including the `StorageLibrary` handles (`MusicStorageLibrary`, `VideosStorageLibrary`), loading flags, and the current `MusicLibrary` and `VideosLibrary` container objects. Written atomically by `LibraryCoordinator` after each fetch batch or on completion.
 - **`PlaylistsContext`**: Holds the application-wide collection of user playlists
 - **`RecentContext`**: Holds the application-wide snapshot of recent media items (`IReadOnlyList<IRecentItem>`, capped at `MaxRecentItems = 100`, with `[NotifyPropertyChangedRecipients]`). Written atomically by `RecentMediaCoordinator`; observed and synced via `SyncItems()` in `HomePageViewModel`.
-- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<MediaViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
+- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<QueueItemViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
 
 #### Stateful Coordinators
 
@@ -347,7 +347,7 @@ All media-library state is stored in `screenbox.db` (SQLite, `LocalFolder`). Mos
 **Durability in practice.** `folder_metadata` stores work the user did by hand — renaming a folder for display, picking a poster image — that exists nowhere else on disk. Losing a row is permanent data loss, not a cache miss.
 
 - *What protects it*: schema drift on `folder_metadata` is migrated, never dropped. Missing columns are added with `ALTER TABLE ... ADD COLUMN`; drift that additive migration cannot express rebuilds the table by copying the existing rows into the new shape. The column list in `DatabaseService.Schema.cs` drives both the CREATE and the ALTER statements, so the two cannot drift apart.
-- *What does not protect it*: `RecreateDatabaseFile` deletes the whole database file when initialization fails with a `SqliteException` or `IOException`. It is the app's long-standing corruption recovery and it takes the durable tables with it. There is no backup or export. Note that `playlists` and `playlist_items` are labelled durable but their own drift handlers still drop and recreate them; only `folder_metadata` migrates today.
+- *What does not protect it*: on true corruption (`SQLITE_CORRUPT` or `SQLITE_NOTADB`) during init, `RecoverCorruptDatabaseAsync` salvages the playlists, keeps the damaged file as `screenbox.db.corrupt` and creates a new one. The other durable tables are not salvaged: they start empty and survive only in the kept file. There is no backup or export.
 - *Eviction*: rows are keyed on absolute path, so a folder that is deleted, renamed or moved would otherwise leave its row and artwork file behind forever. `IArtworkService.PruneOrphanedArtworkAsync`, called after a video library cache write, deletes rows and artwork files for folders that have vanished from beneath a library root that is currently readable. Paths outside every scanned root, and paths under an offline drive or network share, are kept on purpose: there they cannot be told apart from data that is merely unplugged.
 
 ## 🏛️ Architecture Rules
@@ -375,6 +375,10 @@ The following table summarizes the allowed dependency directions between layers:
 - **Stateless services** (e.g., `LibraryService`, `CastService`): execute operations and **return data** to the caller. They do not own long-lived observable state, and must not read from or write to a `Context` directly. Results are returned as plain models (e.g., `MusicLibrary`) and applied to the context by the coordinator.
 - **Stateful coordinators** (e.g., `LibraryCoordinator`): own watchers/timers and manage subscriptions/lifetimes. Register as singletons and implement `IDisposable`.
 - **Stateful services** (e.g., `PlaybackProgressTracker`): own in-memory state but no platform subscriptions. Prefer a service interface; register as singletons.
+
+### Architecture Decision Records
+
+Cross-cutting, hard-to-reverse architectural decisions and their rejected alternatives are recorded as lightweight, immutable ADRs in [`docs/adr/`](adr/README.md). Consult the index before changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries).
 
 ## 🧰 Technology Stack
 

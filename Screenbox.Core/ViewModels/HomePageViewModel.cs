@@ -110,6 +110,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     private readonly IArtworkService _artworkService;
     private readonly IDatabaseService _databaseService;
     private readonly ISourceMetadataService _sourceMetadataService;
+    private readonly IMediaThumbnailService _thumbnailService;
     private readonly ILogger<HomePageViewModel> _logger;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _changeDebounceTimer;
@@ -131,6 +132,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         IArtworkService artworkService,
         IDatabaseService databaseService,
         ISourceMetadataService sourceMetadataService,
+        IMediaThumbnailService thumbnailService,
         ILogger<HomePageViewModel> logger,
         IMessenger? messenger = null)
         : base(messenger ?? WeakReferenceMessenger.Default)
@@ -148,6 +150,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         _artworkService = artworkService;
         _databaseService = databaseService;
         _sourceMetadataService = sourceMetadataService;
+        _thumbnailService = thumbnailService;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _changeDebounceTimer = _dispatcherQueue.CreateTimer();
@@ -333,7 +336,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             await SafeLoadDetailsAsync(media);
         }
 
-        StorageFile? file = media.Source is IFileMediaSource fileSource ? await fileSource.GetStorageFileAsync() : null;
+        StorageFile? file = media.Source is IFileMediaSource fileSource ? await _filesService.ResolveFileAsync(fileSource) : null;
         string fileName = file?.Name ?? media.Name;
 
         // Music has no series or episodes: a track named "Artist - 03" is not episode 3 of anything.
@@ -377,7 +380,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         }
         else
         {
-            hero.Wash = await TryCreateWashAsync(media.GetThumbnailSourceAsync, media);
+            hero.Wash = await TryCreateWashAsync(() => _thumbnailService.GetThumbnailStreamAsync(media.Source), media);
         }
 
         return hero;

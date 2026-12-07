@@ -77,21 +77,22 @@ public sealed partial class StorageItemViewModel : ObservableObject
     private bool _folderStatsLoaded;
 
     [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public StorageItemViewModel(IFilesService filesService,
+    public StorageItemViewModel(
+        IFilesService filesService,
+        ISourceMetadataService sourceMetadataService,
         MediaViewModelFactory mediaFactory,
         ILogger<StorageItemViewModel> logger,
         IStorageItem storageItem,
         IArtworkService artworkService,
         IDatabaseService databaseService,
-        IFolderStatsService folderStatsService,
-        ISourceMetadataService sourceMetadataService)
+        IFolderStatsService folderStatsService)
     {
         _filesService = filesService;
+        _sourceMetadataService = sourceMetadataService;
         _logger = logger;
         _artworkService = artworkService;
         _databaseService = databaseService;
         _folderStatsService = folderStatsService;
-        _sourceMetadataService = sourceMetadataService;
         StorageItem = storageItem;
         CaptionText = string.Empty;
         DateCreated = storageItem.DateCreated;
@@ -130,29 +131,22 @@ public sealed partial class StorageItemViewModel : ObservableObject
                 case StorageFolder folder when !string.IsNullOrEmpty(folder.Path):
                     ItemCount = await _filesService.GetSupportedItemCountAsync(folder);
                     break;
-                case StorageFile file:
-                    if (!string.IsNullOrEmpty(Media?.Caption))
+                case StorageFile when Media is not null:
+                    if (!string.IsNullOrEmpty(Media.Caption))
                     {
-                        CaptionText = Media?.Caption ?? string.Empty;
+                        CaptionText = Media.Caption;
                     }
                     else
                     {
-                        string[] additionalPropertyKeys =
-                        {
-                            SystemProperties.Music.Artist,
-                            SystemProperties.Media.Duration
-                        };
+                        (string? artist, TimeSpan duration) =
+                            await _sourceMetadataService.GetSummaryPropertiesAsync(Media.Source);
 
-                        IDictionary<string, object> additionalProperties =
-                            await file.Properties.RetrievePropertiesAsync(additionalPropertyKeys);
-
-                        if (additionalProperties[SystemProperties.Music.Artist] is string[] { Length: > 0 } contributingArtists)
+                        if (!string.IsNullOrEmpty(artist))
                         {
-                            CaptionText = string.Join(", ", contributingArtists);
+                            CaptionText = artist;
                         }
-                        else if (additionalProperties[SystemProperties.Media.Duration] is ulong ticks and > 0)
+                        else if (duration > TimeSpan.Zero)
                         {
-                            TimeSpan duration = TimeSpan.FromTicks((long)ticks);
                             CaptionText = Humanizer.ToDuration(duration);
                         }
                     }

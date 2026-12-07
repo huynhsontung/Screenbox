@@ -38,27 +38,26 @@
   </PropertyGroup>
   
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Uwp.Animations" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.Uwp.Behaviors" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.Uwp.Controls.Primitives" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.Uwp.Controls.SettingsControls" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.Uwp.Converters" Version="8.2.251219" />
-    <PackageReference Include="CommunityToolkit.Uwp.Extensions" Version="8.2.251219" />
-    <PackageReference Include="LibVLC.UWP" Version="3.0.23-2608082208" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.13" />
-    <PackageReference Include="Microsoft.UI.Xaml" Version="2.8.7" />
-    <PackageReference Include="Microsoft.Xaml.Behaviors.Uwp.Managed" Version="3.0.1" />
-    <PackageReference Include="Sentry.Extensions.Logging" Version="6.12.1" />
-    <PackageReference Include="ReswPlus" Version="0.5.0" />
+    <PackageReference Include="CommunityToolkit.Uwp.Animations" />
+    <PackageReference Include="CommunityToolkit.Uwp.Behaviors" />
+    <PackageReference Include="CommunityToolkit.Uwp.Controls.Primitives" />
+    <PackageReference Include="CommunityToolkit.Uwp.Controls.SettingsControls" />
+    <PackageReference Include="CommunityToolkit.Uwp.Converters" />
+    <PackageReference Include="CommunityToolkit.Uwp.Extensions" />
+    <PackageReference Include="LibVLC.UWP" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+    <PackageReference Include="Microsoft.UI.Xaml" />
+    <PackageReference Include="Microsoft.Windows.CsWinRT" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Uwp.Managed" />
+    <PackageReference Include="ReswPlus" />
+    <PackageReference Include="Sentry.Extensions.Logging" />
   </ItemGroup>
 
   <ItemGroup Label="Localization">
     <PRIResource Include="**\*.resw" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
     <!-- Pending translations are explicitly removed. Remove the language below when a translation is complete. -->
     <PRIResource Remove="Strings\af-ZA\*.resw" />
-    <PRIResource Remove="Strings\ca-ES\*.resw" />
-    <PRIResource Remove="Strings\cs-CZ\*.resw" />
     <PRIResource Remove="Strings\da-DK\*.resw" />
     <PRIResource Remove="Strings\fa-IR\*.resw" />
     <PRIResource Remove="Strings\no-NO\*.resw" />

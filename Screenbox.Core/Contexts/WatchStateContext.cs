@@ -61,7 +61,20 @@ public sealed partial class WatchStateContext : ObservableObject
     /// Resolves a stored location to a file. A seam for tests only: they need a lookup that
     /// completes genuinely asynchronously, which a local temp file does not reliably do.
     /// </summary>
-    internal Func<string, Task<StorageFile?>> ResolveFileAsync { get; init; } = FilesHelpers.TryGetFileFromPathAsync;
+    internal Func<string, Task<StorageFile?>> ResolveFileAsync { get; init; } = TryGetFileFromPathAsync;
+
+    /// <summary>A file that has gone, moved or can no longer be read just drops off the shelf.</summary>
+    private static async Task<StorageFile?> TryGetFileFromPathAsync(string path)
+    {
+        try
+        {
+            return await StorageFile.GetFileFromPathAsync(path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     public WatchStateContext(
         IWatchStateService watchStateService,

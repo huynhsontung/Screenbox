@@ -15,11 +15,16 @@ public sealed class PlaylistService : IPlaylistService
 {
     private readonly IDatabaseService _databaseService;
     private readonly IQueueService _queueService;
+    private readonly IPlaylistThumbnailService _thumbnailService;
 
-    public PlaylistService(IDatabaseService databaseService, IQueueService queueService)
+    public PlaylistService(
+        IDatabaseService databaseService,
+        IQueueService queueService,
+        IPlaylistThumbnailService thumbnailService)
     {
         _databaseService = databaseService;
         _queueService = queueService;
+        _thumbnailService = thumbnailService;
     }
 
     /// <summary>
@@ -52,6 +57,7 @@ public sealed class PlaylistService : IPlaylistService
     public async Task DeletePlaylistAsync(string id)
     {
         await _databaseService.DeletePlaylistAsync(id);
+        await _thumbnailService.DeleteThumbnailAsync(id);
     }
 
     /// <summary>

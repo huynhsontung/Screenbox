@@ -52,8 +52,8 @@ public partial class TestMediaPlayer : IMediaPlayer
     public IPlaybackItem? PlaybackItem { get; set; }
 
     public void Close() { }
-    public void Play() => PlaybackState = MediaPlaybackState.Playing;
-    public void Pause() => PlaybackState = MediaPlaybackState.Paused;
+    public virtual void Play() => PlaybackState = MediaPlaybackState.Playing;
+    public virtual void Pause() => PlaybackState = MediaPlaybackState.Paused;
     public void StepForwardOneFrame() { }
     public void StepBackwardOneFrame() { }
     public void AddSubtitle(IStorageFile file, bool select = true) { }

@@ -111,7 +111,8 @@
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
             PlayCommand="{x:Bind PlayCommand}"
             PlayCommandParameter="{x:Bind}"
-            ThumbnailHeight="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemThumbnailHeight')}">
+            ThumbnailHeight="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemThumbnailHeight')}"
+            ThumbnailSource="{x:Bind Thumbnail, Mode=OneWay}">
             <controls:CommonGridViewItem.PlaceholderIconSource>
                 <FontIconSource
                     FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"

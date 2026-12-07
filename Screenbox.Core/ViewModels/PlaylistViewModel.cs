@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,6 +18,7 @@ using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.System;
+using Windows.UI.Xaml.Media.Imaging;
 
 namespace Screenbox.Core.ViewModels;
 
@@ -24,6 +26,8 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     IRecentItem,
     IRecipient<QueuePlaybackStateChangedMessage>
 {
+    private const int ThumbnailDecodePixelHeight = 300;
+
     public ObservableCollection<PlaylistItemViewModel> Items { get; } = new();
 
     public double ItemsCount => Items.Count;    // For binding
@@ -31,7 +35,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     [ObservableProperty] public partial string Name { get; set; } = string.Empty;
     [ObservableProperty] public partial bool IsPlaying { get; set; }
     [ObservableProperty] public partial bool IsQueueActive { get; set; }
-    [ObservableProperty] public partial object? Thumbnail { get; set; }
+    [ObservableProperty] public partial BitmapImage? Thumbnail { get; set; }
     [ObservableProperty] public partial DateTimeOffset LastUpdated { get; set; } = DateTimeOffset.Now;
 
     public string Id => _id.ToString();
@@ -40,32 +44,43 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
 
     private Guid _id = Guid.NewGuid();
 
+    private bool _isLoading;
+    private int _thumbnailVersion;
+    private CancellationTokenSource? _thumbnailCts;
+    private Task? _activeThumbnailTask;
+
     private readonly IPlaylistService _playlistService;
+    private readonly IPlaylistThumbnailService _thumbnailService;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _playlistSaveTimer;
+    private readonly DispatcherQueueTimer _collageTimer;
     private readonly ILogger<PlaylistViewModel> _logger;
 
     public PlaylistViewModel(
         IPlaylistService playlistService,
+        IPlaylistThumbnailService thumbnailService,
         MediaViewModelFactory mediaFactory,
         ILogger<PlaylistViewModel> logger)
-        : this(playlistService, mediaFactory, logger, WeakReferenceMessenger.Default)
+        : this(playlistService, thumbnailService, mediaFactory, logger, WeakReferenceMessenger.Default)
     {
     }
 
     public PlaylistViewModel(
         IPlaylistService playlistService,
+        IPlaylistThumbnailService thumbnailService,
         MediaViewModelFactory mediaFactory,
         ILogger<PlaylistViewModel> logger,
         IMessenger messenger)
         : base(messenger)
     {
         _playlistService = playlistService;
+        _thumbnailService = thumbnailService;
         _mediaFactory = mediaFactory;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _playlistSaveTimer = _dispatcherQueue.CreateTimer();
+        _collageTimer = _dispatcherQueue.CreateTimer();
 
         Items.CollectionChanged += Items_CollectionChanged;
 
@@ -81,6 +96,9 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         PlayNextCommand.NotifyCanExecuteChanged();
         AddToQueueCommand.NotifyCanExecuteChanged();
 
+        if (_isLoading)
+            return;
+
         _playlistSaveTimer.Debounce(async () =>
         {
             // Ensures the playlist is up to date when items are reordered.
@@ -93,6 +111,34 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
                 _logger.LogError(ex, "Failed to persist playlist '{PlaylistId}'.", Id);
             }
         }, TimeSpan.FromMilliseconds(50));
+
+        if (ShouldRefreshThumbnail(e))
+        {
+            _collageTimer.Debounce(async () =>
+            {
+                await RefreshThumbnailAsync();
+            }, TimeSpan.FromMilliseconds(50));
+        }
+    }
+
+    private bool ShouldRefreshThumbnail(NotifyCollectionChangedEventArgs e)
+    {
+        if (Items.Count == 0)
+            return true;
+
+        if (Thumbnail is null && e.Action == NotifyCollectionChangedAction.Add)
+            return true;
+
+        const int scanCount = PlaylistThumbnailService.MaxScanCount;
+        return e.Action switch
+        {
+            NotifyCollectionChangedAction.Add => e.NewStartingIndex < scanCount,
+            NotifyCollectionChangedAction.Remove => e.OldStartingIndex < scanCount,
+            NotifyCollectionChangedAction.Replace or NotifyCollectionChangedAction.Move =>
+                e.NewStartingIndex < scanCount || e.OldStartingIndex < scanCount,
+            NotifyCollectionChangedAction.Reset => true,
+            _ => false
+        };
     }
 
     public QueueSession ToQueueSession()
@@ -115,6 +161,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         if (!Guid.TryParse(persistentPlaylist.Id, out _id)) return;
         Name = persistentPlaylist.DisplayName;
         LastUpdated = persistentPlaylist.LastUpdated;
+        _isLoading = true;
         Items.Clear();
 
         RefreshPlaybackState();
@@ -130,6 +177,63 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
                 Items.Add(new PlaylistItemViewModel(vm));
             }
             catch { }
+        }
+        _isLoading = false;
+    }
+
+    /// <summary>
+    /// Loads the playlist thumbnail from cache, generating and caching a collage if no saved thumbnail exists.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous load operation.</returns>
+    public Task LoadThumbnailAsync()
+    {
+        if (Thumbnail is not null)
+            return Task.CompletedTask;
+
+        if (_activeThumbnailTask is { IsCompleted: false } existingTask)
+            return existingTask;
+
+        Task loadTask = LoadThumbnailCoreAsync();
+        _activeThumbnailTask = loadTask;
+
+        return loadTask;
+    }
+
+    private async Task LoadThumbnailCoreAsync()
+    {
+        (int version, CancellationToken ct) = BeginThumbnailOperation();
+        try
+        {
+            // Check cache even when Items is empty so recent-playlist placeholders on HomePage display cached art.
+            byte[]? cachedBytes = await _thumbnailService.ReadThumbnailAsync(Id, ct);
+            if (version != _thumbnailVersion || ct.IsCancellationRequested)
+                return;
+
+            if (cachedBytes is not null)
+            {
+                ApplyThumbnailResult applyResult = await TryApplyThumbnailBytesAsync(cachedBytes, version, ct);
+                if (applyResult is ApplyThumbnailResult.Applied or ApplyThumbnailResult.Superseded)
+                    return;
+
+                if (version != _thumbnailVersion || ct.IsCancellationRequested)
+                    return;
+
+                // Cached file is corrupt or unreadable; remove it and fall through to regeneration.
+                await _thumbnailService.DeleteThumbnailAsync(Id);
+            }
+
+            if (Items.Count == 0 || version != _thumbnailVersion || ct.IsCancellationRequested)
+                return;
+
+            await GenerateThumbnailCoreAsync(version, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer update.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load thumbnail for playlist {PlaylistId}.", Id);
         }
     }
 
@@ -227,6 +331,137 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
 
         //await SaveAsync();
         Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistItemsAdded, title: Name, numericValue: items.Count));
+    }
+
+    /// <summary>
+    /// Rebuilds and caches the playlist thumbnail collage from the current <see cref="Items"/>,
+    /// or deletes the cached thumbnail when the playlist has no items or readable artwork.
+    /// </summary>
+    /// <returns>A task that represents the asynchronous refresh operation.</returns>
+    public Task RefreshThumbnailAsync()
+    {
+        Task refreshTask = RefreshThumbnailCoreAsync();
+        _activeThumbnailTask = refreshTask;
+
+        return refreshTask;
+    }
+
+    private async Task RefreshThumbnailCoreAsync()
+    {
+        (int version, CancellationToken ct) = BeginThumbnailOperation();
+
+        if (Items.Count == 0)
+        {
+            Thumbnail = null;
+            await _thumbnailService.DeleteThumbnailAsync(Id);
+            return;
+        }
+
+        try
+        {
+            await GenerateThumbnailCoreAsync(version, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer update.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to update thumbnail for playlist {PlaylistId}.", Id);
+        }
+    }
+
+    private (int Version, CancellationToken Token) BeginThumbnailOperation()
+    {
+        _thumbnailCts?.Cancel();
+        _thumbnailCts?.Dispose();
+
+        CancellationTokenSource cts = new();
+        _thumbnailCts = cts;
+        int version = ++_thumbnailVersion;
+
+        return (version, cts.Token);
+    }
+
+    private async Task GenerateThumbnailCoreAsync(int version, CancellationToken cancellationToken)
+    {
+        PlaylistThumbnailItem[] itemsSnapshot = Items
+            .Take(PlaylistThumbnailService.MaxScanCount)
+            .Select(item => ToThumbnailItem(item.Media))
+            .ToArray();
+        byte[]? encodedBytes = await _thumbnailService.BuildAndCacheThumbnailAsync(Id, itemsSnapshot, cancellationToken);
+        if (version != _thumbnailVersion || cancellationToken.IsCancellationRequested)
+            return;
+
+        if (encodedBytes is null)
+        {
+            Thumbnail = null;
+            return;
+        }
+
+        await TryApplyThumbnailBytesAsync(encodedBytes, version, cancellationToken);
+    }
+
+    private static PlaylistThumbnailItem ToThumbnailItem(MediaViewModel media)
+    {
+        string? groupKey = null;
+        if (media.MediaType == MediaPlaybackType.Music)
+        {
+            if (media.Album is not null && !string.IsNullOrWhiteSpace(media.Album.Name))
+            {
+                groupKey = "album:" + media.Album.AlbumKey;
+            }
+            else if (!string.IsNullOrWhiteSpace(media.MediaInfo.MusicProperties.Album))
+            {
+                groupKey = "album:" + AlbumViewModelFactory.GetAlbumKey(
+                    media.MediaInfo.MusicProperties.Album,
+                    media.MediaInfo.MusicProperties.AlbumArtist);
+            }
+        }
+
+        return new PlaylistThumbnailItem(media.Source, groupKey);
+    }
+
+    private enum ApplyThumbnailResult
+    {
+        Applied,
+        Superseded,
+        Failed
+    }
+
+    private async Task<ApplyThumbnailResult> TryApplyThumbnailBytesAsync(
+        byte[] imageBytes,
+        int version,
+        CancellationToken cancellationToken)
+    {
+        if (version != _thumbnailVersion || cancellationToken.IsCancellationRequested)
+            return ApplyThumbnailResult.Superseded;
+
+        try
+        {
+            BitmapImage bitmapImage = new()
+            {
+                DecodePixelType = DecodePixelType.Logical,
+                DecodePixelHeight = ThumbnailDecodePixelHeight
+            };
+
+            using MemoryStream memoryStream = new(imageBytes);
+            await bitmapImage.SetSourceAsync(memoryStream.AsRandomAccessStream());
+
+            if (version != _thumbnailVersion || cancellationToken.IsCancellationRequested)
+                return ApplyThumbnailResult.Superseded;
+
+            Thumbnail = bitmapImage;
+            return ApplyThumbnailResult.Applied;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (version != _thumbnailVersion || cancellationToken.IsCancellationRequested)
+                return ApplyThumbnailResult.Superseded;
+
+            _logger.LogWarning(ex, "Failed to decode cached thumbnail for playlist {PlaylistId}.", Id);
+            return ApplyThumbnailResult.Failed;
+        }
     }
 
     private PlaylistRecordDto ToPersistentPlaylist()

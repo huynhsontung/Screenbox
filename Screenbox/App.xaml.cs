@@ -182,15 +182,12 @@ sealed partial class App : Application
 #endif
             builder.AddSentry(options =>
             {
-                ConfigureSentryOptions(options);
-                options.InitializeSdk = false;
                 options.MinimumEventLevel = Microsoft.Extensions.Logging.LogLevel.Error;
                 options.MinimumBreadcrumbLevel = Microsoft.Extensions.Logging.LogLevel.Information;
             });
         });
 
         // Services
-        services.AddSingleton<IVlcDialogService, VlcDialogService>();
         services.AddSingleton<INavigationService, NavigationService>(_ => new NavigationService(
             new KeyValuePair<Type, Type>(typeof(HomePageViewModel), typeof(HomePage)),
             new KeyValuePair<Type, Type>(typeof(PlaylistsPageViewModel), typeof(PlaylistsPage)),

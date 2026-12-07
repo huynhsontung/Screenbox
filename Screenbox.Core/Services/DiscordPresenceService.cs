@@ -52,6 +52,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     private readonly LibraryContext _libraryContext;
     private readonly PlayerContext _playerContext;
     private readonly PlayQueueContext _playQueueContext;
+    private readonly IFilesService _filesService;
     private readonly DiscordActivityLabels _labels;
     private readonly ILogger<DiscordPresenceService> _logger;
     private readonly IMessenger _messenger = WeakReferenceMessenger.Default;
@@ -85,8 +86,10 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
         PlayerContext playerContext,
         PlayQueueContext playQueueContext,
         DiscordActivityLabels labels,
+        IFilesService filesService,
         ILogger<DiscordPresenceService> logger)
     {
+        _filesService = filesService;
         _settings = settings;
         _librarySettings = librarySettings;
         _database = database;
@@ -280,7 +283,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     private async Task<DiscordMediaSource?> DescribeAsync(MediaViewModel item)
     {
-        StorageFile? file = item.Source is IFileMediaSource fileSource ? await fileSource.GetStorageFileAsync() : null;
+        StorageFile? file = item.Source is IFileMediaSource fileSource ? await _filesService.ResolveFileAsync(fileSource) : null;
 
         // Music is named by its file alone, so its folders are not read.
         if (item.MediaType == MediaPlaybackType.Music)

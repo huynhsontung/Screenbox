@@ -1,25 +1,31 @@
-# Agent Instructions & Guidelines
+# Agent Instructions
 
-This repository maintains its canonical AI agent instructions and coding guidelines under `.github/`. All AI assistants (Antigravity, GitHub Copilot, and other agentic tools) must adhere to these instructions.
+Canonical coding guidelines live under `.github/`. Follow the rules below and read the linked files when working in their scope.
 
-## 📋 General Guidelines & Workflows
+## General Workflows
 
-Refer to [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for:
-- **Git & PR Workflows**: Conventional Commits standard, PR title conventions, issue linking, descriptive change summaries (context, motivation, impact), and mandatory `--body-file` usage for GitHub CLI (`gh`) commands on Windows.
-- **Build & Test Workflows**: MSBuild commands (Visual Studio 2026 / version 18) for `Screenbox` and `Screenbox.Core` (never `dotnet build`), and `dotnet run` for running `Screenbox.Core.Tests`.
-- **Persistence Boundaries**: Ephemeral SQLite cache data (`library_folders`, `media_records`, `playback_progress`) vs. durable user data (`playlists`, `playlist_items`), and per-table database recovery rules.
+Read [`.github/copilot-instructions.md`](.github/copilot-instructions.md) for git, build, test, and persistence workflows:
+- **Git & PRs**: Use Conventional Commits for commits and PR titles, link related issues, and explain context/motivation/impact. On Windows, always pass `--body-file` (or `-F`) to `gh` CLI instead of inline `--body`.
+- **Build & Test**: Always use Visual Studio 2026 (v18) MSBuild for `Screenbox` and `Screenbox.Core` (never `dotnet build`). Run unit tests with `dotnet run --project Screenbox.Core.Tests/Screenbox.Core.Tests.csproj`.
+- **Persistence Boundaries**: `library_folders`, `media_records`, `playback_progress`, and `recent_entries` are rebuildable caches; `playlists` and `playlist_items` are durable user data and must be preserved across schema changes and recovery.
 
-## 💻 C# and .NET 9+ Development
+## C# and .NET (`**/*.cs`)
 
-When viewing, writing, or modifying C# code (`**/*.cs`), strictly follow [`.github/instructions/dotnet-uwp.instructions.md`](.github/instructions/dotnet-uwp.instructions.md) for:
-- **Language & Formatting**: C# 14 features, nullable reference types (`is null` / `is not null`), `.editorconfig` formatting, and XML doc comments.
-- **Architecture Layers**: Separation of Views, ViewModels, Contexts (observable state holders), Coordinators (stateful resource managers), and Services (stateless business logic).
-- **MVVM Patterns**: CommunityToolkit.Mvvm `ObservableObject`, `ObservableRecipient`, `[ObservableProperty]`, `[RelayCommand]`, and `Messenger`.
-- **Testing Constraints**: Mandatory `UWP Unit Test App` runner for XAML-dependent tests with `[UITestMethod]` vs `[TestMethod]`.
+Read [`.github/instructions/dotnet-uwp.instructions.md`](.github/instructions/dotnet-uwp.instructions.md) before editing C# files:
+- **Language & Style**: C# 14, nullable reference types (`is null` / `is not null`), `.editorconfig` formatting, and XML doc comments.
+- **Layers**: Separate Views, ViewModels, Contexts (observable state holders), Coordinators (stateful resource managers), and Services (stateless business logic).
+- **MVVM**: Use CommunityToolkit.Mvvm (`ObservableObject`, `ObservableRecipient`, `[ObservableProperty]`, `[RelayCommand]`, `IMessenger`).
+- **Tests**: XAML-dependent tests require `[UITestMethod]` in the UWP Unit Test App; non-UI tests belong in `Screenbox.Core.Tests` (`[TestMethod]`).
 
-## 🎨 XAML & UI Development
+## XAML and UI (`**/*.xaml`)
 
-When viewing, writing, or modifying XAML markup (`**/*.xaml`), strictly follow [`.github/instructions/uwp-xaml.instructions.md`](.github/instructions/uwp-xaml.instructions.md) for:
-- **Data Binding**: Compiled bindings (`{x:Bind}`), explicit modes (`OneWay`, `TwoWay`, `OneTime`), `x:DataType` on templates, and fallback handling.
-- **Localization**: ReswPlus strongly-typed strings in `Screenbox/Strings/en-US/`, with strict View-layer-only string access (never from ViewModels).
-- **Accessibility & Theming**: WCAG contrast, `AutomationProperties`, `{ThemeResource}` vs `{StaticResource}`, and UI collection virtualization (`ListView`/`GridView`, `ISupportIncrementalLoading`).
+Read [`.github/instructions/uwp-xaml.instructions.md`](.github/instructions/uwp-xaml.instructions.md) before editing XAML files:
+- **Binding**: Prefer compiled bindings (`{x:Bind}`) with explicit `Mode` (`OneWay`, `TwoWay`, `OneTime`) and `x:DataType` on templates.
+- **Localization**: Use ReswPlus strongly-typed strings in `Screenbox/Strings/en-US/` from the View layer only (never from ViewModels).
+- **Accessibility & UI**: Enforce WCAG contrast, `AutomationProperties`, `{ThemeResource}` vs. `{StaticResource}`, and collection virtualization (`ListView`/`GridView`, `ISupportIncrementalLoading`).
+
+## Architecture and ADRs
+
+- **Project Overview**: Read [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) for solution layout, layer dependency rules, and subsystem ownership.
+- **Architecture Decision Records**: Before changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries), read [`docs/adr/README.md`](docs/adr/README.md).
+- **New or Superseded Decisions**: When a PR introduces a hard-to-reverse architectural invariant or contradicts an existing ADR, prompt the developer to decide whether to draft or supersede an ADR using [`docs/adr/template.md`](docs/adr/template.md).

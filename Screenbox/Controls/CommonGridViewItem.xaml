@@ -21,7 +21,10 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Padding="4" RowSpacing="4">
+    <Grid
+        Padding="4"
+        Background="Transparent"
+        RowSpacing="4">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -39,6 +42,7 @@
             Background="{ThemeResource EmberSurfaceBrush}"
             CornerRadius="{x:Bind CornerRadius}"
             FlowDirection="LeftToRight"
+            IsHitTestVisible="False"
             SizeChanged="ArtClip_OnSizeChanged">
             <IconSourceElement
                 x:Name="PlaceholderIcon"

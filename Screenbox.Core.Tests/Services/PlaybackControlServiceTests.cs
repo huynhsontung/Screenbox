@@ -33,6 +33,19 @@ public class PlaybackControlServiceTests
     }
 
     [Test]
+    public async Task CanNext_NoCurrentItem_ReturnsFalse()
+    {
+        var item = CreateDummyMedia("song1");
+        var queue = new QueueSession(new List<MediaViewModel> { item })
+        {
+            NeighboringFilesQuery = CreateDummyQuery()
+        };
+
+        await Assert.That(_service.CanNext(queue, MediaPlaybackAutoRepeatMode.None)).IsFalse();
+        await Assert.That(_service.CanNext(queue, MediaPlaybackAutoRepeatMode.List)).IsFalse();
+    }
+
+    [Test]
     public async Task CanNext_SingleItem_RequiresNeighborOrListRepeat()
     {
         var item = CreateDummyMedia("song1");

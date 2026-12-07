@@ -108,7 +108,10 @@ public static class ServiceHelpers
         // Opt-in too. Constructing it subscribes to nothing; only turning it on starts the helper and follows playback.
         // Its DiscordActivityLabels come from the app, which owns the strings.
         services.AddSingleton<IDiscordPresenceService, DiscordPresenceService>();
+        services.AddSingleton<IPlaylistThumbnailService, PlaylistThumbnailService>();
         services.AddSingleton<ISourceMetadataService, StorageMetadataService>();
         services.AddSingleton<IPlaybackMetadataService, VlcMetadataService>();
+        services.AddSingleton<IMediaThumbnailService, MediaThumbnailService>();
+        services.AddSingleton<ISubtitleService, SubtitleService>();
     }
 }

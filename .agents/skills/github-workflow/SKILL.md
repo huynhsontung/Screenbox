@@ -72,9 +72,10 @@ gh issue create --title "bug: descriptive title" --body-file ./issue_body.md
 
 ## 3. Branching & Push Workflow
 
-1. Ensure changes are committed with conventional messages.
-2. Push branch to remote:
+1. **ADR Check (before opening a PR)**: Check whether the branch introduces a new cross-cutting architectural invariant or contradicts an existing ADR in [`docs/adr/README.md`](../../../docs/adr/README.md). If so, prompt the developer to decide whether to draft or supersede an ADR using the `adr` skill before or alongside the PR.
+2. Ensure changes are committed with conventional messages.
+3. Push branch to remote:
    ```pwsh
    git push -u origin <branch-name>
    ```
-3. Open pull request using `gh pr create --body-file <path>`.
+4. Open pull request using `gh pr create --body-file <path>`.

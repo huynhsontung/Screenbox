@@ -50,7 +50,7 @@ public sealed class SeekBarViewModelTests
         var service = new AsyncWatchStateService(inner) { Gate = gate.Task };
         var context = new WatchStateContext(
             service,
-            new MediaViewModelFactory(new MediaSourceFactory(), new LibraryContext()),
+            new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), new LibraryContext()),
             new FakeFolderStatsService(),
             NullLogger<WatchStateContext>.Instance);
 
@@ -116,7 +116,7 @@ public sealed class SeekBarViewModelTests
         var service = new WatchStateService(db, NullLogger<WatchStateService>.Instance);
         var context = new WatchStateContext(
             service,
-            new MediaViewModelFactory(new MediaSourceFactory(), new LibraryContext()),
+            new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), new LibraryContext()),
             new FakeFolderStatsService(),
             NullLogger<WatchStateContext>.Instance);
 

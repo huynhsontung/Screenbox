@@ -1,5 +1,6 @@
 using System.Text;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
@@ -46,7 +47,7 @@ public sealed class SubtitleResizeCoordinatorTests
     // same time cannot cancel the update this test is waiting for.
     private static SubtitleResizeCoordinator Coordinator(
         PlayerSettingsContext settings, FakeStore store, TimeSpan? delay = null, RecordingLogger? logger = null, IMessenger? messenger = null) =>
-        new(settings, store, new PlayerContext(), logger ?? new RecordingLogger(), delay ?? TimeSpan.Zero, messenger ?? new WeakReferenceMessenger());
+        new(settings, store, new FilesService(NullLogger<FilesService>.Instance), new PlayerContext(), logger ?? new RecordingLogger(), delay ?? TimeSpan.Zero, messenger ?? new WeakReferenceMessenger());
 
     // The coordinator reads the size from its own settings, so the message only has to name the setting.
     private static readonly PlayerSettingsContext MessageSource = new(new MemorySettingsStorage());

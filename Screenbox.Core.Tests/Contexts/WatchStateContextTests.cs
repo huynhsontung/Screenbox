@@ -28,7 +28,7 @@ public sealed class WatchStateContextTests
     }
 
     private static MediaViewModelFactory CreateMediaFactory() =>
-        new(new MediaSourceFactory(), new LibraryContext());
+        new(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), new LibraryContext());
 
     [Test]
     public async Task InitialState_ShouldBeEmptyAndNotLoaded()
@@ -81,10 +81,10 @@ public sealed class WatchStateContextTests
         {
             Videos = new VideosLibrary(new List<MediaViewModel>
             {
-                new(new MediaSourceFactory().Create(file))
+                new(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)).Create(file))
             })
         };
-        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(), libraryContext);
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
         var context = new WatchStateContext(service, mediaFactory, new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
         await context.RefreshAsync(25);
@@ -355,14 +355,14 @@ public sealed class WatchStateContextTests
         string path = Path.Combine(dir, fileName);
         await File.WriteAllTextAsync(path, "x");
         StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-        return new MediaViewModel(new MediaSourceFactory().Create(file));
+        return new MediaViewModel(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)).Create(file));
     }
 
     private static MediaViewModelFactory CreateLibraryFactory(params MediaViewModel[] videos)
     {
         var testPlayerService = new TestPlayerService();
         var libraryContext = new LibraryContext { Videos = new VideosLibrary(new List<MediaViewModel>(videos)) };
-        return new MediaViewModelFactory(new MediaSourceFactory(), libraryContext);
+        return new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
     }
 
     [Test]

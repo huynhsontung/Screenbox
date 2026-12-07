@@ -45,6 +45,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
 
     private readonly PlayerSettingsContext _playerSettings;
     private readonly IResizedSubtitleStore _store;
+    private readonly IFilesService _filesService;
     private readonly PlayerContext _playerContext;
     private readonly ILogger<SubtitleResizeCoordinator> _logger;
     private readonly TimeSpan _scaleChangeDelay;
@@ -61,6 +62,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
     public SubtitleResizeCoordinator(
         PlayerSettingsContext playerSettings,
         IResizedSubtitleStore store,
+        IFilesService filesService,
         PlayerContext playerContext,
         ILogger<SubtitleResizeCoordinator> logger,
         TimeSpan? scaleChangeDelay = null,
@@ -68,6 +70,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
     {
         _playerSettings = playerSettings;
         _store = store;
+        _filesService = filesService;
         _playerContext = playerContext;
         _logger = logger;
         _scaleChangeDelay = scaleChangeDelay ?? DefaultScaleChangeDelay;
@@ -358,7 +361,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
             item.SubtitleTracks.SelectedIndexChanged += OnSelectedSubtitleChanged;
         }
 
-        AttachTarget(item is not null && _player is { } player ? new VlcSubtitleResizeTarget(player, item) : null);
+        AttachTarget(item is not null && _player is { } player ? new VlcSubtitleResizeTarget(player, item, _filesService) : null);
     }
 
     private void OnPlaybackItemChanged(IMediaPlayer sender, ValueChangedEventArgs<IPlaybackItem?> args) =>
