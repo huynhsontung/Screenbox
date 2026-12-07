@@ -22,7 +22,7 @@ public sealed class DiscordActivityBuilderTests
         DiscordActivity activity = Build(
             "[Grp] Lantern Hours - S01E01 (BD 1080p HEVC Opus) [Dual Audio] [64178EF5].mkv", inLibrary: false);
 
-        await Assert.That(activity.Details).IsEqualTo("Lantern Hours - S01E01");
+        await Assert.That(activity.Details).IsEqualTo("Lantern Hours, S1 E1");
     }
 
     [Test]
@@ -30,7 +30,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("Paper Moon - 056 - Harbour Lights, Part 3.mkv", inLibrary: false);
 
-        await Assert.That(activity.Details).IsEqualTo("Paper Moon - E56");
+        await Assert.That(activity.Details).IsEqualTo("Paper Moon, E56");
         await Assert.That(activity.State).IsEqualTo("Harbour Lights, Part 3");
     }
 
@@ -39,7 +39,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp] Edge - S02E06.mkv", ["Edge Runners Story"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Edge Runners Story - S02E06");
+        await Assert.That(activity.Details).IsEqualTo("Edge Runners Story, S2 E6");
         await Assert.That(activity.LargeText).IsEqualTo("Edge Runners Story");
     }
 
@@ -48,7 +48,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp] Edge - S02E06.mkv", ["Season 2", "Edge"], customTitle: "Edge Runners Story");
 
-        await Assert.That(activity.Details).IsEqualTo("Edge Runners Story - S02E06");
+        await Assert.That(activity.Details).IsEqualTo("Edge Runners Story, S2 E6");
     }
 
     [Test]
@@ -83,7 +83,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("Blade Hunter Full Name - S00E02 - Blade Hunter Movie Night Train.mkv", ["Specials", "Blade Hunter"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Blade Hunter - S00E02");
+        await Assert.That(activity.Details).IsEqualTo("Blade Hunter, S0 E2");
         await Assert.That(activity.State).IsEqualTo("Blade Hunter Movie Night Train");
     }
 
@@ -132,7 +132,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("Show - 03 - The Title.mkv", ["Show"], showEpisodeTitle: false);
 
-        await Assert.That(activity.Details).IsEqualTo("Show - E03");
+        await Assert.That(activity.Details).IsEqualTo("Show, E3");
         await Assert.That(activity.State).IsNull();
     }
 
@@ -152,7 +152,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp] 月の庭 - 05 [1080p].mkv", inLibrary: false);
 
-        await Assert.That(activity.Details).IsEqualTo("月の庭 - E05");
+        await Assert.That(activity.Details).IsEqualTo("月の庭, E5");
         await Assert.That(DiscordActivityBuilder.ToJson(activity)).Contains("月の庭");
     }
 
@@ -164,8 +164,8 @@ public sealed class DiscordActivityBuilderTests
         DiscordActivity opening = Build("Show - OP1 - A Song.mkv", ["Season 2", "NCOP & NCED", "Show"]);
 
         await Assert.That(episode.LargeText).IsEqualTo("Show");
-        await Assert.That(extra.Details).IsEqualTo("Show - Creditless Ending 2");
-        await Assert.That(opening.Details).IsEqualTo("Show - OP1 - A Song");
+        await Assert.That(extra.Details).IsEqualTo("Show, Creditless Ending 2");
+        await Assert.That(opening.Details).IsEqualTo("Show, OP1 - A Song");
     }
 
     [Test]
@@ -173,7 +173,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp] Show - 38.mkv", ["Show Season 3", "Show"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Show - E38");
+        await Assert.That(activity.Details).IsEqualTo("Show, E38");
     }
 
     [Test]
@@ -183,11 +183,11 @@ public sealed class DiscordActivityBuilderTests
         DiscordActivity trailer = Build("Show - Season 2 - Trailer 2.mkv", ["Trailers", "Show"]);
         DiscordActivity other = Build("Show - (S1) NCED - A Song.mkv", ["Other", "Show"]);
 
-        await Assert.That(mini.Details).IsEqualTo("Show - Show Mini - S01E01");
+        await Assert.That(mini.Details).IsEqualTo("Show, Show Mini - S01E01");
         await Assert.That(mini.State).IsEqualTo("Extra");
-        await Assert.That(trailer.Details).IsEqualTo("Show - Season 2 - Trailer 2");
+        await Assert.That(trailer.Details).IsEqualTo("Show, Season 2 - Trailer 2");
         await Assert.That(trailer.State).IsEqualTo("Extra");
-        await Assert.That(other.Details).IsEqualTo("Show - NCED - A Song");
+        await Assert.That(other.Details).IsEqualTo("Show, NCED - A Song");
     }
 
     [Test]
@@ -195,7 +195,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp]Showname 2nd Season_-_NCED_(10bit_BD1080p_x265).mkv", ["Extras", "Season 2", "Show Name"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Show Name - NCED");
+        await Assert.That(activity.Details).IsEqualTo("Show Name, NCED");
     }
 
     [Test]
@@ -203,7 +203,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("Episode 3.mkv", ["Season 2", "Show"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Show - S02E03");
+        await Assert.That(activity.Details).IsEqualTo("Show, S2 E3");
     }
 
     [Test]
@@ -211,7 +211,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("Show - 025 - A Title.mkv", ["Season 2", "Show"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Show - E25");
+        await Assert.That(activity.Details).IsEqualTo("Show, E25");
     }
 
     [Test]
@@ -219,7 +219,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp] Edge - S02E06.mkv", ["Downloads"], customTitle: "Ignored", inLibrary: false);
 
-        await Assert.That(activity.Details).IsEqualTo("Edge - S02E06");
+        await Assert.That(activity.Details).IsEqualTo("Edge, S2 E6");
     }
 
     [Test]
@@ -230,7 +230,7 @@ public sealed class DiscordActivityBuilderTests
         string set = DiscordActivityBuilder.ToCommand(json, 42, "n1");
         string clear = DiscordActivityBuilder.ToCommand(null, 42, "n2");
 
-        await Assert.That(set).StartsWith("{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":42,\"activity\":{\"type\":3,\"details\":\"Show - E01\"");
+        await Assert.That(set).StartsWith("{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":42,\"activity\":{\"type\":3,\"details\":\"Show, E1\"");
         await Assert.That(set).EndsWith("},\"nonce\":\"n1\"}");
         await Assert.That(clear).IsEqualTo("{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":42},\"nonce\":\"n2\"}");
     }

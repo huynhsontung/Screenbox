@@ -117,8 +117,8 @@ public sealed class WatchStateContextTests
         // Not asserting exact casing here (that is covered by the library-reuse test above);
         // this test is about ordering and filtering, so compare case-insensitively.
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(2);
-        await Assert.That(context.ContinueWatching[0].Name.ToUpperInvariant()).IsEqualTo("NEWER.MKV");
-        await Assert.That(context.ContinueWatching[1].Name.ToUpperInvariant()).IsEqualTo("OLDER.MKV");
+        await Assert.That(context.ContinueWatching[0].Location.ToUpperInvariant()).IsEqualTo(newerPath.ToUpperInvariant());
+        await Assert.That(context.ContinueWatching[1].Location.ToUpperInvariant()).IsEqualTo(olderPath.ToUpperInvariant());
     }
 
     [Test]
@@ -214,7 +214,7 @@ public sealed class WatchStateContextTests
 
         // Should resolve successfully using the original casing.
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(1);
-        await Assert.That(context.ContinueWatching[0].Name).IsEqualTo("Episode 1.mkv");
+        await Assert.That(context.ContinueWatching[0].Location).IsEqualTo(filePath);
     }
 
     [Test]

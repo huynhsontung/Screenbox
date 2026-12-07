@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Enums;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -12,6 +14,10 @@ public sealed class MediaViewModelFactory
 {
     private readonly IMediaSourceFactory _sourceFactory;
     private readonly LibraryContext _libraryContext;
+    private readonly object _rootsLock = new();
+    private StorageLibrary? _rootsLibrary;
+    private int _rootsCount = -1;
+    private IReadOnlySet<string> _roots = new HashSet<string>();
 
     public MediaViewModelFactory(IMediaSourceFactory sourceFactory, LibraryContext libraryContext)
     {
@@ -24,7 +30,26 @@ public sealed class MediaViewModelFactory
     /// </summary>
     public MediaViewModel Create(IMediaSource source)
     {
-        return new MediaViewModel(source);
+        MediaViewModel media = new(source);
+        Describe(media);
+        return media;
+    }
+
+    /// <summary>
+    /// Names a local video by its show and episode, in the same words as Discord, so no screen shows its file name.
+    /// Other media keeps its name.
+    /// </summary>
+    public void Describe(MediaViewModel media)
+    {
+        if (media.MediaType != MediaPlaybackType.Video || media.Source is not IFileMediaSource { Path: { Length: > 0 } path }) return;
+        try
+        {
+            media.Describe(MediaNames.Describe(path, VideoRoots(), _libraryContext.FolderTitles));
+        }
+        catch (ArgumentException)
+        {
+            // A path the folder walk cannot read keeps the file's own name rather than failing the whole list.
+        }
     }
 
     /// <summary>
@@ -33,7 +58,8 @@ public sealed class MediaViewModelFactory
     public MediaViewModel Create(ExpandedMediaItem item)
     {
         var vm = Create(item.Source);
-        if (!string.IsNullOrEmpty(item.Title))
+        // A playlist's title for a local video loses to the show and episode, which every other screen shows.
+        if (!string.IsNullOrEmpty(item.Title) && vm.Described is null)
         {
             vm.Name = item.Title;
         }
@@ -53,7 +79,7 @@ public sealed class MediaViewModelFactory
     /// </summary>
     public MediaViewModel Create(StorageFile file)
     {
-        return new MediaViewModel(_sourceFactory.Create(file));
+        return Create(_sourceFactory.Create(file));
     }
 
     /// <summary>
@@ -61,7 +87,7 @@ public sealed class MediaViewModelFactory
     /// </summary>
     public MediaViewModel Create(Uri uri)
     {
-        return new MediaViewModel(_sourceFactory.Create(uri));
+        return Create(_sourceFactory.Create(uri));
     }
 
     /// <summary>
@@ -69,7 +95,7 @@ public sealed class MediaViewModelFactory
     /// </summary>
     public MediaViewModel Create(string pathOrUri)
     {
-        return new MediaViewModel(_sourceFactory.Create(pathOrUri));
+        return Create(_sourceFactory.Create(pathOrUri));
     }
 
     /// <summary>
@@ -134,6 +160,27 @@ public sealed class MediaViewModelFactory
 
         mediaViewModel = existing;
         return true;
+    }
+
+    // The video library's folders, read again when the library or its number of folders changes.
+    // shortcut: swapping one folder for another in a single step keeps the old set until the app restarts; those
+    // files are then named as if outside the library, by their file's show name first. Watch Folders if that matters.
+    private IReadOnlySet<string> VideoRoots()
+    {
+        StorageLibrary? library = _libraryContext.VideosStorageLibrary;
+        if (library is null) return _roots;
+        lock (_rootsLock)
+        {
+            var folders = library.Folders;
+            if (!ReferenceEquals(library, _rootsLibrary) || folders.Count != _rootsCount)
+            {
+                _roots = new HashSet<string>(folders.Select(folder => folder.Path), StringComparer.OrdinalIgnoreCase);
+                _rootsLibrary = library;
+                _rootsCount = folders.Count;
+            }
+
+            return _roots;
+        }
     }
 
     private static MediaViewModel? FindByLocation(IReadOnlyList<MediaViewModel> items, string location)

@@ -26,6 +26,12 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
 
     public bool DetailsLoaded { get; private set; }
 
+    /// <summary>
+    /// The video's name from its show and episode, set for local video files. While set it is the item's name on every
+    /// screen, so neither the file name nor a title tag such as a release name replaces it.
+    /// </summary>
+    public MediaName? Described { get; private set; }
+
     public ArtistViewModel? MainArtist => Artists.FirstOrDefault();
 
     public IReadOnlyList<string> Options { get; }
@@ -150,7 +156,15 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
         {
             fileSource.UpdateStorageFile(file);
         }
-        AltCaption = file.Name;
+
+        if (Described is null) AltCaption = file.Name;
+    }
+
+    /// <summary>Names the video by its show and episode instead of its file. The episode's title becomes the subtitle.</summary>
+    public void Describe(MediaName name)
+    {
+        Described = name;
+        UpdateCaptions();
     }
 
     /// <summary>
@@ -267,7 +281,11 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
                 : MediaInfo.VideoProperties.Title
         };
 
-        if (!string.IsNullOrEmpty(title))
+        if (Described is not null)
+        {
+            Name = Described.Line;
+        }
+        else if (!string.IsNullOrEmpty(title))
         {
             Name = title;
         }
@@ -288,6 +306,11 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
         else if (!string.IsNullOrEmpty(musicProperties.Album))
         {
             AltCaption = musicProperties.Album;
+        }
+
+        if (Described is not null)
+        {
+            AltCaption = Described.EpisodeTitle ?? string.Empty;
         }
 
         if (Name == AltCaption)

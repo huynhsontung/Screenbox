@@ -55,7 +55,7 @@ public sealed class SearchService : ISearchService
             .Select(t => t.Artist)
             .ToImmutableList();
         ImmutableList<MediaViewModel> videos = _libraryContext.Videos.Videos
-            .Select(m => (Video: m, Index: m.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase)))
+            .Select(m => (Video: m, Index: VideoMatchIndex(m, query)))
             .Where(t => t.Index >= 0)
             .OrderBy(t => t.Index)
             .Select(t => t.Video)
@@ -68,6 +68,15 @@ public sealed class SearchService : ISearchService
             .ToImmutableList();
 
         return new SearchResult(query, songs, videos, artists, albums, playlists);
+    }
+
+    // A video's episode title is its subtitle, not part of its name, so it is searched too, ranked after name matches.
+    private static int VideoMatchIndex(MediaViewModel video, string query)
+    {
+        int index = video.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase);
+        if (index >= 0 || video.Described?.EpisodeTitle is not { } title) return index;
+        int inTitle = title.IndexOf(query, StringComparison.CurrentCultureIgnoreCase);
+        return inTitle < 0 ? -1 : video.Name.Length + inTitle;
     }
 
     /// <inheritdoc/>

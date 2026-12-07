@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
+using Screenbox.Core.ViewModels;
 using Windows.Devices.Enumeration;
 using Windows.Storage;
 using Windows.Storage.Search;
@@ -20,12 +24,15 @@ namespace Screenbox.Core.Coordinators;
 /// Stateful coordinator that owns library watchers/timers and invokes <see cref="ILibraryService"/> operations.
 /// </summary>
 public sealed partial class LibraryCoordinator : ILibraryCoordinator,
-    IRecipient<SettingChangedMessage<LibrarySettingsContext, bool>>
+    IRecipient<SettingChangedMessage<LibrarySettingsContext, bool>>,
+    IRecipient<FolderTitleChangedMessage>
 {
     private readonly LibraryContext _context;
     private readonly ILibraryService _libraryService;
     private readonly LibrarySettingsContext _librarySettings;
     private readonly ILogger<LibraryCoordinator> _logger;
+    private readonly IDatabaseService _database;
+    private readonly MediaViewModelFactory _mediaFactory;
 
     private readonly DispatcherQueueTimer _musicRefreshTimer;
     private readonly DispatcherQueueTimer _videosRefreshTimer;
@@ -45,8 +52,12 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator,
         LibraryContext context,
         ILibraryService libraryService,
         LibrarySettingsContext librarySettings,
+        IDatabaseService database,
+        MediaViewModelFactory mediaFactory,
         ILogger<LibraryCoordinator> logger)
     {
+        _database = database;
+        _mediaFactory = mediaFactory;
         _context = context;
         _libraryService = libraryService;
         _librarySettings = librarySettings;
@@ -58,12 +69,49 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator,
         _storageDeviceRefreshTimer = dispatcherQueue.CreateTimer();
 
         WeakReferenceMessenger.Default.Register<SettingChangedMessage<LibrarySettingsContext, bool>>(this);
+        WeakReferenceMessenger.Default.Register<FolderTitleChangedMessage>(this);
 
         if (SystemInformation.IsXbox)
         {
             _portableStorageDeviceWatcher = DeviceInformation.CreateWatcher(DeviceClass.PortableStorageDevice);
             _portableStorageDeviceWatcher.Removed += OnPortableStorageDeviceChanged;
             _portableStorageDeviceWatcher.Updated += OnPortableStorageDeviceChanged;
+        }
+    }
+
+    /// <summary>Renames the videos under a folder whose custom title changed, so every screen shows the new name now.</summary>
+    public void Receive(FolderTitleChangedMessage message)
+    {
+        Dictionary<string, string> titles = new(_context.FolderTitles, StringComparer.OrdinalIgnoreCase);
+        if (message.Title is null) titles.Remove(message.Path);
+        else titles[message.Path] = message.Title;
+        _context.FolderTitles = titles;
+
+        string prefix = message.Path.TrimEnd('\\') + '\\';
+        foreach (MediaViewModel media in _context.Videos.Videos.Where(media =>
+                     media.Location.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            _mediaFactory.Describe(media);
+        }
+    }
+
+    // Read before the videos are listed, so their names use the user's titles from the start.
+    private async Task LoadFolderTitlesAsync()
+    {
+        try
+        {
+            Dictionary<string, string> titles = new(StringComparer.OrdinalIgnoreCase);
+            foreach (FolderMetadataDto folder in await _database.ListFolderMetadataAsync())
+            {
+                if (!string.IsNullOrWhiteSpace(folder.CustomTitle)) titles[folder.Path] = folder.CustomTitle;
+            }
+
+            _context.FolderTitles = titles;
+        }
+        catch (Exception e)
+        {
+            // Without the titles, shows are named by their folders, which is still not a file name.
+            _logger.LogWarning(e, "Could not read custom folder titles.");
         }
     }
 
@@ -144,6 +192,7 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator,
         _context.IsLoadingVideos = true;
         try
         {
+            await LoadFolderTitlesAsync();
             var progress = new Progress<VideosLibrary>(report =>
             {
                 _context.Videos = report;

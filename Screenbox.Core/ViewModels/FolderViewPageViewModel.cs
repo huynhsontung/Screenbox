@@ -338,6 +338,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         // recorded while the dialog was open.
         bool isDefaultTitle = string.IsNullOrWhiteSpace(title) || title == folder.Name;
         await _databaseService.SetFolderCustomTitleAsync(folder.Path, isDefaultTitle ? null : title);
+        Messenger.Send(new FolderTitleChangedMessage(folder.Path, isDefaultTitle ? null : title));
 
         if (poster is not null)
         {

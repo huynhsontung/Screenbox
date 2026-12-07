@@ -301,7 +301,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
             (IReadOnlyList<string> walked, bool inLibrary) = ShowFolders.Walk(file.Path, roots, MaxFolderDepth);
             List<string> paths = [.. walked];
             List<string> folders = paths.Select(path => Path.GetFileName(path)).ToList();
-            int seriesIndex = DiscordActivityBuilder.FindSeriesFolder(folders);
+            int seriesIndex = MediaNames.FindSeriesFolder(folders);
             FolderMetadataDto? series = seriesIndex >= 0 ? await _database.LoadFolderMetadataAsync(paths[seriesIndex]) : null;
             FolderMetadataDto? parent = paths.Count == 0 ? null
                 : seriesIndex == 0 ? series
