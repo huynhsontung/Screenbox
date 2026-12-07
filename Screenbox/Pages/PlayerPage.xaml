@@ -340,7 +340,7 @@
             Grid.Row="0"
             Grid.RowSpan="3"
             Grid.Column="0"
-            Padding="8"
+            Padding="4"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
             HorizontalContentAlignment="Left"
@@ -354,15 +354,16 @@
             <Button.Resources>
                 <ResourceDictionary>
                     <ResourceDictionary.ThemeDictionaries>
+                        <!--  Ember makes the subtle fills solid, which hid the picture; smoke darkens it instead.  -->
                         <ResourceDictionary x:Key="Default">
                             <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SmokeFillColorDefaultBrush" />
+                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SmokeFillColorDefaultBrush" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Light">
                             <StaticResource x:Key="ButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="SmokeFillColorDefaultBrush" />
+                            <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="SmokeFillColorDefaultBrush" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="HighContrast">
                             <StaticResource x:Key="ButtonBackground" ResourceKey="SystemControlTransparentBrush" />
@@ -375,15 +376,24 @@
             <Button.KeyboardAccelerators>
                 <KeyboardAccelerator Key="I" />
             </Button.KeyboardAccelerators>
-            <muxc:AnimatedIcon Width="20">
-                <animatedVisuals:AnimatedChevronDownSmallVisualSource />
-                <muxc:AnimatedIcon.FallbackIconSource>
-                    <muxc:FontIconSource FontSize="{StaticResource StandardIconFontSize}" Glyph="&#xE70E;" />
-                </muxc:AnimatedIcon.FallbackIconSource>
-                <muxc:AnimatedIcon.RenderTransform>
-                    <RotateTransform Angle="180" />
-                </muxc:AnimatedIcon.RenderTransform>
-            </muxc:AnimatedIcon>
+            <!--  On a chip in the card's colour, so the chevron reads on any frame or cover.  -->
+            <Border
+                Width="24"
+                Height="24"
+                Background="{ThemeResource EmberSurfaceBrush}"
+                BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource ControlCornerRadius}">
+                <muxc:AnimatedIcon Width="16" RenderTransformOrigin="0.5,0.5">
+                    <animatedVisuals:AnimatedChevronDownSmallVisualSource />
+                    <muxc:AnimatedIcon.FallbackIconSource>
+                        <muxc:FontIconSource FontSize="12" Glyph="&#xE70E;" />
+                    </muxc:AnimatedIcon.FallbackIconSource>
+                    <muxc:AnimatedIcon.RenderTransform>
+                        <RotateTransform Angle="180" />
+                    </muxc:AnimatedIcon.RenderTransform>
+                </muxc:AnimatedIcon>
+            </Border>
         </Button>
 
         <Border
