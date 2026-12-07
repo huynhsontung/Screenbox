@@ -40,7 +40,6 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private readonly Dictionary<string, Type> _pages;
     private readonly ILogger<MainPage> _logger;
-    private DisplayInformation? _displayInformation;
 
     public MainPage()
     {
@@ -106,9 +105,9 @@ public sealed partial class MainPage : Page, IContentFrame
 
         try
         {
-            _displayInformation = DisplayInformation.GetForCurrentView();
-            LayoutDiagnostics.UpdateDisplayInfo(_displayInformation);
-            _displayInformation.DpiChanged += DisplayInformation_DpiChanged;
+            DisplayInformation displayInformation = DisplayInformation.GetForCurrentView();
+            LayoutDiagnostics.UpdateDisplayInfo(displayInformation);
+            displayInformation.DpiChanged += DisplayInformation_DpiChanged;
         }
         catch
         {
@@ -121,16 +120,6 @@ public sealed partial class MainPage : Page, IContentFrame
             AppTitleBar.RefreshDragRegion();
             NavView.SelectedItem = NavView.MenuItems[0];
             _ = ViewModel.FetchLibraries();
-        }
-    }
-
-    private void MainPage_Unloaded(object sender, RoutedEventArgs e)
-    {
-        Window.Current.SizeChanged -= Window_SizeChanged;
-        if (_displayInformation is not null)
-        {
-            _displayInformation.DpiChanged -= DisplayInformation_DpiChanged;
-            _displayInformation = null;
         }
     }
 
