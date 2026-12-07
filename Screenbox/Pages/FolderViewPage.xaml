@@ -89,55 +89,6 @@
             ItemsSource="{x:Bind ViewModel.Breadcrumbs}"
             KeyTipPlacementMode="Right" />
 
-        <!--  Choosing several folders at once at a library's root. The tiles show tick boxes while it is open, so selection never relies on colour.  -->
-        <Grid
-            x:Name="FolderSelectionBar"
-            Grid.Row="1"
-            Margin="{StaticResource ContentPagePadding}"
-            Padding="12,6,6,6"
-            Background="{ThemeResource EmberSurfaceBrush}"
-            BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
-            BorderThickness="1"
-            ColumnSpacing="8"
-            CornerRadius="6"
-            Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <CheckBox
-                x:Name="SelectAllFoldersBox"
-                VerticalAlignment="Center"
-                Click="SelectAllFolders_OnClick"
-                IsThreeState="False" />
-            <Button
-                x:Name="MoveSelectionButton"
-                Grid.Column="1"
-                Height="36"
-                Padding="14,0"
-                AutomationProperties.Name="{x:Bind strings:Resources.MoveToCategory}"
-                Click="MoveSelection_OnClick"
-                IsEnabled="False"
-                Style="{StaticResource AccentButtonStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="16" Glyph="&#xE8EC;" />
-                    <TextBlock FontWeight="ExtraBold" Text="{x:Bind strings:Resources.MoveToCategory}" />
-                    <FontIcon FontSize="10" Glyph="&#xE70D;" />
-                </StackPanel>
-            </Button>
-            <Button
-                Grid.Column="2"
-                Height="36"
-                Click="CancelSelection_OnClick"
-                Content="{x:Bind strings:Resources.Cancel}"
-                Style="{StaticResource SubtleButtonStyle}">
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="Escape" />
-                </Button.KeyboardAccelerators>
-            </Button>
-        </Grid>
-
         <muxc:ProgressBar
             Grid.Row="2"
             Margin="0,4,0,0"
@@ -355,7 +306,7 @@
                     </GroupStyle>
                 </GridView.GroupStyle>
                 <GridView.Footer>
-                    <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
+                    <Border x:Name="FolderViewFooter" Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
                 </GridView.Footer>
                 <interactivity:Interaction.Behaviors>
                     <behaviors:AutoFocusBehavior />
@@ -377,6 +328,69 @@
                 VerticalAlignment="Top"
                 IsOpen="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                 Message="{x:Bind strings:Resources.EmptyFolder}" />
+        </Grid>
+
+        <!--
+            Choosing several folders at once at a library's root. The tiles show tick boxes while it is open, so selection never
+            relies on colour. It floats over the grid, above the mini player, so opening it never moves a tile from under the pointer.
+        -->
+        <Grid
+            x:Name="FolderSelectionBar"
+            Grid.Row="2"
+            Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Canvas.ZIndex="2"
+            Visibility="Collapsed">
+            <Grid
+                Margin="24,0,24,16"
+                Padding="12,6,6,6"
+                ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border
+                    Grid.ColumnSpan="3"
+                    Margin="-12,-6,-6,-6"
+                    Background="{ThemeResource EmberSurfaceBrush}"
+                    BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Shadow="{StaticResource ElevationThemeShadow}"
+                    Translation="0,0,32" />
+                <CheckBox
+                    x:Name="SelectAllFoldersBox"
+                    VerticalAlignment="Center"
+                    Click="SelectAllFolders_OnClick"
+                    IsThreeState="False" />
+                <Button
+                    x:Name="MoveSelectionButton"
+                    Grid.Column="1"
+                    Height="36"
+                    Padding="14,0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.MoveToCategory}"
+                    Click="MoveSelection_OnClick"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE8EC;" />
+                        <TextBlock FontWeight="ExtraBold" Text="{x:Bind strings:Resources.MoveToCategory}" />
+                        <FontIcon FontSize="10" Glyph="&#xE70D;" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Grid.Column="2"
+                    Height="36"
+                    Click="CancelSelection_OnClick"
+                    Content="{x:Bind strings:Resources.Cancel}"
+                    Style="{StaticResource SubtleButtonStyle}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Escape" />
+                    </Button.KeyboardAccelerators>
+                </Button>
+            </Grid>
         </Grid>
 
         <interactivity:Interaction.Behaviors>

@@ -184,6 +184,8 @@ public sealed partial class FolderViewPage : Page
         FolderView.CanDragItems = false;
         FolderView.SelectionMode = ListViewSelectionMode.Multiple;
         FolderSelectionBar.Visibility = Visibility.Visible;
+        // Room after the last row for the floating bar (48 px) and its 16 px gap, so the bottom tiles can scroll clear of it.
+        FolderViewFooter.Margin = new Thickness(0, 0, 0, 76);
         if (first is { IsFolder: true }) FolderView.SelectedItems.Add(first);
         UpdateSelectionBar();
     }
@@ -192,6 +194,7 @@ public sealed partial class FolderViewPage : Page
     {
         if (!IsSelecting) return;
         FolderSelectionBar.Visibility = Visibility.Collapsed;
+        FolderViewFooter.Margin = new Thickness(0);
         FolderView.SelectionMode = ListViewSelectionMode.None;
         FolderView.IsItemClickEnabled = true;
         FolderView.CanDragItems = ViewModel.IsGrouped;
