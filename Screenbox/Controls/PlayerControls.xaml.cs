@@ -1,13 +1,19 @@
+using System;
+using System.ComponentModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Screenbox.UI;
 using Windows.System;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Input;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
@@ -41,6 +47,17 @@ public sealed partial class PlayerControls : UserControl
 
     internal PlaybackSessionViewModel PlaybackSession { get; }
 
+    internal ClipViewModel Clip { get; }
+
+    // Key names written out: XAML reads [ and ] in a binding as part of its own syntax.
+    private string MarkInHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipMarkIn, "[");
+
+    private string MarkOutHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipMarkOut, "]");
+
+    private string SaveClipHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipSaveAs, "Ctrl+Shift+S");
+
+    private string CancelClipHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipCancel, "Esc");
+
     private static readonly double[] _playbackRates =
     [
         PlaybackSpeedControl.Speed025, PlaybackSpeedControl.Speed050, PlaybackSpeedControl.Speed075,
@@ -52,7 +69,9 @@ public sealed partial class PlayerControls : UserControl
 
     public PlayerControls()
     {
+        Clip = Ioc.Default.GetRequiredService<ClipViewModel>();
         this.InitializeComponent();
+        Clip.PropertyChanged += Clip_OnPropertyChanged;
         DataContext = Ioc.Default.GetRequiredService<PlayerControlsViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
@@ -142,9 +161,74 @@ public sealed partial class PlayerControls : UserControl
         args.Handled = true;
     }
 
-    private Visibility GetChapterVisibility(bool isEnabled, int count)
+    private Visibility GetChapterVisibility(bool isEnabled, int count, bool isClipping)
     {
-        return isEnabled && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return isEnabled && count > 0 && !isClipping ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public static Visibility HideWhen(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+
+    public static Visibility ShowUnless(bool shown, bool hidden) => shown && !hidden ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>A clip time to the tenth of a second: 4:58.6, or 1:04:58.6 past an hour.</summary>
+    public static string ClipTime(TimeSpan time) => time.TotalHours >= 1
+        ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}.{time.Milliseconds / 100}"
+        : $"{(int)time.TotalMinutes}:{time.Seconds:00}.{time.Milliseconds / 100}";
+
+    /// <summary>What Narrator reads for Mark in and Mark out: the action, then the mark's time once set.</summary>
+    private static string MarkName(string action, TimeSpan? mark) =>
+        mark is { } time ? Strings.Resources.ClipMarkName(action, ClipTime(time)) : action;
+
+    // The band is the middle of three columns sized in milliseconds, so it lines up with the seek bar at any width.
+    public static GridLength BandBefore(TimeSpan? markIn) => Star(markIn?.TotalMilliseconds ?? 0);
+
+    public static GridLength BandRange(TimeSpan? markIn, TimeSpan? markOut, double time) =>
+        Star((markOut?.TotalMilliseconds ?? time) - (markIn?.TotalMilliseconds ?? 0));
+
+    public static GridLength BandAfter(TimeSpan? markIn, TimeSpan? markOut, double time, double length) =>
+        Star(length - Math.Max(markOut?.TotalMilliseconds ?? time, markIn?.TotalMilliseconds ?? 0));
+
+    private static GridLength Star(double value) => new(Math.Max(0, value), GridUnitType.Star);
+
+    private void Clip_OnPropertyChanged(object sender, PropertyChangedEventArgs e) => UpdateClipReadout();
+
+    /// <summary>Fills the readout: the marked range with its times in bold, or why the file can't be clipped.</summary>
+    private void UpdateClipReadout()
+    {
+        AutomationProperties.SetName(MarkInButton, MarkName(Strings.Resources.ClipMarkIn, Clip.MarkIn));
+        AutomationProperties.SetName(MarkOutButton, MarkName(Strings.Resources.ClipMarkOut, Clip.MarkOut));
+        InlineCollection inlines = ClipReadout.Inlines;
+        inlines.Clear();
+        string? sentence = Clip.Problem switch
+        {
+            ClipOutcome.NotMatroska => Strings.Resources.ClipNotMatroska,
+            ClipOutcome.CannotCut => Strings.Resources.ClipCannotCut,
+            ClipOutcome.NothingInRange => Strings.Resources.ClipNothingInRange,
+            _ => Clip.IsSaving ? Strings.Resources.ClipSaving(Clip.SavingName) : null
+        };
+        if (sentence is not null)
+        {
+            inlines.Add(new Run { Text = sentence });
+            return;
+        }
+
+        if (Clip.MarkIn is not { } start) return;
+        (string format, string[] values) = Clip.MarkOut is { } end
+            ? (Strings.Resources.ClipRange("{0}", "{1}", "{2}"), new[] { ClipTime(start), ClipTime(end), ClipTime(end - start) })
+            : (Strings.Resources.ClipRangeOpen("{0}"), new[] { ClipTime(start) });
+        foreach (string part in Regex.Split(format, @"(\{\d\})"))
+        {
+            if (part.Length == 3 && part[0] == '{' && part[2] == '}' && part[1] - '0' is var index && index < values.Length)
+            {
+                inlines.Add(index < 2
+                    ? new Run { Text = values[index], FontWeight = Windows.UI.Text.FontWeights.ExtraBold }
+                    : new Run { Text = values[index] });
+            }
+            else if (part.Length > 0)
+            {
+                inlines.Add(new Run { Text = part });
+            }
+        }
     }
 
     private bool IsCustomPlaybackRateSelected(double currentRate)

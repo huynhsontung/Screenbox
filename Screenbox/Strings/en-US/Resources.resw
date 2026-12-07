@@ -1743,4 +1743,55 @@
   <data name="MediaFormatShort" xml:space="preserve">
     <value>Short</value>
   </data>
+  <data name="ClipASection" xml:space="preserve">
+    <value>Clip a section</value>
+  </data>
+  <data name="ClipMarkIn" xml:space="preserve">
+    <value>Mark in</value>
+  </data>
+  <data name="ClipMarkOut" xml:space="preserve">
+    <value>Mark out</value>
+  </data>
+  <data name="ClipMarkName" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>#Format[String action, String time]</comment>
+  </data>
+  <data name="ClipKeyHint" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>#Format[String action, String key]</comment>
+  </data>
+  <data name="ClipSaveAs" xml:space="preserve">
+    <value>Save clip as</value>
+  </data>
+  <data name="ClipCancel" xml:space="preserve">
+    <value>Cancel clipping</value>
+  </data>
+  <data name="ClipRange" xml:space="preserve">
+    <value>Clip {0} to {1} · {2}</value>
+    <comment>#Format[String start, String end, String length]</comment>
+  </data>
+  <data name="ClipRangeOpen" xml:space="preserve">
+    <value>Clip {0} to the playhead · set Mark out to finish</value>
+    <comment>#Format[String start]</comment>
+  </data>
+  <data name="ClipSaving" xml:space="preserve">
+    <value>Saving {0}</value>
+    <comment>#Format[String name]</comment>
+  </data>
+  <data name="ClipNotMatroska" xml:space="preserve">
+    <value>This file can't be clipped without re-encoding. Clipping works on MKV files.</value>
+  </data>
+  <data name="ClipCannotCut" xml:space="preserve">
+    <value>This file can't be cut without re-encoding.</value>
+  </data>
+  <data name="ClipNothingInRange" xml:space="preserve">
+    <value>There's nothing to save between the marks.</value>
+  </data>
+  <data name="ClipSavedNotificationTitle" xml:space="preserve">
+    <value>Clip saved, {0}</value>
+    <comment>#Format[String length]</comment>
+  </data>
+  <data name="ClipSaveFailedNotificationTitle" xml:space="preserve">
+    <value>Couldn't save the clip</value>
+  </data>
 </root>

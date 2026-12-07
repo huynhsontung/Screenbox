@@ -540,6 +540,24 @@ public sealed partial class PlayerPage : Page
         }
     }
 
+    // [ and ] are read as typed characters: they sit on different keys, some behind AltGr, in other layouts.
+    private void LayoutRoot_OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
+    {
+        if (!ViewModel.IsPlayerVisibilityVisible || !PlayerControls.ViewModel.HasVideo) return;
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
+        switch (args.Character)
+        {
+            case '[':
+                PlayerControls.Clip.SetMarkInCommand.Execute(null);
+                args.Handled = true;
+                break;
+            case ']' when PlayerControls.Clip.IsClipping:
+                PlayerControls.Clip.SetMarkOutCommand.Execute(null);
+                args.Handled = true;
+                break;
+        }
+    }
+
     private void LayoutRoot_OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
     {
         if (e.OriginalKey is VirtualKey.Space or VirtualKey.GamepadX &&
@@ -597,6 +615,14 @@ public sealed partial class PlayerPage : Page
 
     private void EscapeKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        // Esc leaves clipping before it leaves full screen or hides the controls.
+        if (PlayerControls.Clip.IsClipping)
+        {
+            PlayerControls.Clip.CancelCommand.Execute(null);
+            args.Handled = true;
+            return;
+        }
+
         switch (ViewModel.ViewMode)
         {
             case WindowViewMode.Compact:

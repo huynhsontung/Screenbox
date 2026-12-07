@@ -41,7 +41,7 @@ public sealed partial class NotificationView : UserControl
                 Content = CreateContentWithTrailingIcon(Strings.Resources.OpenPrivacySettingsButtonText),
                 NavigateUri = new Uri("ms-settings:privacy-videos"),
             },
-            NotificationKind.FrameSaved => new HyperlinkButton
+            NotificationKind.FrameSaved or NotificationKind.ClipSaved => new HyperlinkButton
             {
                 Content = CreateContentWithTrailingIcon(actionContent),
                 Command = actionCommand,
@@ -70,6 +70,8 @@ public sealed partial class NotificationView : UserControl
             NotificationKind.SubtitleLoadFailed => Strings.Resources.FailedToLoadSubtitleNotificationTitle,
             NotificationKind.FrameSaveFailed => Strings.Resources.FailedToSaveFrameNotificationTitle,
             NotificationKind.FrameSaved => Strings.Resources.FrameSavedNotificationTitle,
+            NotificationKind.ClipSaved => Strings.Resources.ClipSavedNotificationTitle(PlayerControls.ClipTime(TimeSpan.FromSeconds(numericValue ?? 0))),
+            NotificationKind.ClipSaveFailed => Strings.Resources.ClipSaveFailedNotificationTitle,
             NotificationKind.SubtitleAdded => Strings.Resources.SubtitleAddedNotificationTitle,
             NotificationKind.PlaylistCreated => Strings.Resources.PlaylistCreatedNotificationTitle(title ?? string.Empty),
             NotificationKind.PlaylistDeleted => Strings.Resources.PlaylistDeletedNotificationTitle(title ?? string.Empty),
@@ -96,6 +98,7 @@ public sealed partial class NotificationView : UserControl
             NotificationKind.MediaLoadFailed => message,
             NotificationKind.SubtitleLoadFailed => message,
             NotificationKind.FrameSaveFailed => message,
+            NotificationKind.ClipSaveFailed => message,
             NotificationKind.SubtitleAdded => message,
             _ => null,
         };
