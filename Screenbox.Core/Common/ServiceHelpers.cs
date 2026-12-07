@@ -23,6 +23,7 @@ public static class ServiceHelpers
         services.AddTransient<VideosPageViewModel>();
         services.AddTransient<NetworkPageViewModel>();
         services.AddTransient<FolderViewPageViewModel>();
+        services.AddTransient<FindMatchViewModel>();
         services.AddTransient<FolderListViewPageViewModel>();
         services.AddTransient<PlayerControlsViewModel>();
         services.AddTransient<CastControlViewModel>();

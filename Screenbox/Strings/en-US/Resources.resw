@@ -1670,4 +1670,74 @@
   <data name="Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="FindMatch" xml:space="preserve">
+    <value>Find match</value>
+  </data>
+  <data name="FindMatchForFolder" xml:space="preserve">
+    <value>For the folder</value>
+  </data>
+  <data name="FindMatchUse" xml:space="preserve">
+    <value>Use this match</value>
+  </data>
+  <data name="FindMatchSearch" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="FindMatchQueryName" xml:space="preserve">
+    <value>Title to search for</value>
+  </data>
+  <data name="FindMatchSources" xml:space="preserve">
+    <value>Searching {0}, the sources ticked in Settings. Only what you type is sent.</value>
+    <comment>#Format[String sources]</comment>
+  </data>
+  <data name="FindMatchSearching" xml:space="preserve">
+    <value>Searching {0}</value>
+    <comment>#Format[String sources]</comment>
+  </data>
+  <data name="FindMatchNoMatches" xml:space="preserve">
+    <value>No matches for "{0}". Try the original or English title.</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="FindMatchCurrent" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="FindMatchKept" xml:space="preserve">
+    <value>The match you choose is kept: scanning the library never replaces it. A poster you picked yourself still wins.</value>
+  </data>
+  <data name="FindMatchMetadataOffHeader" xml:space="preserve">
+    <value>Online metadata is off</value>
+  </data>
+  <data name="FindMatchMetadataOff" xml:space="preserve">
+    <value>Nothing is searched until you turn it on in Settings.</value>
+  </data>
+  <data name="OpenSettings" xml:space="preserve">
+    <value>Open Settings</value>
+  </data>
+  <data name="FindMatchPinned" xml:space="preserve">
+    <value>Pinned. Scans leave this folder's match alone.</value>
+  </data>
+  <data name="FindMatchUnpin" xml:space="preserve">
+    <value>Let scans choose again</value>
+  </data>
+  <data name="ListOfTwo" xml:space="preserve">
+    <value>{0} and {1}</value>
+    <comment>#Format[String first, String second]</comment>
+  </data>
+  <data name="MediaFormatTvSeries" xml:space="preserve">
+    <value>TV series</value>
+  </data>
+  <data name="MediaFormatFilm" xml:space="preserve">
+    <value>Film</value>
+  </data>
+  <data name="MediaFormatOva" xml:space="preserve">
+    <value>OVA</value>
+  </data>
+  <data name="MediaFormatOna" xml:space="preserve">
+    <value>ONA</value>
+  </data>
+  <data name="MediaFormatSpecial" xml:space="preserve">
+    <value>Special</value>
+  </data>
+  <data name="MediaFormatShort" xml:space="preserve">
+    <value>Short</value>
+  </data>
 </root>

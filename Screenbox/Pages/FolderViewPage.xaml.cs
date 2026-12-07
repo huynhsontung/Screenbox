@@ -11,6 +11,7 @@ using Screenbox.Behaviors;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
+using Screenbox.Core.Enums;
 using Screenbox.Dialogs;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
@@ -142,6 +143,9 @@ public sealed partial class FolderViewPage : Page
         };
         editItem.Click += EditFolder_OnClick;
 
+        _findMatchItem = new Windows.UI.Xaml.Controls.MenuFlyoutItem { Text = Strings.Resources.FindMatch };
+        _findMatchItem.Click += FindMatch_OnClick;
+
         _moveToCategoryItem = new MenuFlyoutSubItem
         {
             Text = Strings.Resources.MoveToCategory,
@@ -156,6 +160,7 @@ public sealed partial class FolderViewPage : Page
 
         var flyout = new Windows.UI.Xaml.Controls.MenuFlyout();
         flyout.Items.Add(editItem);
+        flyout.Items.Add(_findMatchItem);
         flyout.Items.Add(_moveToCategoryItem);
         flyout.Items.Add(_selectFoldersItem);
         flyout.Opening += FolderFlyout_OnOpening;
@@ -163,6 +168,7 @@ public sealed partial class FolderViewPage : Page
     }
 
     private Windows.UI.Xaml.Controls.MenuFlyoutItem? _selectFoldersItem;
+    private Windows.UI.Xaml.Controls.MenuFlyoutItem? _findMatchItem;
 
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -521,6 +527,8 @@ public sealed partial class FolderViewPage : Page
     /// <summary>Fills the folder menu's Move to category list for the folder it opened on.</summary>
     private void FolderFlyout_OnOpening(object? sender, object e)
     {
+        // Matches come from TV and film catalogues, so only video folders have one to find.
+        if (_findMatchItem is not null) _findMatchItem.Visibility = ViewModel.Library is MediaPlaybackType.Video ? Visibility.Visible : Visibility.Collapsed;
         if (_moveToCategoryItem is null) return;
         StorageItemViewModel? folder = ViewModel.ContextItem;
         _moveToCategoryItem.Items.Clear();
@@ -654,6 +662,26 @@ public sealed partial class FolderViewPage : Page
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to edit the folder.");
+        }
+    }
+
+    // The same reasons as EditFolder_OnClick above: ShowAsync throws when another dialog is open.
+    [DynamicWindowsRuntimeCast(typeof(StorageFolder))]
+    private async void FindMatch_OnClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            StorageItemViewModel? item = ViewModel.ContextItem;
+            if (item?.StorageItem is not StorageFolder folder) return;
+
+            if (await new FindMatchDialog(folder.Path, folder.Name).ShowAndApplyAsync())
+            {
+                await item.LoadArtworkAsync(force: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to find a match for the folder.");
         }
     }
 

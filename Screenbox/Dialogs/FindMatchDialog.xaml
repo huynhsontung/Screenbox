@@ -1,0 +1,182 @@
+<ContentDialog
+    x:Class="Screenbox.Dialogs.FindMatchDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dialogs="using:Screenbox.Dialogs"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:Screenbox.Core.Models"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:strings="using:Screenbox.Strings"
+    Title="{x:Bind strings:Resources.FindMatch}"
+    Background="{ThemeResource EmberSurfaceBrush}"
+    CloseButtonText="{x:Bind strings:Resources.Cancel}"
+    IsPrimaryButtonEnabled="{x:Bind ViewModel.HasChoice, Mode=OneWay}"
+    Opened="FindMatchDialog_OnOpened"
+    PrimaryButtonClick="FindMatchDialog_OnPrimaryButtonClick"
+    PrimaryButtonText="{x:Bind strings:Resources.FindMatchUse}"
+    Style="{StaticResource EmberContentDialogStyle}"
+    mc:Ignorable="d">
+
+    <!--  The same surface band as Edit folder, which this sits beside in the folder's menu.  -->
+    <ContentDialog.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <StaticResource x:Key="ContentDialogTopOverlay" ResourceKey="EmberOverlayBrush" />
+                    <StaticResource x:Key="ContentDialogSeparatorBorderBrush" ResourceKey="EmberStrokeSubtleBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <StaticResource x:Key="ContentDialogTopOverlay" ResourceKey="EmberOverlayBrush" />
+                    <StaticResource x:Key="ContentDialogSeparatorBorderBrush" ResourceKey="EmberStrokeSubtleBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="ContentDialogTopOverlay" ResourceKey="EmberOverlayBrush" />
+                    <StaticResource x:Key="ContentDialogSeparatorBorderBrush" ResourceKey="EmberStrokeSubtleBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Thickness x:Key="ContentDialogSeparatorThickness">0,0,0,1</Thickness>
+        </ResourceDictionary>
+    </ContentDialog.Resources>
+
+    <!--  Fixed width, so the dialog does not jump as results with long titles arrive.  -->
+    <StackPanel Width="440" Spacing="12">
+        <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap">
+            <Run Text="{x:Bind strings:Resources.FindMatchForFolder}" />
+            <Run FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Text="{x:Bind FolderName}" />
+        </TextBlock>
+
+        <!--  Online metadata is off: nothing to search with.  -->
+        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsMetadataOff}">
+            <TextBlock FontWeight="SemiBold" Text="{x:Bind strings:Resources.FindMatchMetadataOffHeader}" />
+            <TextBlock Text="{x:Bind strings:Resources.FindMatchMetadataOff}" TextWrapping="Wrap" />
+            <Button Click="OpenSettings_OnClick" Content="{x:Bind strings:Resources.OpenSettings}" />
+        </StackPanel>
+
+        <StackPanel Spacing="12" Visibility="{x:Bind IsMetadataOn}">
+            <Grid
+                Padding="12,8"
+                Background="{ThemeResource EmberSurfaceHoverBrush}"
+                BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+                BorderThickness="1"
+                ColumnSpacing="12"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                Visibility="{x:Bind ViewModel.IsPinned, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Text="{x:Bind strings:Resources.FindMatchPinned}"
+                    TextWrapping="Wrap" />
+                <Button
+                    Grid.Column="1"
+                    Command="{x:Bind ViewModel.LetScansChooseCommand}"
+                    Content="{x:Bind strings:Resources.FindMatchUnpin}" />
+            </Grid>
+
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox
+                    AutomationProperties.Name="{x:Bind strings:Resources.FindMatchQueryName}"
+                    KeyDown="QueryTextBox_OnKeyDown"
+                    MaxLength="200"
+                    Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button
+                    Grid.Column="1"
+                    Command="{x:Bind ViewModel.SearchCommand}"
+                    Content="{x:Bind strings:Resources.FindMatchSearch}" />
+            </Grid>
+            <TextBlock
+                Margin="0,-4,0,0"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind SourcesText}"
+                TextWrapping="Wrap" />
+
+            <StackPanel
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="{x:Bind ViewModel.IsSearching, Mode=OneWay}">
+                <muxc:ProgressRing
+                    Width="16"
+                    Height="16"
+                    IsActive="{x:Bind ViewModel.IsSearching, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind SearchingText}" />
+            </StackPanel>
+            <TextBlock
+                Text="{x:Bind strings:Resources.FindMatchNoMatches(ViewModel.SearchedQuery), Mode=OneWay}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasNoMatches, Mode=OneWay}" />
+
+            <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto">
+                <muxc:RadioButtons
+                    x:Name="MatchList"
+                    AutomationProperties.Name="{x:Bind strings:Resources.FindMatch}"
+                    ItemsSource="{x:Bind ViewModel.Results}"
+                    SelectionChanged="MatchList_OnSelectionChanged">
+                    <muxc:RadioButtons.ItemTemplate>
+                        <DataTemplate x:DataType="models:FoundMatch">
+                            <!--  A RadioButton root is used as the item itself, so Narrator reads the whole line.  -->
+                            <RadioButton
+                                Padding="8,0,0,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.Name="{x:Bind dialogs:FindMatchDialog.Describe(Match, Provider, IsCurrent)}">
+                                <Grid Padding="0,6" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border
+                                        Width="48"
+                                        Height="68"
+                                        Background="{ThemeResource EmberSurfaceHoverBrush}"
+                                        CornerRadius="4">
+                                        <Image Source="{x:Bind dialogs:FindMatchDialog.Poster(Match.PosterUrl)}" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                        <TextBlock
+                                            FontWeight="SemiBold"
+                                            Text="{x:Bind Match.Title}"
+                                            TextTrimming="CharacterEllipsis"
+                                            ToolTipService.ToolTip="{x:Bind Match.Title}" />
+                                        <TextBlock
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind dialogs:FindMatchDialog.Details(Match, Provider)}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border
+                                        Grid.Column="2"
+                                        Padding="8,2"
+                                        VerticalAlignment="Center"
+                                        BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Visibility="{x:Bind IsCurrent}">
+                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind strings:Resources.FindMatchCurrent}" />
+                                    </Border>
+                                </Grid>
+                            </RadioButton>
+                        </DataTemplate>
+                    </muxc:RadioButtons.ItemTemplate>
+                </muxc:RadioButtons>
+            </ScrollViewer>
+
+            <TextBlock
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind strings:Resources.FindMatchKept}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</ContentDialog>
