@@ -71,6 +71,7 @@ public sealed partial class ChapterProgressBar : UserControl
     private readonly DispatcherQueueTimer _chaptersUpdateTimer;
     private readonly double _chapterSpacing;
     private readonly ILogger<ChapterProgressBar> _logger;
+    private double _lastWidth = -1;
 
     public ChapterProgressBar()
     {
@@ -112,7 +113,9 @@ public sealed partial class ChapterProgressBar : UserControl
         {
             if (view.ProgressItems[0].Width == 0)
             {
-                view.ProgressItems[0].Width = view.ActualWidth;
+                double width = Math.Floor(view.ActualWidth);
+                view._lastWidth = width;
+                view.ProgressItems[0].Width = width;
             }
 
             view.ProgressItems[0].Maximum = (double)e.NewValue;
@@ -125,15 +128,22 @@ public sealed partial class ChapterProgressBar : UserControl
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        double newWidth = Math.Floor(e.NewSize.Width);
+        if (double.IsNaN(newWidth) || newWidth < 0 || Math.Abs(newWidth - _lastWidth) < 0.5)
+        {
+            return;
+        }
+
+        _lastWidth = newWidth;
         if (ProgressItems.Count == 1)
         {
-            ProgressItems[0].Width = ActualWidth;
+            ProgressItems[0].Width = newWidth;
         }
         else if (ProgressItems.Count > 1)
         {
             foreach (ChapterViewModel item in ProgressItems)
             {
-                item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count);
+                item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count, newWidth);
             }
         }
     }
@@ -270,9 +280,11 @@ public sealed partial class ChapterProgressBar : UserControl
                 }
 
                 // Update the width of each chapter
+                double width = Math.Floor(ActualWidth);
+                _lastWidth = width;
                 foreach (ChapterViewModel item in ProgressItems)
                 {
-                    item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count);
+                    item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count, width);
                 }
 
                 return;
@@ -280,14 +292,16 @@ public sealed partial class ChapterProgressBar : UserControl
         }
 
         ChapterIndex = 0;
+        double fallbackWidth = Math.Floor(ActualWidth);
+        _lastWidth = fallbackWidth;
         ProgressItems.Add(new ChapterViewModel
         {
             Maximum = Maximum,
-            Width = ActualWidth
+            Width = fallbackWidth
         });
     }
 
-    private double GetItemWidth(double durationMs, int chapterCount)
+    private double GetItemWidth(double durationMs, int chapterCount, double totalWidth)
     {
         if (Maximum <= 0 || durationMs <= 0)
         {
@@ -296,7 +310,7 @@ public sealed partial class ChapterProgressBar : UserControl
 
         const int AlignmentAdjustment = 1; // Tested value to make the items aligned visually
         var totalChapterSpacing = chapterCount > 0 ? _chapterSpacing * (chapterCount - 1) : 0;
-        double availableWidth = ActualWidth - totalChapterSpacing - AlignmentAdjustment;
-        return availableWidth > 0 ? durationMs / Maximum * availableWidth : 0;
+        double availableWidth = totalWidth - totalChapterSpacing - AlignmentAdjustment;
+        return availableWidth > 0 ? Math.Floor(durationMs / Maximum * availableWidth) : 0;
     }
 }

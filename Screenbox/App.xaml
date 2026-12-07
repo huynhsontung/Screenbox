@@ -11,8 +11,9 @@
     xmlns:strings="using:Screenbox.Strings">
 
     <Application.Resources>
-        <muxc:XamlControlsResources>
-            <muxc:XamlControlsResources.MergedDictionaries>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <muxc:XamlControlsResources />
                 <ResourceDictionary>
                     <!--  Brushes  -->
                     <ResourceDictionary.ThemeDictionaries>
@@ -112,8 +113,19 @@
                 <ResourceDictionary Source="ms-appx:///Styles/Icon.xaml" />
                 <ResourceDictionary Source="ms-appx:///Styles/ItemContainer.xaml" />
 
-            </muxc:XamlControlsResources.MergedDictionaries>
-        </muxc:XamlControlsResources>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--  Workarounds for WinUI 2.8.7 / UWP fractional-DPI LayoutCycleException (microsoft-ui-xaml#6218, #7768, #6003)  -->
+            <Thickness x:Key="ScrollViewerScrollBarMargin">0</Thickness>
+
+            <Style BasedOn="{StaticResource DefaultScrollBarStyle}" TargetType="ScrollBar">
+                <Setter Property="UseLayoutRounding" Value="False" />
+            </Style>
+
+            <Style BasedOn="{StaticResource DefaultSliderStyle}" TargetType="Slider">
+                <Setter Property="UseLayoutRounding" Value="False" />
+            </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
 

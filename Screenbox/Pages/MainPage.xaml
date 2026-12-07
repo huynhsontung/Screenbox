@@ -20,6 +20,7 @@
     xmlns:ui="using:CommunityToolkit.WinUI"
     muxc:BackdropMaterial.ApplyToRootOrPageBackground="True"
     Loaded="MainPage_Loaded"
+    Unloaded="MainPage_Unloaded"
     mc:Ignorable="d">
 
     <Page.Resources>
