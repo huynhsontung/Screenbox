@@ -40,6 +40,7 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private readonly Dictionary<string, Type> _pages;
     private readonly ILogger<MainPage> _logger;
+    private readonly DispatcherQueue _dispatcherQueue;
 
     public MainPage()
     {
@@ -57,6 +58,7 @@ public sealed partial class MainPage : Page, IContentFrame
         };
 
         _logger = DefaultLogging.CreateLogger<MainPage>();
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<MainPageViewModel>();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ContentFrame.Navigating += ContentFrame_Navigating;
@@ -149,7 +151,7 @@ public sealed partial class MainPage : Page, IContentFrame
                     // Defer initial NavView selection until after the current PlayerVisible
                     // transition settles so SelectionChanged / AnimateSelectionChanged doesn't
                     // run while NavigationView is still leaving the Hidden visual state.
-                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                    _dispatcherQueue.TryEnqueue(() =>
                     {
                         if (!ViewModel.PlayerVisible && ContentFrame.Content is null)
                         {

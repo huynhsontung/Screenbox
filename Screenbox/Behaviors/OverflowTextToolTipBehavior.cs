@@ -1,5 +1,5 @@
 using Microsoft.Xaml.Interactivity;
-using Windows.UI.Core;
+using Windows.System;
 using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Behaviors;
@@ -32,7 +32,7 @@ public sealed partial class OverflowTextToolTipBehavior : Behavior<TextBlock>
         }
 
         // Defer tooltip updates off the arrange pass to avoid re-entrant layout invalidation.
-        _ = sender.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+        DispatcherQueue.GetForCurrentThread()?.TryEnqueue(() =>
         {
             if (!sender.IsLoaded)
             {
