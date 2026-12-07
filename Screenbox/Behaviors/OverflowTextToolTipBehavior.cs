@@ -6,6 +6,13 @@ namespace Screenbox.Behaviors;
 
 public sealed partial class OverflowTextToolTipBehavior : Behavior<TextBlock>
 {
+    private readonly DispatcherQueue _dispatcherQueue;
+
+    public OverflowTextToolTipBehavior()
+    {
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+    }
+
     protected override void OnAttached()
     {
         base.OnAttached();
@@ -18,7 +25,7 @@ public sealed partial class OverflowTextToolTipBehavior : Behavior<TextBlock>
         AssociatedObject.IsTextTrimmedChanged -= OnIsTextTrimmedChanged;
     }
 
-    private static void OnIsTextTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
+    private void OnIsTextTrimmedChanged(TextBlock sender, IsTextTrimmedChangedEventArgs args)
     {
         if (string.IsNullOrEmpty(sender.Text))
         {
@@ -32,7 +39,7 @@ public sealed partial class OverflowTextToolTipBehavior : Behavior<TextBlock>
         }
 
         // Defer tooltip updates off the arrange pass to avoid re-entrant layout invalidation.
-        DispatcherQueue.GetForCurrentThread()?.TryEnqueue(() =>
+        _dispatcherQueue.TryEnqueue(() =>
         {
             if (!sender.IsLoaded)
             {
