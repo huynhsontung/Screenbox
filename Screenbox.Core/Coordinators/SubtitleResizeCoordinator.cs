@@ -35,7 +35,7 @@ namespace Screenbox.Core.Coordinators;
 /// </remarks>
 public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISubtitleResizeCoordinator,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
-    IRecipient<SettingsChangedMessage>
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>
 {
     // A slider drag changes the setting at every step. VLC cannot remove a track once it is added,
     // so waiting for the drag to settle keeps it from loading a file per step.
@@ -43,7 +43,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
 
     private const int TrackCacheCapacity = 4;
 
-    private readonly ISettingsService _settingsService;
+    private readonly PlayerSettingsContext _playerSettings;
     private readonly IResizedSubtitleStore _store;
     private readonly PlayerContext _playerContext;
     private readonly ILogger<SubtitleResizeCoordinator> _logger;
@@ -56,17 +56,17 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
     private ISubtitleResizeTarget? _target;
     private ShownFile? _shown;
     private VlcMediaPlayer? _player;
-    private PlaybackItem? _item;
+    private VlcPlaybackItem? _item;
 
     public SubtitleResizeCoordinator(
-        ISettingsService settingsService,
+        PlayerSettingsContext playerSettings,
         IResizedSubtitleStore store,
         PlayerContext playerContext,
         ILogger<SubtitleResizeCoordinator> logger,
         TimeSpan? scaleChangeDelay = null,
         IMessenger? messenger = null) : base(messenger ?? WeakReferenceMessenger.Default)
     {
-        _settingsService = settingsService;
+        _playerSettings = playerSettings;
         _store = store;
         _playerContext = playerContext;
         _logger = logger;
@@ -75,7 +75,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
         StartupCleanup = DeleteStaleFilesAsync();
 
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
-        Messenger.Register<SettingsChangedMessage>(this);
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
 
         // The player may already exist if this was constructed after it.
         if (playerContext.MediaPlayer is { } player)
@@ -101,9 +101,9 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
         RunOnUiThread(() => AttachPlayer(message.NewValue));
     }
 
-    public void Receive(SettingsChangedMessage message)
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, int> message)
     {
-        if (message.SettingsName != nameof(ISettingsService.SubtitleScale)) return;
+        if (message.PropertyName != nameof(PlayerSettingsContext.SubtitleScale)) return;
         ScheduleApply(_scaleChangeDelay);
     }
 
@@ -195,7 +195,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
     {
         if (!target.IsReady) return;
 
-        int scale = _settingsService.SubtitleScale;
+        int scale = _playerSettings.SubtitleScale;
         SubtitleTrackInfo? track = target.SelectedTrack;
         if (scale == SubtitleScaleRange.Default || track is not { IsResizableCodec: true })
         {
@@ -341,8 +341,10 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
         AttachItem(_player?.PlaybackItem);
     }
 
-    private void AttachItem(PlaybackItem? item)
+    private void AttachItem(IPlaybackItem? newItem)
     {
+        // The resize works on VLC's own tracks, so it only follows VLC items.
+        VlcPlaybackItem? item = newItem as VlcPlaybackItem;
         if (ReferenceEquals(_item, item)) return;
 
         if (_item is { } oldItem)
@@ -359,7 +361,7 @@ public sealed partial class SubtitleResizeCoordinator : ObservableRecipient, ISu
         AttachTarget(item is not null && _player is { } player ? new VlcSubtitleResizeTarget(player, item) : null);
     }
 
-    private void OnPlaybackItemChanged(IMediaPlayer sender, ValueChangedEventArgs<PlaybackItem?> args) =>
+    private void OnPlaybackItemChanged(IMediaPlayer sender, ValueChangedEventArgs<IPlaybackItem?> args) =>
         RunOnUiThread(() => AttachItem(args.NewValue));
 
     private void OnSelectedSubtitleChanged(ISingleSelectMediaTrackList sender, object? args) =>

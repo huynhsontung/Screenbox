@@ -2,23 +2,32 @@ using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Messages;
-using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
 
 namespace Screenbox.Core.Tests.ViewModels;
 
-/// <summary>Collects subtitle size messages for as long as it is registered.</summary>
-internal sealed class SubtitleScaleMessageLog : IRecipient<SettingsChangedMessage>, IDisposable
+/// <summary>Collects one settings context's subtitle size messages for as long as it is registered.</summary>
+internal sealed class SubtitleScaleMessageLog : IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>, IDisposable
 {
-    public List<SettingsChangedMessage> Messages { get; } = [];
+    private readonly PlayerSettingsContext _settings;
 
-    public SubtitleScaleMessageLog() => WeakReferenceMessenger.Default.Register<SettingsChangedMessage>(this);
+    public List<SettingChangedMessage<PlayerSettingsContext, int>> Messages { get; } = [];
 
-    public void Receive(SettingsChangedMessage message)
+    public SubtitleScaleMessageLog(PlayerSettingsContext settings)
     {
-        if (message.SettingsName == nameof(ISettingsService.SubtitleScale)) Messages.Add(message);
+        _settings = settings;
+        WeakReferenceMessenger.Default.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
+    }
+
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, int> message)
+    {
+        // Other tests' contexts send on the same messenger.
+        if (ReferenceEquals(message.Context, _settings) && message.PropertyName == nameof(PlayerSettingsContext.SubtitleScale))
+        {
+            Messages.Add(message);
+        }
     }
 
     public void Dispose() => WeakReferenceMessenger.Default.UnregisterAll(this);
@@ -40,20 +49,28 @@ public sealed class PlayerControlsViewModelTests
         public Task PreviousAsync() => Task.CompletedTask;
         public void Clear() { }
         public Task EnqueueAsync(IReadOnlyList<IStorageItem> files, int insertIndex = -1) => Task.CompletedTask;
+        public void Enqueue(IReadOnlyList<MediaViewModel> items, int insertIndex = -1) { }
         public void Remove(MediaViewModel item) { }
         public void InsertNext(MediaViewModel item) { }
         public void ResetCurrentItem() { }
     }
 
+    private static PlayerSettingsContext Settings(int? subtitleScale = null)
+    {
+        PlayerSettingsContext settings = new(new MemorySettingsStorage());
+        if (subtitleScale is { } scale) settings.SubtitleScale = scale;
+        return settings;
+    }
+
     // The window and files services are only stored by the constructor, and these tests never reach
     // a command that would use them.
-    private static PlayerControlsViewModel CreateViewModel(TestSettingsService settings) =>
+    private static PlayerControlsViewModel CreateViewModel(PlayerSettingsContext settings) =>
         new(new PlayQueueContext(), null!, new IdlePlayQueueCoordinator(), settings, null!, new PlayerContext());
 
     [Test]
     public async Task SubtitleScale_StartsFromTheSetting()
     {
-        PlayerControlsViewModel viewModel = CreateViewModel(new TestSettingsService { SubtitleScale = 180 });
+        PlayerControlsViewModel viewModel = CreateViewModel(Settings(180));
 
         await Assert.That(viewModel.SubtitleScale).IsEqualTo(180d);
     }
@@ -61,23 +78,24 @@ public sealed class PlayerControlsViewModelTests
     [Test]
     public async Task SubtitleScale_WritesTheSettingAndTellsOthers()
     {
-        TestSettingsService settings = new();
+        PlayerSettingsContext settings = Settings();
         PlayerControlsViewModel viewModel = CreateViewModel(settings);
-        using SubtitleScaleMessageLog log = new();
+        using SubtitleScaleMessageLog log = new(settings);
 
         viewModel.SubtitleScale = 150;
 
         await Assert.That(settings.SubtitleScale).IsEqualTo(150);
         await Assert.That(log.Messages.Count).IsEqualTo(1);
-        await Assert.That(log.Messages[0].Origin).IsEqualTo(typeof(PlayerControlsViewModel));
+        await Assert.That(log.Messages[0].NewValue).IsEqualTo(150);
     }
 
     [Test]
     public async Task SubtitleScale_LoadingTheCurrentValueSendsNothing()
     {
-        using SubtitleScaleMessageLog log = new();
+        PlayerSettingsContext settings = Settings(180);
+        using SubtitleScaleMessageLog log = new(settings);
 
-        CreateViewModel(new TestSettingsService { SubtitleScale = 180 });
+        CreateViewModel(settings);
 
         await Assert.That(log.Messages.Count).IsEqualTo(0);
     }
@@ -85,12 +103,11 @@ public sealed class PlayerControlsViewModelTests
     [Test]
     public async Task SubtitleScale_FollowsAChangeMadeElsewhere()
     {
-        TestSettingsService settings = new();
+        PlayerSettingsContext settings = Settings();
         PlayerControlsViewModel viewModel = CreateViewModel(settings);
-        using SubtitleScaleMessageLog log = new();
+        using SubtitleScaleMessageLog log = new(settings);
 
         settings.SubtitleScale = 220;
-        WeakReferenceMessenger.Default.Send(new SettingsChangedMessage(nameof(ISettingsService.SubtitleScale), typeof(SettingsPageViewModel)));
 
         await Assert.That(viewModel.SubtitleScale).IsEqualTo(220d);
 
@@ -99,9 +116,21 @@ public sealed class PlayerControlsViewModelTests
     }
 
     [Test]
+    public async Task SubtitleScale_IgnoresAnotherContextsChange()
+    {
+        PlayerSettingsContext settings = Settings(180);
+        PlayerControlsViewModel viewModel = CreateViewModel(settings);
+
+        Settings().SubtitleScale = 220;
+
+        await Assert.That(viewModel.SubtitleScale).IsEqualTo(180d);
+        await Assert.That(settings.SubtitleScale).IsEqualTo(180);
+    }
+
+    [Test]
     public async Task SubtitleScale_WritesAWholeNumberInRange()
     {
-        TestSettingsService settings = new();
+        PlayerSettingsContext settings = Settings();
         PlayerControlsViewModel viewModel = CreateViewModel(settings);
 
         viewModel.SubtitleScale = 149.6;

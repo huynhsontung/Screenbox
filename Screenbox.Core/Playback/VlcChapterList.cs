@@ -10,20 +10,20 @@ using Windows.Media.Core;
 
 namespace Screenbox.Core.Playback;
 
-public sealed partial class PlaybackChapterList : ReadOnlyCollection<ChapterCue>
+public sealed partial class VlcChapterList : ReadOnlyCollection<ChapterCue>
 {
     private readonly List<ChapterCue> _chapters;
-    private readonly PlaybackItem _item;
+    private readonly IPlaybackItem _item;
 
-    internal PlaybackChapterList(PlaybackItem item) : base(new List<ChapterCue>())
+    internal VlcChapterList(IPlaybackItem item) : base(new List<ChapterCue>())
     {
         _item = item;
         _chapters = (List<ChapterCue>)Items;
     }
 
-    public void Load(IMediaPlayer player)
+    public void Load(VlcMediaPlayer vlcPlayer)
     {
-        if (player is not VlcMediaPlayer vlcPlayer || player.PlaybackItem != _item)
+        if (vlcPlayer.PlaybackItem != _item)
         {
             return;
         }
@@ -79,5 +79,5 @@ public sealed partial class PlaybackChapterList : ReadOnlyCollection<ChapterCue>
         }));
     }
 
-    private static readonly ILogger Logger = DefaultLogging.CreateLogger<PlaybackChapterList>();
+    private static readonly ILogger Logger = DefaultLogging.CreateLogger<VlcChapterList>();
 }

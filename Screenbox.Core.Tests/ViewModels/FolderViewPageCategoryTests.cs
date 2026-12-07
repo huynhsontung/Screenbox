@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -15,7 +16,7 @@ public sealed class FolderViewPageCategoryTests
     {
         public TestDirectoryFixture Fixture { get; } = new();
         public DatabaseService Database { get; private set; } = null!;
-        public TestSettingsService Settings { get; } = new();
+        public LibrarySettingsContext Settings { get; } = new(new MemorySettingsStorage());
         public List<StorageItemViewModel> Folders { get; } = [];
 
         public static async Task<Library> CreateAsync(params string[] names)

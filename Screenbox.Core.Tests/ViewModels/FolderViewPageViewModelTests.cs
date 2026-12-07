@@ -48,7 +48,7 @@ public sealed class FolderViewPageViewModelTests
             folderStatsService: null!,
             watchStateService: null!,
             folderCategoryStore: null!,
-            settingsService: null!,
+            librarySettings: null!,
             logger: NullLogger<FolderViewPageViewModel>.Instance);
     }
 
@@ -64,7 +64,7 @@ public sealed class FolderViewPageViewModelTests
             folderStatsService: null!,
             watchStateService: null!,
             folderCategoryStore: null!,
-            settingsService: null!,
+            librarySettings: null!,
             logger: NullLogger<FolderViewPageViewModel>.Instance);
     }
 

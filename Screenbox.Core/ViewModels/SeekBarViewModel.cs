@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -59,7 +60,8 @@ public sealed partial class SeekBarViewModel :
 
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
-    private readonly ISettingsService _settingsService;
+    private readonly PlaybackSettingsContext _playbackSettings;
+    private readonly PlayerSettingsContext _playerSettings;
     private readonly PlayerContext _playerContext;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _bufferingTimer;
@@ -75,11 +77,12 @@ public sealed partial class SeekBarViewModel :
     private bool _timeChangeOverride;
     private MediaViewModel? _currentItem;
 
-    public SeekBarViewModel(ISettingsService settingsService, IPlaybackProgressTracker playbackProgressTracker,
-        IWatchStateService watchStateService, WatchStateContext watchStateContext, PlayerContext playerContext,
-        ILogger<SeekBarViewModel> logger)
+    public SeekBarViewModel(PlaybackSettingsContext playbackSettings, PlayerSettingsContext playerSettings,
+        IPlaybackProgressTracker playbackProgressTracker, IWatchStateService watchStateService,
+        WatchStateContext watchStateContext, PlayerContext playerContext, ILogger<SeekBarViewModel> logger)
     {
-        _settingsService = settingsService;
+        _playbackSettings = playbackSettings;
+        _playerSettings = playerSettings;
         _playbackProgressTracker = playbackProgressTracker;
         _watchStateService = watchStateService;
         _watchStateContext = watchStateContext;
@@ -172,7 +175,7 @@ public sealed partial class SeekBarViewModel :
             if (!_playbackProgressTracker.IsLoaded)
             {
                 await _playbackProgressTracker.LoadFromDiskAsync();
-                _watchStateService.ThresholdPercent = _settingsService.WatchedThresholdPercent;
+                _watchStateService.ThresholdPercent = _playerSettings.WatchedThresholdPercent;
                 await _watchStateService.LoadAsync();
                 if (_currentItem != null)
                 {
@@ -278,11 +281,11 @@ public sealed partial class SeekBarViewModel :
 
     private void RestoreLastPosition(MediaViewModel media)
     {
-        if (!_settingsService.PersistPlaybackPosition) return;
+        if (!_playbackSettings.PersistPlaybackPosition) return;
 
         TimeSpan lastPosition = _playbackProgressTracker.GetPosition(media.Location);
         if (lastPosition <= TimeSpan.Zero) return;
-        if (_settingsService.RestorePlaybackPosition || media.IsResumeRequested)
+        if (_playbackSettings.RestorePlaybackPosition || media.IsResumeRequested)
         {
             if (media.IsPlaying)
             {
@@ -466,20 +469,15 @@ public sealed partial class SeekBarViewModel :
         }
     }
 
-    private void UpdateChapters(PlaybackChapterList? chapterList)
+    private void UpdateChapters(IReadOnlyList<ChapterCue>? chapterList)
     {
         Chapters.Clear();
         if (chapterList == null) return;
-        if (MediaPlayer != null)
-        {
-            chapterList.Load(MediaPlayer);
-        }
 
         foreach (ChapterCue chapterCue in chapterList)
         {
             Chapters.Add(chapterCue);
         }
-        // Chapters.SyncItems(chapterList);
     }
 
     /// <remarks>
@@ -489,7 +487,7 @@ public sealed partial class SeekBarViewModel :
     internal void UpdateProgress(TimeSpan position)
     {
         MediaViewModel? item = _currentItem;
-        if (!_settingsService.PersistPlaybackPosition ||
+        if (!_playbackSettings.PersistPlaybackPosition ||
             item == null || NaturalDuration <= TimeSpan.FromMinutes(1) ||
             DateTimeOffset.Now - _playbackProgressTracker.LastUpdated <= TimeSpan.FromSeconds(3))
             return;

@@ -20,6 +20,7 @@ using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Windows.Media.Playback;
 using Windows.Storage;
+using Screenbox.Core.MediaSources;
 using Windows.Storage.Search;
 
 namespace Screenbox.Core.ViewModels;
@@ -33,11 +34,11 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
 
     public ObservableCollection<string> VideoTracks { get; }
 
-    private PlaybackSubtitleTrackList? ItemSubtitleTrackList => MediaPlayer?.PlaybackItem?.SubtitleTracks;
+    private ISubtitleTrackList? ItemSubtitleTrackList => MediaPlayer?.PlaybackItem?.SubtitleTracks;
 
-    private PlaybackAudioTrackList? ItemAudioTrackList => MediaPlayer?.PlaybackItem?.AudioTracks;
+    private ISingleSelectMediaTrackList<AudioTrack>? ItemAudioTrackList => MediaPlayer?.PlaybackItem?.AudioTracks;
 
-    private PlaybackVideoTrackList? ItemVideoTrackList => MediaPlayer?.PlaybackItem?.VideoTracks;
+    private ISingleSelectMediaTrackList<VideoTrack>? ItemVideoTrackList => MediaPlayer?.PlaybackItem?.VideoTracks;
 
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
@@ -102,7 +103,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     public partial TrackPickerDisplayMode DisplayMode { get; set; } = TrackPickerDisplayMode.Composite;
 
     private readonly IFilesService _filesService;
-    private readonly ISettingsService _settingsService;
+    private readonly PlaybackSettingsContext _playbackSettings;
     private readonly PlayerContext _playerContext;
     private readonly ILogger<CompositeTrackPickerViewModel> _logger;
     private readonly IShowTrackDefaultsStore _trackDefaultsStore;
@@ -117,11 +118,11 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     private CancellationTokenSource? _cts;
 
     public CompositeTrackPickerViewModel(PlayerContext playerContext, IFilesService filesService,
-        ISettingsService settingsService, IShowTrackDefaultsStore trackDefaultsStore, LibraryContext libraryContext,
+        PlaybackSettingsContext playbackSettings, IShowTrackDefaultsStore trackDefaultsStore, LibraryContext libraryContext,
         ILogger<CompositeTrackPickerViewModel> logger)
     {
         _filesService = filesService;
-        _settingsService = settingsService;
+        _playbackSettings = playbackSettings;
         _trackDefaultsStore = trackDefaultsStore;
         _libraryContext = libraryContext;
         _playerContext = playerContext;
@@ -139,17 +140,18 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     /// <summary>
     /// Try load a subtitle in the same directory with the same name
     /// </summary>
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     public async void Receive(QueueCurrentItemChangedMessage message)
     {
         _cts?.Cancel();
         ResetShowDefaults();
         if (MediaPlayer is not VlcMediaPlayer player) return;
-        if (message.Value is not { Source: StorageFile file, MediaType: MediaPlaybackType.Video } media)
+        if (message.Value is not { MediaType: MediaPlaybackType.Video } media ||
+            media.Source is not IFileMediaSource fileSource ||
+            await fileSource.GetStorageFileAsync() is not { } file)
             return;
 
         bool subtitleInitialized = false;
-        var playbackSubtitleTrackList = media.Item.Value?.SubtitleTracks;
+        var playbackSubtitleTrackList = MediaPlayer.PlaybackItem?.SubtitleTracks;
         if (playbackSubtitleTrackList == null) return;
         if (playbackSubtitleTrackList.Count > 0) subtitleInitialized = true;
 
@@ -159,17 +161,17 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             foreach (StorageFile subtitleFile in subtitles)
             {
                 // Preload subtitle but don't select it
-                playbackSubtitleTrackList.AddExternalSubtitle(player, subtitleFile, false);
+                playbackSubtitleTrackList.AddExternalSubtitle(subtitleFile, false);
             }
         }
 
-        if (!subtitleInitialized && media.Item.Value is { } playbackItem)
+        if (!subtitleInitialized && MediaPlayer.PlaybackItem is { } playbackItem)
         {
             try
             {
                 using var cts = new CancellationTokenSource();
                 _cts = cts;
-                await playbackItem.Media.WaitForParsed(TimeSpan.FromSeconds(5), cts.Token);
+                await playbackItem.WaitForParsedAsync(TimeSpan.FromSeconds(5), cts.Token);
             }
             catch (OperationCanceledException)
             {
@@ -181,7 +183,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             }
         }
 
-        if (media.Item.Value is { } item)
+        if (player.PlaybackItem is { } item)
         {
             await ApplyTrackDefaultsAsync(player, item, file);
         }
@@ -191,7 +193,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     /// Starts the episode with its show's default tracks, or the closest ones another release has, then the languages
     /// last picked. A default with nothing close in this episode is reported for the "!" on the button.
     /// </summary>
-    private async Task ApplyTrackDefaultsAsync(VlcMediaPlayer player, PlaybackItem item, StorageFile file)
+    private async Task ApplyTrackDefaultsAsync(VlcMediaPlayer player, IPlaybackItem item, StorageFile file)
     {
         int generation = _defaultsGeneration;
         HashSet<string> roots = new(StringComparer.OrdinalIgnoreCase);
@@ -231,11 +233,11 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         DefaultsFailed = failed;
         RefreshShowDefaults(item);
 
-        int audioIndex = AudioDefaultIndex >= 0 ? AudioDefaultIndex : FindLanguage(item.AudioTracks, _settingsService.PersistentAudioLanguage);
+        int audioIndex = AudioDefaultIndex >= 0 ? AudioDefaultIndex : FindLanguage(item.AudioTracks, _playbackSettings.AudioLanguage);
         if (audioIndex >= 0 && audioIndex < item.AudioTracks.Count)
         {
             item.AudioTracks.SelectedIndex = audioIndex;
-            _wantedAudioTrackId = item.AudioTracks[audioIndex].VlcTrackId;
+            _wantedAudioTrackId = int.TryParse(item.AudioTracks[audioIndex].Id, out int trackId) ? trackId : NoTrack;
 
             // VLC can still choose the file's own track when it starts, so the choice is made again once it plays.
             player.PlaybackStateChanged -= OnPlaybackStateChanged;
@@ -248,7 +250,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         }
         else
         {
-            TrySetSubtitleFromLanguage(item.SubtitleTracks, _settingsService.PersistentSubtitleLanguage);
+            TrySetSubtitleFromLanguage(item.SubtitleTracks, _playbackSettings.SubtitleLanguage);
         }
     }
 
@@ -269,7 +271,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     }
 
     /// <summary>Works out which rows the show's defaults point at in this episode, without changing the selection.</summary>
-    private void RefreshShowDefaults(PlaybackItem item)
+    private void RefreshShowDefaults(IPlaybackItem item)
     {
         AudioDefaultIndex = -1;
         SubtitleDefaultIndex = -1;
@@ -354,7 +356,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             isDefault ? NotificationKind.ShowDefaultCleared : NotificationKind.ShowDefaultSet, title: show.ShowName, message: displayLabel));
     }
 
-    private static TrackPreference? PreferenceAt(PlaybackItem item, TrackKind kind, int menuIndex)
+    private static TrackPreference? PreferenceAt(IPlaybackItem item, TrackKind kind, int menuIndex)
     {
         if (kind == TrackKind.Subtitle && menuIndex == 0) return new TrackPreference(string.Empty, string.Empty, string.Empty, IsOff: true);
 
@@ -383,7 +385,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         return -1;
     }
 
-    private static void TrySetSubtitleFromLanguage(PlaybackSubtitleTrackList subtitleTrackList, string persistentLanguage)
+    private static void TrySetSubtitleFromLanguage(ISubtitleTrackList subtitleTrackList, string persistentLanguage)
     {
         // Check persistent subtitle value to try and select a subtitle
         if (!string.IsNullOrEmpty(persistentLanguage))
@@ -499,12 +501,12 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
 
         if (value < 0)
         {
-            _settingsService.PersistentSubtitleLanguage = string.Empty;
+            _playbackSettings.SubtitleLanguage = string.Empty;
         }
         else if (value < SubtitleTracks.Count)
         {
             var subtitle = ItemSubtitleTrackList[value];
-            _settingsService.PersistentSubtitleLanguage =
+            _playbackSettings.SubtitleLanguage =
                 $"{subtitle.LanguageTag},{subtitle.Language},{LanguageHelper.GetPreferredLanguage().Substring(0, 2)}";
         }
     }
@@ -513,12 +515,12 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     {
         if (ItemAudioTrackList == null || _isRebuildingTrackLists || value < 0 || value >= ItemAudioTrackList.Count) return;
         ItemAudioTrackList.SelectedIndex = value;
-        _wantedAudioTrackId = ItemAudioTrackList[value].VlcTrackId;
+        _wantedAudioTrackId = int.TryParse(ItemAudioTrackList[value].Id, out int trackId) ? trackId : NoTrack;
 
         // A track picked in the menu is remembered for every video, as subtitles are.
         if (!_flyoutOpened) return;
         AudioTrack track = ItemAudioTrackList[value];
-        _settingsService.PersistentAudioLanguage = $"{track.LanguageTag},{track.Language}";
+        _playbackSettings.AudioLanguage = $"{track.LanguageTag},{track.Language}";
     }
 
     partial void OnVideoTrackIndexChanged(int value)
@@ -535,11 +537,11 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     {
         try
         {
-            if (ItemSubtitleTrackList == null || MediaPlayer is not VlcMediaPlayer player) return;
+            if (ItemSubtitleTrackList == null) return;
             StorageFile? file = await _filesService.PickFileAsync(FilesHelpers.SupportedSubtitleFormats.Add("*").ToArray());
             if (file == null) return;
 
-            ItemSubtitleTrackList.AddExternalSubtitle(player, file, true);
+            ItemSubtitleTrackList.AddExternalSubtitle(file, true);
             Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
         }
         catch (Exception e)

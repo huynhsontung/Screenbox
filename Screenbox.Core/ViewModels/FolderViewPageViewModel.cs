@@ -9,9 +9,11 @@ using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -95,7 +97,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     private readonly IFolderStatsService _folderStatsService;
     private readonly IWatchStateService _watchStateService;
     private readonly IFolderCategoryStore _folderCategoryStore;
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly ILogger<FolderViewPageViewModel> _logger;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _loadingTimer;
@@ -108,7 +110,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     public FolderViewPageViewModel(IFilesService filesService, INavigationService navigationService,
         StorageItemViewModelFactory storageVmFactory, IArtworkService artworkService, IDatabaseService databaseService,
         IFolderStatsService folderStatsService, IWatchStateService watchStateService,
-        IFolderCategoryStore folderCategoryStore, ISettingsService settingsService,
+        IFolderCategoryStore folderCategoryStore, LibrarySettingsContext librarySettings,
         ILogger<FolderViewPageViewModel> logger)
     {
         _filesService = filesService;
@@ -119,7 +121,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         _folderStatsService = folderStatsService;
         _watchStateService = watchStateService;
         _folderCategoryStore = folderCategoryStore;
-        _settingsService = settingsService;
+        _librarySettings = librarySettings;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _loadingTimer = _dispatcherQueue.CreateTimer();
@@ -417,11 +419,11 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     /// <summary>Whether this library's Other folders section is collapsed. Music and Videos each remember their own.</summary>
     private bool IsOtherFoldersCollapsed
     {
-        get => Library is MediaPlaybackType.Music ? _settingsService.MusicOtherFoldersCollapsed : _settingsService.VideosOtherFoldersCollapsed;
+        get => Library is MediaPlaybackType.Music ? _librarySettings.MusicOtherFoldersCollapsed : _librarySettings.VideosOtherFoldersCollapsed;
         set
         {
-            if (Library is MediaPlaybackType.Music) _settingsService.MusicOtherFoldersCollapsed = value;
-            else _settingsService.VideosOtherFoldersCollapsed = value;
+            if (Library is MediaPlaybackType.Music) _librarySettings.MusicOtherFoldersCollapsed = value;
+            else _librarySettings.VideosOtherFoldersCollapsed = value;
         }
     }
 
@@ -538,7 +540,14 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     private void Play(StorageItemViewModel? item)
     {
         if (item?.Media == null) return;
-        Messenger.SendQueueAndPlay(item.Media, _playableItems, true);
+        if (item.Media.Source is IExpandableMediaSource)
+        {
+            Messenger.Send(new PlayMediaMessage(item.Media, false));
+        }
+        else
+        {
+            Messenger.SendQueueAndPlay(item.Media, _playableItems, true);
+        }
     }
 
     [RelayCommand]
@@ -587,7 +596,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 StorageItemViewModel item = _storageVmFactory.GetInstance(storageFile);
                 item.IsInMusicLibrary = Library is MediaPlaybackType.Music;
                 Items.Add(item);
-                if (item.Media != null) _playableItems.Add(item.Media);
+                if (item.Media != null && item.Media.Source is not IExpandableMediaSource) _playableItems.Add(item.Media);
             }
         }
 
@@ -614,7 +623,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 StorageItemViewModel item = _storageVmFactory.GetInstance(storageItem);
                 item.IsInMusicLibrary = Library is MediaPlaybackType.Music;
                 Items.Add(item);
-                if (item.Media != null) _playableItems.Add(item.Media);
+                if (item.Media != null && item.Media.Source is not IExpandableMediaSource) _playableItems.Add(item.Media);
             }
         }
 

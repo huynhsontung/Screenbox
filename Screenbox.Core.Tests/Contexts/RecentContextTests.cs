@@ -1,3 +1,4 @@
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
@@ -63,7 +64,7 @@ public class RecentContextTests
     private static RecentContext CreateFilledContext(Action clearStoredList)
     {
         var context = new RecentContext(clearStoredList);
-        var media = new MediaViewModel(new PlayerContext(), new TestPlayerService(), new Uri("file:///c:/videos/episode.mkv"));
+        var media = new MediaViewModel(new UriMediaSource(new Uri("file:///c:/videos/episode.mkv")));
         context.Recent.Add(media);
         context.PathToMruMappings[media.Location] = "token";
         context.TokenToMediaMappings["token"] = media;

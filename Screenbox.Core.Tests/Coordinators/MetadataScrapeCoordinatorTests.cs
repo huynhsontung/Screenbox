@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
@@ -21,15 +22,15 @@ public sealed class MetadataScrapeCoordinatorTests
     // (ScrapeFolderAsync_NeverOverwritesAManualPosterOrCustomTitle) builds its own coordinator with
     // a real ArtworkService instead of using this helper.
     private static MetadataScrapeCoordinator CreateCoordinator(
-        TestSettingsService settings, IMetadataProviderFactory factory, IDatabaseService database) =>
+        LibrarySettingsContext settings, IMetadataProviderFactory factory, IDatabaseService database) =>
         new(factory, settings, database, new FakeArtworkService(), NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
     // Matches the brief's illustrative test exactly: a coordinator built from a single provider,
     // backed by a database that throws if touched at all - the disabled path must never reach it.
-    private static MetadataScrapeCoordinator CreateCoordinator(TestSettingsService settings, IMetadataProvider provider) =>
+    private static MetadataScrapeCoordinator CreateCoordinator(LibrarySettingsContext settings, IMetadataProvider provider) =>
         CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), new ThrowingDatabaseService());
 
-    private static MetadataScrapeCoordinator CreateCoordinatorWithFactory(TestSettingsService settings, IMetadataProviderFactory factory) =>
+    private static MetadataScrapeCoordinator CreateCoordinatorWithFactory(LibrarySettingsContext settings, IMetadataProviderFactory factory) =>
         CreateCoordinator(settings, factory, new ThrowingDatabaseService());
 
     private static async Task<DatabaseService> CreateDatabaseAsync(string dir)
@@ -48,7 +49,7 @@ public sealed class MetadataScrapeCoordinatorTests
     {
         // The feature is opt-in. With the master toggle off, nothing may reach a provider.
         var provider = new FakeMetadataProvider("counting-fake");
-        var settings = new TestSettingsService { MetadataEnabled = false };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
         var coordinator = CreateCoordinator(settings, provider);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(@"D:\Anime\Dan Da Dan", "Dan Da Dan", default);
@@ -65,7 +66,7 @@ public sealed class MetadataScrapeCoordinatorTests
         // until they opt in. Providers are obtained lazily through a factory so construction itself
         // is gated - GetEnabledProviders() is the one call that (in the real factory) builds them.
         var factory = new FakeMetadataProviderFactory();
-        var settings = new TestSettingsService { MetadataEnabled = false };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
         var coordinator = CreateCoordinatorWithFactory(settings, factory);
 
         await coordinator.ScrapeFolderAsync(@"D:\Anime\Dan Da Dan", "Dan Da Dan", default);
@@ -77,7 +78,7 @@ public sealed class MetadataScrapeCoordinatorTests
     public async Task ScrapeLibraryAsync_Disabled_MakesNoProviderCalls()
     {
         var factory = new FakeMetadataProviderFactory();
-        var settings = new TestSettingsService { MetadataEnabled = false };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
         var coordinator = CreateCoordinatorWithFactory(settings, factory);
 
         await coordinator.ScrapeLibraryAsync(null, default);
@@ -109,7 +110,7 @@ public sealed class MetadataScrapeCoordinatorTests
         });
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("171018", "Dan Da Dan", null, 2024, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
@@ -131,7 +132,7 @@ public sealed class MetadataScrapeCoordinatorTests
         await db.SaveScrapeCacheAsync(new FolderScrapeCacheDto { Path = path, LastScraped = DateTimeOffset.UtcNow });
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Whatever", null, null, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "hayase-cache", CancellationToken.None);
@@ -155,7 +156,7 @@ public sealed class MetadataScrapeCoordinatorTests
         // it in the list it hands the coordinator in the first place.
         var disabledProvider = new FakeMetadataProvider("tmdb", [new MetadataMatch("9", "Dan Da Dan", null, 2024, null)]);
         var enabledProvider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Dan Da Dan", null, 2024, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(enabledProvider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
@@ -174,7 +175,7 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var firstProvider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Dan Da Dan", null, 2024, null)]);
         var secondProvider = new FakeMetadataProvider("jikan", [new MetadataMatch("2", "Dan Da Dan", null, 2024, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(firstProvider, secondProvider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
@@ -194,7 +195,7 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var firstProvider = new FakeMetadataProvider("anilist");
         var secondProvider = new FakeMetadataProvider("jikan", [new MetadataMatch("2", "Dan Da Dan", null, 2024, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(firstProvider, secondProvider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
@@ -225,7 +226,7 @@ public sealed class MetadataScrapeCoordinatorTests
             new MetadataMatch("102", "Another Unrelated Title Entirely", null, null, null)
         ]);
         var goodProvider = new FakeMetadataProvider("jikan", [new MetadataMatch("2", "Dan Da Dan", null, 2024, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(weakProvider, goodProvider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
@@ -250,7 +251,7 @@ public sealed class MetadataScrapeCoordinatorTests
         const string path = @"D:\Anime\Jujutsu Kaisen\Season 1";
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Jujutsu Kaisen", null, 2020, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Season 1", CancellationToken.None);
@@ -276,7 +277,7 @@ public sealed class MetadataScrapeCoordinatorTests
         // something (a fuzzy search rarely returns literally nothing), but it must not be accepted.
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("999", "Completely Unrelated Show Title", null, null, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "hayase-cache", CancellationToken.None);
@@ -312,7 +313,7 @@ public sealed class MetadataScrapeCoordinatorTests
         // a permanent rename the user never asked for.
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("1", "DAN DA DAN.", "synopsis", 2024, "https://example.com/poster.jpg")]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
@@ -342,7 +343,7 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("1", "JUJUTSU KAISEN", "synopsis", 2020, "https://example.com/jjk.jpg")]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), settings, db, artwork,
@@ -375,7 +376,7 @@ public sealed class MetadataScrapeCoordinatorTests
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("1", "Jujutsu Kaisen", "synopsis", 2020, "https://example.com/jjk.jpg")]);
         var factory = new FakeMetadataProviderFactory(provider);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
             factory, settings, db, artwork, NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
@@ -413,7 +414,7 @@ public sealed class MetadataScrapeCoordinatorTests
         });
 
         var provider = new FakeMetadataProvider("anilist");
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "NCOP & NCED", CancellationToken.None);
@@ -434,7 +435,7 @@ public sealed class MetadataScrapeCoordinatorTests
         await db.SetFolderCustomTitleAsync(seasonPath, null);
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Jujutsu Kaisen", null, null, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -466,7 +467,7 @@ public sealed class MetadataScrapeCoordinatorTests
         // The provider would happily supply a different title and a different poster.
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("1", "Dan Da Dan", "A different synopsis.", 2024, "https://example.com/scraped-poster.jpg")]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var artworkService = new ArtworkService(db, NullLogger<ArtworkService>.Instance);
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), settings, db, artworkService,
@@ -512,7 +513,7 @@ public sealed class MetadataScrapeCoordinatorTests
         await db.SetFolderPosterAsync(@"D:\Anime\Frieren", "g_cached_frame.jpg", PosterSource.AutoFrame);
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Match", null, null, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -541,7 +542,7 @@ public sealed class MetadataScrapeCoordinatorTests
         await db.SetFolderCustomTitleAsync(pathB, null);
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Frieren", null, null, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         // 30s: if the coordinator mistakenly throttled between these folders, this test would take
         // over 30s to complete instead of the well-under-5s asserted below.
         var coordinator = new MetadataScrapeCoordinator(
@@ -569,7 +570,7 @@ public sealed class MetadataScrapeCoordinatorTests
         await db.SetFolderCustomTitleAsync(@"D:\Anime\Frieren", null);
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Match", null, null, null)]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         // 30s: long enough that the test would be obviously, badly wrong if cancellation failed to
         // cut the delay short - without this test itself ever waiting anywhere near that long.
         var coordinator = new MetadataScrapeCoordinator(
@@ -619,7 +620,7 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("171018", "Dan Da Dan", "A fresher synopsis.", 2024, "https://s4.anilist.co/extra-large.jpg")]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), settings, db, artwork,
@@ -651,7 +652,7 @@ public sealed class MetadataScrapeCoordinatorTests
             [new MetadataMatch("171018", "Dan Da Dan", "synopsis", 2024, "https://s4.anilist.co/poster.jpg")]);
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db, artwork,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artwork,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -675,7 +676,7 @@ public sealed class MetadataScrapeCoordinatorTests
         var provider = new FakeMetadataProvider("anilist");
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db, artwork,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artwork,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -704,7 +705,7 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Match", null, null, null)]);
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db,
             new FakeArtworkService(), NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30));
         using var cts = new CancellationTokenSource();
         cts.CancelAfter(TimeSpan.FromMilliseconds(200));
@@ -735,7 +736,7 @@ public sealed class MetadataScrapeCoordinatorTests
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Jujutsu Kaisen", "synopsis", null, null)]);
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db, artwork,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artwork,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -759,7 +760,7 @@ public sealed class MetadataScrapeCoordinatorTests
             [new MetadataMatch("1", "JUJUTSU KAISEN", "synopsis", 2020, "https://example.com/jjk.jpg")]);
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db, artwork,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artwork,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -791,7 +792,7 @@ public sealed class MetadataScrapeCoordinatorTests
             [new MetadataMatch("171018", "Dan Da Dan", "A different synopsis.", 2024, "https://127.0.0.1:9/scraped-poster.jpg")]);
         var artworkService = new ArtworkService(db, NullLogger<ArtworkService>.Instance);
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db, artworkService,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artworkService,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
@@ -818,7 +819,7 @@ public sealed class MetadataScrapeCoordinatorTests
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("171018", "Dan Da Dan", null, 2024, "https://example.com/p.jpg")]);
         var artwork = new FakeArtworkService();
         var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new TestSettingsService { MetadataEnabled = true }, db, artwork,
+            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artwork,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
         await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);

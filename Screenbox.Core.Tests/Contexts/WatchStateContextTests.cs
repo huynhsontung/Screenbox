@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Factories;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
@@ -27,7 +28,7 @@ public sealed class WatchStateContextTests
     }
 
     private static MediaViewModelFactory CreateMediaFactory() =>
-        new(new TestPlayerService(), new PlayerContext(), new LibraryContext());
+        new(new MediaSourceFactory(), new LibraryContext());
 
     [Test]
     public async Task InitialState_ShouldBeEmptyAndNotLoaded()
@@ -80,10 +81,10 @@ public sealed class WatchStateContextTests
         {
             Videos = new VideosLibrary(new List<MediaViewModel>
             {
-                new(playerContext, testPlayerService, file)
+                new(new MediaSourceFactory().Create(file))
             })
         };
-        var mediaFactory = new MediaViewModelFactory(testPlayerService, playerContext, libraryContext);
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(), libraryContext);
         var context = new WatchStateContext(service, mediaFactory, new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
         await context.RefreshAsync(25);
@@ -347,21 +348,21 @@ public sealed class WatchStateContextTests
     private static readonly TimeSpan Episode = TimeSpan.FromMinutes(20);
 
     private static MediaViewModel CreateMedia(string location) =>
-        new(new PlayerContext(), new TestPlayerService(), new Uri(location));
+        new(new UriMediaSource(new Uri(location)));
 
     private static async Task<MediaViewModel> CreateMediaForFileAsync(string dir, string fileName)
     {
         string path = Path.Combine(dir, fileName);
         await File.WriteAllTextAsync(path, "x");
         StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-        return new MediaViewModel(new PlayerContext(), new TestPlayerService(), file);
+        return new MediaViewModel(new MediaSourceFactory().Create(file));
     }
 
     private static MediaViewModelFactory CreateLibraryFactory(params MediaViewModel[] videos)
     {
         var testPlayerService = new TestPlayerService();
         var libraryContext = new LibraryContext { Videos = new VideosLibrary(new List<MediaViewModel>(videos)) };
-        return new MediaViewModelFactory(testPlayerService, new PlayerContext(), libraryContext);
+        return new MediaViewModelFactory(new MediaSourceFactory(), libraryContext);
     }
 
     [Test]

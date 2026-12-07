@@ -1,3 +1,4 @@
+using Screenbox.Core.MediaSources;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -77,7 +78,8 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     private readonly WatchStateContext _watchStateContext;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly IFilesService _filesService;
-    private readonly ISettingsService _settingsService;
+    private readonly GeneralSettingsContext _generalSettings;
+    private readonly IPlaylistService _playlistService;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _changeDebounceTimer;
     private readonly DispatcherQueueTimer _shelvesDebounceTimer;
@@ -95,7 +97,8 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         SelectionViewModel selection,
         MediaViewModelFactory mediaFactory,
         IFilesService filesService,
-        ISettingsService settingsService,
+        GeneralSettingsContext generalSettings,
+        IPlaylistService playlistService,
         LibraryContext libraryContext,
         INavigationService navigationService,
         IArtworkService artworkService,
@@ -107,7 +110,8 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         _watchStateContext = watchStateContext;
         _mediaFactory = mediaFactory;
         _filesService = filesService;
-        _settingsService = settingsService;
+        _generalSettings = generalSettings;
+        _playlistService = playlistService;
         _libraryContext = libraryContext;
         _navigationService = navigationService;
         _artworkService = artworkService;
@@ -131,7 +135,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         {
             try
             {
-                Task recentTask = _settingsService.ShowRecent
+                Task recentTask = _generalSettings.ShowRecent
                     ? UpdateRecentMediaListAsync(false)
                     : Task.CompletedTask;
                 await Task.WhenAll(recentTask, RefreshContinueWatchingAsync());
@@ -254,7 +258,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             await SafeLoadDetailsAsync(media);
         }
 
-        StorageFile? file = media.Source as StorageFile;
+        StorageFile? file = media.Source is IFileMediaSource fileSource ? await fileSource.GetStorageFileAsync() : null;
         string fileName = file?.Name ?? media.Name;
 
         // Music has no series or episodes: a track named "Artist - 03" is not episode 3 of anything.
@@ -477,14 +481,14 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     private void OpenUrl(Uri? url)
     {
         if (url == null) return;
-        Messenger.Send(new PlayMediaMessage(url));
+        Messenger.Send(new PlayMediaMessage(_mediaFactory.Create(url)));
     }
 
     private async Task UpdateContentAsync()
     {
         // Update recent media
         Task recentTask;
-        if (_settingsService.ShowRecent)
+        if (_generalSettings.ShowRecent)
         {
             recentTask = UpdateRecentMediaListAsync(true);
         }
@@ -546,7 +550,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         var fetchTasks = tokens.Select(async token =>
         {
             if (_recentContext.TokenToMediaMappings.TryGetValue(token, out var cachedMedia) &&
-                cachedMedia.Source is StorageFile cachedFile)
+                cachedMedia.Source is IFileMediaSource { StorageFile: { } cachedFile })
             {
                 return (Token: token, File: (StorageFile?)cachedFile, Media: (MediaViewModel?)cachedMedia);
             }
@@ -726,7 +730,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         IReadOnlyList<IStorageItem> items = await _filesService.GetSupportedItems(folder).GetItemsAsync();
         IStorageFile[] files = items.OfType<IStorageFile>().ToArray();
         if (files.Length == 0) return;
-        Messenger.Send(new PlayMediaMessage(files));
+        await Messenger.PlayFilesAsync(files, _playlistService, _generalSettings.EnqueueAllFilesInFolder);
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -808,4 +812,5 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         public static FolderChain Empty { get; } = new(Array.Empty<StorageFolder>(), false);
     }
 }
+
 

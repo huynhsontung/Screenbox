@@ -599,7 +599,7 @@
                                 <CheckBox
                                     AutomationProperties.FullDescription="{x:Bind SettingsUseIndexerDescriptionText.Text}"
                                     Content="{x:Bind strings:Resources.SettingsUseIndexerHeader}"
-                                    IsChecked="{x:Bind ViewModel.UseIndexer, Mode=TwoWay}" />
+                                    IsChecked="{x:Bind ViewModel.LibrarySettings.UseIndexer, Mode=TwoWay}" />
                                 <TextBlock
                                     x:Name="SettingsUseIndexerDescriptionText"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -693,14 +693,14 @@
                     Header="{x:Bind strings:Resources.SettingsLanguageSelectionHeader}"
                     HeaderIcon="{ui:FontIcon Glyph=&#xF2B7;}">
                     <ComboBox
-                        x:Name="LanguageComboBox"
                         MinWidth="150"
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsLanguageSelectionDescription}"
-                        ItemsSource="{x:Bind ViewModel.AvailableLanguages}"
-                        SelectedIndex="{x:Bind ViewModel.SelectedLanguage, Mode=TwoWay}">
+                        ItemsSource="{x:Bind LanguageOptions}"
+                        SelectedItem="{x:Bind SelectedLanguage, Mode=TwoWay}"
+                        SelectionChanged="LanguageComboBox_OnSelectionChanged">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:LanguageInfo">
-                                <TextBlock Text="{x:Bind NativeName}" TextAlignment="DetectFromContent" />
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{x:Bind helpers:ItemLabelHelper.GetLanguageLabel((x:String))}" TextAlignment="DetectFromContent" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                         <interactivity:Interaction.Behaviors>
@@ -719,7 +719,7 @@
                     Header="{x:Bind strings:Resources.SettingsEnqueueAllFilesInFolderHeader}"
                     HeaderIcon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
                                              Glyph={StaticResource FolderListGlyph}}">
-                    <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsEnqueueAllFilesInFolderDescription}" IsOn="{x:Bind ViewModel.EnqueueAllFilesInFolder, Mode=TwoWay}" />
+                    <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsEnqueueAllFilesInFolderDescription}" IsOn="{x:Bind ViewModel.GeneralSettings.EnqueueAllFilesInFolder, Mode=TwoWay}" />
                 </ctc:SettingsCard>
                 <!--  Frame Capture Location  -->
                 <ctc:SettingsCard
@@ -750,14 +750,16 @@
                     <ComboBox
                         MinWidth="150"
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsAutoResizeDescription}"
-                        ItemTemplate="{StaticResource ResourceNameToResourceStringTemplate}"
-                        SelectedIndex="{x:Bind ViewModel.PlayerAutoResize, Mode=TwoWay}">
+                        ItemsSource="{x:Bind ViewModel.PlayerAutoResizeOptions}"
+                        SelectedItem="{x:Bind ViewModel.PlayerSettings.AutoResize, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="enums:PlayerAutoResizeOption">
+                                <TextBlock Text="{x:Bind converters:ResourceNameToResourceStringConverter.FromEnum((enums:PlayerAutoResizeOption))}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
                         <interactivity:Interaction.Behaviors>
                             <behaviors:ComboBoxWidthFromPopupBehavior />
                         </interactivity:Interaction.Behaviors>
-                        <x:String>Always</x:String>
-                        <x:String>OnLaunch</x:String>
-                        <x:String>Never</x:String>
                     </ComboBox>
                 </ctc:SettingsCard>
 
@@ -770,15 +772,16 @@
                     <ComboBox
                         MinWidth="150"
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsVolumeBoostDescription}"
-                        ItemTemplate="{StaticResource ResourceNameToResourceStringTemplate}"
-                        SelectedIndex="{x:Bind ViewModel.VolumeBoost, Mode=TwoWay}">
+                        ItemsSource="{x:Bind ViewModel.VolumeBoostOptions}"
+                        SelectedItem="{x:Bind ViewModel.PlaybackSettings.MaxVolume, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:Int32">
+                                <TextBlock Text="{x:Bind helpers:ItemLabelHelper.GetVolumeBoostLabel((x:Int32))}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
                         <interactivity:Interaction.Behaviors>
                             <behaviors:ComboBoxWidthFromPopupBehavior />
                         </interactivity:Interaction.Behaviors>
-                        <x:String>None</x:String>
-                        <x:String>#125%</x:String>
-                        <x:String>#150%</x:String>
-                        <x:String>#200%</x:String>
                     </ComboBox>
                 </ctc:SettingsCard>
 
@@ -813,7 +816,7 @@
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsRewindDescription}"
                         ItemTemplate="{StaticResource IntegerToSecondsCountResourceStringTemplate}"
                         ItemsSource="{x:Bind ViewModel.PlayerSeekStepOptions}"
-                        SelectedItem="{x:Bind ViewModel.PlayerRewindStep, Mode=TwoWay}">
+                        SelectedItem="{x:Bind ViewModel.PlayerSettings.RewindStep, Mode=TwoWay}">
                         <interactivity:Interaction.Behaviors>
                             <behaviors:ComboBoxWidthFromPopupBehavior />
                         </interactivity:Interaction.Behaviors>
@@ -830,7 +833,7 @@
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsFastForwardDescription}"
                         ItemTemplate="{StaticResource IntegerToSecondsCountResourceStringTemplate}"
                         ItemsSource="{x:Bind ViewModel.PlayerSeekStepOptions}"
-                        SelectedItem="{x:Bind ViewModel.PlayerFastForwardStep, Mode=TwoWay}">
+                        SelectedItem="{x:Bind ViewModel.PlayerSettings.FastForwardStep, Mode=TwoWay}">
                         <interactivity:Interaction.Behaviors>
                             <behaviors:ComboBoxWidthFromPopupBehavior />
                         </interactivity:Interaction.Behaviors>
@@ -844,10 +847,10 @@
                     HeaderIcon="{ui:FontIcon Glyph=&#xE75A;}">
                     <ctc:SettingsExpander.Items>
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsShowControlsHeader}">
-                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerShowControls, Mode=TwoWay}" />
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerSettings.ShowControls, Mode=TwoWay}" />
                         </ctc:SettingsCard>
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsShowChaptersHeader}">
-                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerShowChapters, Mode=TwoWay}" />
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerSettings.ShowChapters, Mode=TwoWay}" />
                         </ctc:SettingsCard>
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsOnScreenControlsHideDelayHeader}">
                             <ComboBox
@@ -855,7 +858,7 @@
                                 AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsOnScreenControlsHideDelayHeader}"
                                 ItemTemplate="{StaticResource IntegerToSecondsCountResourceStringTemplate}"
                                 ItemsSource="{x:Bind ViewModel.PlayerControlsHideDelayOptions, Mode=OneWay}"
-                                SelectedItem="{x:Bind ViewModel.PlayerControlsHideDelay, Mode=TwoWay}">
+                                SelectedItem="{x:Bind ViewModel.PlayerSettings.ControlsHideDelay, Mode=TwoWay}">
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:ComboBoxWidthFromPopupBehavior />
                                 </interactivity:Interaction.Behaviors>
@@ -875,7 +878,7 @@
                                 MinWidth="150"
                                 ItemTemplate="{StaticResource PlaybackActionKindToResourceStringTemplate}"
                                 ItemsSource="{x:Bind ViewModel.GestureOptions}"
-                                SelectedItem="{x:Bind ViewModel.PlayerGestureTap, Mode=TwoWay}">
+                                SelectedItem="{x:Bind ViewModel.PlayerSettings.GestureTap, Mode=TwoWay}">
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:ComboBoxWidthFromPopupBehavior />
                                 </interactivity:Interaction.Behaviors>
@@ -884,10 +887,10 @@
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGestureSwipeUpHeader}">
                             <ComboBox
                                 MinWidth="150"
-                                IsEnabled="{x:Bind ViewModel.PlayerGestureSlideVertical, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.PlayerSettings.GestureSlideVertical, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
                                 ItemTemplate="{StaticResource PlaybackActionKindToResourceStringTemplate}"
                                 ItemsSource="{x:Bind ViewModel.GestureOptions}"
-                                SelectedItem="{x:Bind ViewModel.PlayerGestureSwipeUp, Mode=TwoWay}">
+                                SelectedItem="{x:Bind ViewModel.PlayerSettings.GestureSwipeUp, Mode=TwoWay}">
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:ComboBoxWidthFromPopupBehavior />
                                 </interactivity:Interaction.Behaviors>
@@ -896,10 +899,10 @@
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGestureSwipeDownHeader}">
                             <ComboBox
                                 MinWidth="150"
-                                IsEnabled="{x:Bind ViewModel.PlayerGestureSlideVertical, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.PlayerSettings.GestureSlideVertical, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
                                 ItemTemplate="{StaticResource PlaybackActionKindToResourceStringTemplate}"
                                 ItemsSource="{x:Bind ViewModel.GestureOptions}"
-                                SelectedItem="{x:Bind ViewModel.PlayerGestureSwipeDown, Mode=TwoWay}">
+                                SelectedItem="{x:Bind ViewModel.PlayerSettings.GestureSwipeDown, Mode=TwoWay}">
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:ComboBoxWidthFromPopupBehavior />
                                 </interactivity:Interaction.Behaviors>
@@ -908,10 +911,10 @@
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGestureSwipeLeftHeader}">
                             <ComboBox
                                 MinWidth="150"
-                                IsEnabled="{x:Bind ViewModel.PlayerGestureSlideHorizontal, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.PlayerSettings.GestureSlideHorizontal, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
                                 ItemTemplate="{StaticResource PlaybackActionKindToResourceStringTemplate}"
                                 ItemsSource="{x:Bind ViewModel.GestureOptions}"
-                                SelectedItem="{x:Bind ViewModel.PlayerGestureSwipeLeft, Mode=TwoWay}">
+                                SelectedItem="{x:Bind ViewModel.PlayerSettings.GestureSwipeLeft, Mode=TwoWay}">
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:ComboBoxWidthFromPopupBehavior />
                                 </interactivity:Interaction.Behaviors>
@@ -920,23 +923,23 @@
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGestureSwipeRightHeader}">
                             <ComboBox
                                 MinWidth="150"
-                                IsEnabled="{x:Bind ViewModel.PlayerGestureSlideHorizontal, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.PlayerSettings.GestureSlideHorizontal, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
                                 ItemTemplate="{StaticResource PlaybackActionKindToResourceStringTemplate}"
                                 ItemsSource="{x:Bind ViewModel.GestureOptions}"
-                                SelectedItem="{x:Bind ViewModel.PlayerGestureSwipeRight, Mode=TwoWay}">
+                                SelectedItem="{x:Bind ViewModel.PlayerSettings.GestureSwipeRight, Mode=TwoWay}">
                                 <interactivity:Interaction.Behaviors>
                                     <behaviors:ComboBoxWidthFromPopupBehavior />
                                 </interactivity:Interaction.Behaviors>
                             </ComboBox>
                         </ctc:SettingsCard>
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGestureVolume}">
-                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerGestureSlideVertical, Mode=TwoWay}" />
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerSettings.GestureSlideVertical, Mode=TwoWay}" />
                         </ctc:SettingsCard>
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGestureSeek}">
-                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerGestureSlideHorizontal, Mode=TwoWay}" />
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerSettings.GestureSlideHorizontal, Mode=TwoWay}" />
                         </ctc:SettingsCard>
                         <ctc:SettingsCard Header="{x:Bind strings:Resources.SettingsGesturePressAndHoldHeader}">
-                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerGesturePressAndHold, Mode=TwoWay}" />
+                            <ToggleSwitch IsOn="{x:Bind ViewModel.PlayerSettings.GesturePressAndHold, Mode=TwoWay}" />
                         </ctc:SettingsCard>
                     </ctc:SettingsExpander.Items>
                 </ctc:SettingsExpander>
@@ -1025,7 +1028,7 @@
                     <ToggleSwitch
                         x:Name="UseMultipleInstancesToggleSwitch"
                         AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsUseMultipleInstancesDescription}"
-                        IsOn="{x:Bind ViewModel.UseMultipleInstances, Mode=TwoWay}" />
+                        IsOn="{x:Bind ViewModel.GeneralSettings.UseMultipleInstances, Mode=TwoWay}" />
                 </ctc:SettingsCard>
 
                 <ctc:SettingsExpander
@@ -1176,13 +1179,13 @@
                     <interactivity:Interaction.Behaviors>
                         <behaviors:SettingsExpanderXYNavigationBehavior />
                     </interactivity:Interaction.Behaviors>
-                    <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsSavePlaybackPositionDescription}" IsOn="{x:Bind ViewModel.PersistPlaybackPosition, Mode=TwoWay}" />
+                    <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsSavePlaybackPositionDescription}" IsOn="{x:Bind ViewModel.PlaybackSettings.PersistPlaybackPosition, Mode=TwoWay}" />
                     <ctc:SettingsExpander.Items>
                         <ctc:SettingsCard
                             Description="{x:Bind strings:Resources.SettingsRestorePlaybackPositionDescription}"
                             Header="{x:Bind strings:Resources.SettingsRestorePlaybackPositionHeader}"
-                            IsEnabled="{x:Bind ViewModel.PersistPlaybackPosition, Mode=OneWay}">
-                            <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsRestorePlaybackPositionDescription}" IsOn="{x:Bind ViewModel.RestorePlaybackPosition, Mode=TwoWay}" />
+                            IsEnabled="{x:Bind ViewModel.PlaybackSettings.PersistPlaybackPosition, Mode=OneWay}">
+                            <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsRestorePlaybackPositionDescription}" IsOn="{x:Bind ViewModel.PlaybackSettings.RestorePlaybackPosition, Mode=TwoWay}" />
                         </ctc:SettingsCard>
                         <ctc:SettingsCard AutomationProperties.Name="{x:Bind strings:Resources.SettingsClearPlaybackPositionHeader}" Header="{x:Bind strings:Resources.SettingsClearPlaybackPositionHeader}">
                             <Button

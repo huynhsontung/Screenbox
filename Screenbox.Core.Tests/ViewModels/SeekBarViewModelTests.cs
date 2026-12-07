@@ -1,3 +1,4 @@
+using Screenbox.Core.MediaSources;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Contexts;
@@ -49,17 +50,18 @@ public sealed class SeekBarViewModelTests
         var service = new AsyncWatchStateService(inner) { Gate = gate.Task };
         var context = new WatchStateContext(
             service,
-            new MediaViewModelFactory(new TestPlayerService(), new PlayerContext(), new LibraryContext()),
+            new MediaViewModelFactory(new MediaSourceFactory(), new LibraryContext()),
             new FakeFolderStatsService(),
             NullLogger<WatchStateContext>.Instance);
 
         var playerContext = new PlayerContext();
-        MediaViewModel recorded = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep1.mkv"));
-        MediaViewModel next = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep2.mkv"));
+        MediaViewModel recorded = new(new UriMediaSource(new Uri(@"D:\Anime\ep1.mkv")));
+        MediaViewModel next = new(new UriMediaSource(new Uri(@"D:\Anime\ep2.mkv")));
 
         DispatcherQueueTestHelper.EnsureDispatcherQueue();
         var seekBar = new SeekBarViewModel(
-            new TestSettingsService { PersistPlaybackPosition = true },
+            new PlaybackSettingsContext(new MemorySettingsStorage()) { PersistPlaybackPosition = true },
+            new PlayerSettingsContext(new MemorySettingsStorage()),
             new NeverUpdatedTracker(),
             service,
             context,
@@ -114,7 +116,7 @@ public sealed class SeekBarViewModelTests
         var service = new WatchStateService(db, NullLogger<WatchStateService>.Instance);
         var context = new WatchStateContext(
             service,
-            new MediaViewModelFactory(new TestPlayerService(), new PlayerContext(), new LibraryContext()),
+            new MediaViewModelFactory(new MediaSourceFactory(), new LibraryContext()),
             new FakeFolderStatsService(),
             NullLogger<WatchStateContext>.Instance);
 
@@ -129,12 +131,13 @@ public sealed class SeekBarViewModelTests
         try
         {
             var playerContext = new PlayerContext();
-            MediaViewModel resumed = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep56.mkv"));
-            MediaViewModel next = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep57.mkv"));
+            MediaViewModel resumed = new(new UriMediaSource(new Uri(@"D:\Anime\ep56.mkv")));
+            MediaViewModel next = new(new UriMediaSource(new Uri(@"D:\Anime\ep57.mkv")));
 
             DispatcherQueueTestHelper.EnsureDispatcherQueue();
             var seekBar = new SeekBarViewModel(
-                new TestSettingsService { PersistPlaybackPosition = true, RestorePlaybackPosition = false },
+                new PlaybackSettingsContext(new MemorySettingsStorage()) { PersistPlaybackPosition = true, RestorePlaybackPosition = false },
+                new PlayerSettingsContext(new MemorySettingsStorage()),
                 new SavedPositionTracker(saved),
                 service,
                 context,

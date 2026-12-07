@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
@@ -209,6 +210,7 @@ sealed partial class App : Application
             new KeyValuePair<Type, Type>(typeof(AlbumSearchResultPageViewModel), typeof(AlbumSearchResultPage)),
             new KeyValuePair<Type, Type>(typeof(SongSearchResultPageViewModel), typeof(SongSearchResultPage)),
             new KeyValuePair<Type, Type>(typeof(VideoSearchResultPageViewModel), typeof(VideoSearchResultPage)),
+            new KeyValuePair<Type, Type>(typeof(PlaylistSearchResultPageViewModel), typeof(PlaylistSearchResultPage)),
             new KeyValuePair<Type, Type>(typeof(FolderViewPageViewModel), typeof(FolderViewPage)),
             new KeyValuePair<Type, Type>(typeof(FolderListViewPageViewModel), typeof(FolderListViewPage))
         ));
@@ -249,12 +251,12 @@ sealed partial class App : Application
 
         // Before anything applies a style, so every control picks up the Ember colours. It cannot
         // happen in the constructor, where reading Application.Resources throws E_UNEXPECTED.
-        ISettingsService settings = _services.GetRequiredService<ISettingsService>();
+        GeneralSettingsContext settings = _services.GetRequiredService<GeneralSettingsContext>();
         EmberThemeResources.Apply(this, settings.Theme == ThemeOption.UltraDark);
         AppearanceResources.Initialize(settings);
     }
 
-    protected override void OnFileActivated(FileActivatedEventArgs args)
+    protected override async void OnFileActivated(FileActivatedEventArgs args)
     {
         _logger.LogInformation("File activation started. {PreviousExecutionState}", args.PreviousExecutionState);
 
@@ -265,7 +267,13 @@ sealed partial class App : Application
         }
 
         Window.Current.Activate();
-        WeakReferenceMessenger.Default.Send(new PlayFilesMessage(args.Files, args.NeighboringFilesQuery));
+        var playlistService = _services.GetRequiredService<IPlaylistService>();
+        var generalSettings = _services.GetRequiredService<GeneralSettingsContext>();
+        await WeakReferenceMessenger.Default.PlayFilesAsync(
+            args.Files,
+            playlistService,
+            generalSettings.EnqueueAllFilesInFolder,
+            args.NeighboringFilesQuery);
     }
 
     /// <summary>
@@ -390,7 +398,7 @@ sealed partial class App : Application
                 rootFrame.FlowDirection = FlowDirection.RightToLeft;
             }
 
-            var settings = CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetRequiredService<ISettingsService>();
+            var settings = CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetRequiredService<GeneralSettingsContext>();
             rootFrame.RequestedTheme = settings.Theme.ToElementTheme();
 
             // Opt-in. While Discord is off nothing is even resolved, so the helper never starts.

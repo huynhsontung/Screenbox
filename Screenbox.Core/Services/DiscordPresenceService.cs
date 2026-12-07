@@ -13,6 +13,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Events;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
@@ -41,7 +42,8 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     /// <summary>A library is never this deep. This only stops a walk up the folders from running on forever.</summary>
     private const int MaxFolderDepth = 32;
 
-    private readonly ISettingsService _settings;
+    private readonly GeneralSettingsContext _settings;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly IDatabaseService _database;
     private readonly IMetadataProviderFactory _metadataProviders;
 
@@ -75,7 +77,8 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     private DateTimeOffset? _browsingSince;
 
     public DiscordPresenceService(
-        ISettingsService settings,
+        GeneralSettingsContext settings,
+        LibrarySettingsContext librarySettings,
         IDatabaseService database,
         IMetadataProviderFactory metadataProviders,
         LibraryContext libraryContext,
@@ -85,6 +88,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
         ILogger<DiscordPresenceService> logger)
     {
         _settings = settings;
+        _librarySettings = librarySettings;
         _database = database;
         _metadataProviders = metadataProviders;
         _libraryContext = libraryContext;
@@ -276,13 +280,15 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     private async Task<DiscordMediaSource?> DescribeAsync(MediaViewModel item)
     {
+        StorageFile? file = item.Source is IFileMediaSource fileSource ? await fileSource.GetStorageFileAsync() : null;
+
         // Music is named by its file alone, so its folders are not read.
         if (item.MediaType == MediaPlaybackType.Music)
         {
-            return new DiscordMediaSource((item.Source as StorageFile)?.Name ?? item.Name, [], false, null, null, IsMusic: true,
+            return new DiscordMediaSource(file?.Name ?? item.Name, [], false, null, null, IsMusic: true,
                 TitleTag: item.MediaInfo.MusicProperties.Title);
         }
-        if (item.Source is not StorageFile file) return new DiscordMediaSource(item.Name, [], false, null, null);
+        if (file is null) return new DiscordMediaSource(item.Name, [], false, null, null);
 
         try
         {
@@ -321,7 +327,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     /// <param name="paths">The folders above the file, nearest first.</param>
     private async Task<string?> FindOnlineCoverAsync(IReadOnlyList<string> paths)
     {
-        if (!_settings.DiscordShowArtwork || !_settings.MetadataEnabled) return null;
+        if (!_settings.DiscordShowArtwork || !_librarySettings.MetadataEnabled) return null;
 
         foreach (string path in paths)
         {

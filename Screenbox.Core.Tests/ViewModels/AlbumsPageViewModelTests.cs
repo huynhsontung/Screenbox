@@ -6,6 +6,7 @@ using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.ViewModels;
 
 namespace Screenbox.Core.Tests.ViewModels;
@@ -18,7 +19,7 @@ public class AlbumsPageViewModelTests
     /// requires is not guaranteed to exist on the current thread by the time a test runs.
     /// Re-ensuring it immediately before construction (idempotent, so cheap) is the reliable fix.
     /// </summary>
-    private static AlbumsPageViewModel CreateViewModel(LibraryContext libraryContext, ISettingsService settings)
+    private static AlbumsPageViewModel CreateViewModel(LibraryContext libraryContext, LibrarySettingsContext settings)
     {
         DispatcherQueueTestHelper.EnsureDispatcherQueue();
         return new AlbumsPageViewModel(libraryContext, settings);
@@ -27,7 +28,7 @@ public class AlbumsPageViewModelTests
     [Test]
     public async Task Constructor_ShouldInitializeSortByFromSettings()
     {
-        var settings = new TestSettingsService { PersistentAlbumsSortOrder = AlbumSortOrder.Year };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { AlbumsSortOrder = AlbumSortOrder.Year };
         var libraryContext = new LibraryContext();
         var vm = CreateViewModel(libraryContext, settings);
 
@@ -38,32 +39,32 @@ public class AlbumsPageViewModelTests
     [Test]
     public async Task SortBy_WhenChanged_ShouldUpdatePersistentSettings()
     {
-        var settings = new TestSettingsService { PersistentAlbumsSortOrder = AlbumSortOrder.Title };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { AlbumsSortOrder = AlbumSortOrder.Title };
         var libraryContext = new LibraryContext();
         var vm = CreateViewModel(libraryContext, settings);
 
         vm.SortBy = AlbumSortOrder.Artist;
 
-        await Assert.That(settings.PersistentAlbumsSortOrder).IsEqualTo(AlbumSortOrder.Artist);
+        await Assert.That(settings.AlbumsSortOrder).IsEqualTo(AlbumSortOrder.Artist);
     }
 
     [Test]
     public async Task SetSortByCommand_WhenExecuted_ShouldUpdateSortByAndSettings()
     {
-        var settings = new TestSettingsService { PersistentAlbumsSortOrder = AlbumSortOrder.Title };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { AlbumsSortOrder = AlbumSortOrder.Title };
         var libraryContext = new LibraryContext();
         var vm = CreateViewModel(libraryContext, settings);
 
         vm.SetSortByCommand.Execute(AlbumSortOrder.DateAdded);
 
         await Assert.That(vm.SortBy).IsEqualTo(AlbumSortOrder.DateAdded);
-        await Assert.That(settings.PersistentAlbumsSortOrder).IsEqualTo(AlbumSortOrder.DateAdded);
+        await Assert.That(settings.AlbumsSortOrder).IsEqualTo(AlbumSortOrder.DateAdded);
     }
 
     [Test]
     public async Task SetGenreCommand_WhenExecuted_ShouldUpdateSelectedGenre()
     {
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         var libraryContext = new LibraryContext();
         var vm = new AlbumsPageViewModel(libraryContext, settings);
 
@@ -109,7 +110,7 @@ public class AlbumsPageViewModelTests
             new ArtistViewModel());
 
         var libraryContext = new LibraryContext { Music = musicLibrary };
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         var vm = new AlbumsPageViewModel(libraryContext, settings);
 
         vm.FetchAlbums();
@@ -141,7 +142,7 @@ public class AlbumsPageViewModelTests
     [Test]
     public async Task FetchAlbums_ShouldUpdateGroupedAlbums()
     {
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         var libraryContext = new LibraryContext();
         var vm = CreateViewModel(libraryContext, settings);
 
@@ -167,7 +168,7 @@ public class AlbumsPageViewModelTests
     [Test]
     public async Task FetchAlbums_WhenLoadingMusicPartialSnapshot_ShouldNotResetMissingGenre()
     {
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         var libraryContext = new LibraryContext
         {
             IsLoadingMusic = true,
@@ -194,7 +195,7 @@ public class AlbumsPageViewModelTests
     [Test]
     public async Task FetchAlbums_WhenLoadingComplete_ShouldResetMissingGenre()
     {
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         var libraryContext = new LibraryContext
         {
             IsLoadingMusic = false,
@@ -222,7 +223,7 @@ public class AlbumsPageViewModelTests
     {
         var info = new MediaInfo(MediaPlaybackType.Music, name);
         info.MusicProperties.Genre = genre;
-        return new MediaViewModel(new PlayerContext(), new TestPlayerService(), new Uri($"file:///c:/music/{name}.mp3"))
+        return new MediaViewModel(new UriMediaSource(new Uri($"file:///c:/music/{name}.mp3")))
         {
             Name = name,
             MediaInfo = info

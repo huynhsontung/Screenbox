@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 
 namespace Screenbox.Core.Services;
 
@@ -18,25 +19,25 @@ public sealed partial class MetadataProviderFactory : IMetadataProviderFactory
 
     private static readonly TimeSpan ClientTimeout = TimeSpan.FromSeconds(30);
 
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly ILoggerFactory _loggerFactory;
     private readonly object _lock = new();
 
     private HttpClient? _client;
     private bool _disposed;
 
-    public MetadataProviderFactory(ISettingsService settingsService, ILoggerFactory loggerFactory)
+    public MetadataProviderFactory(LibrarySettingsContext librarySettings, ILoggerFactory loggerFactory)
     {
-        _settingsService = settingsService;
+        _librarySettings = librarySettings;
         _loggerFactory = loggerFactory;
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<IMetadataProvider> GetEnabledProviders()
     {
-        bool useAniList = _settingsService.MetadataUseAniList;
-        bool useJikan = _settingsService.MetadataUseJikan;
-        bool useTmdb = _settingsService.MetadataUseTmdb;
+        bool useAniList = _librarySettings.MetadataUseAniList;
+        bool useJikan = _librarySettings.MetadataUseJikan;
+        bool useTmdb = _librarySettings.MetadataUseTmdb;
 
         if (!useAniList && !useJikan && !useTmdb)
         {
@@ -60,7 +61,7 @@ public sealed partial class MetadataProviderFactory : IMetadataProviderFactory
         if (useTmdb)
         {
             providers.Add(new TmdbMetadataProvider(
-                client, _settingsService.TmdbApiKey, _loggerFactory.CreateLogger<TmdbMetadataProvider>()));
+                client, _librarySettings.TmdbApiKey, _loggerFactory.CreateLogger<TmdbMetadataProvider>()));
         }
 
         return providers;

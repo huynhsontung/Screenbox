@@ -18,13 +18,14 @@ using Windows.UI.Xaml.Controls;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class CommonViewModel : ObservableRecipient,
-    IRecipient<SettingsChangedMessage>,
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, bool>>,
+    IRecipient<SettingChangedMessage<GeneralSettingsContext, ThemeOption>>,
     IRecipient<PropertyChangedMessage<NavigationViewDisplayMode>>,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>
 {
     public Dictionary<Type, string> NavigationStates { get; }
 
-    public bool IsAdvancedModeEnabled => _settingsService.AdvancedMode;
+    public bool IsAdvancedModeEnabled => _playerSettings.AdvancedMode;
 
     [ObservableProperty] public partial NavigationViewDisplayMode NavigationViewDisplayMode { get; set; }
     [ObservableProperty] public partial Thickness ScrollBarMargin { get; set; }
@@ -33,7 +34,8 @@ public sealed partial class CommonViewModel : ObservableRecipient,
 
     private readonly INavigationService _navigationService;
     private readonly IFilesService _filesService;
-    private readonly ISettingsService _settingsService;
+    private readonly PlayerSettingsContext _playerSettings;
+    private readonly GeneralSettingsContext _generalSettings;
     private readonly IPlaylistService _playlistService;
     private readonly PlaylistsContext _playlistsContext;
     private readonly WatchStateContext _watchStateContext;
@@ -42,7 +44,8 @@ public sealed partial class CommonViewModel : ObservableRecipient,
 
     public CommonViewModel(INavigationService navigationService,
         IFilesService filesService,
-        ISettingsService settingsService,
+        PlayerSettingsContext playerSettings,
+        GeneralSettingsContext generalSettings,
         IPlaylistService playlistService,
         PlaylistsContext playlistsContext,
         WatchStateContext watchStateContext,
@@ -50,7 +53,8 @@ public sealed partial class CommonViewModel : ObservableRecipient,
     {
         _navigationService = navigationService;
         _filesService = filesService;
-        _settingsService = settingsService;
+        _playerSettings = playerSettings;
+        _generalSettings = generalSettings;
         _playlistService = playlistService;
         _playlistsContext = playlistsContext;
         _watchStateContext = watchStateContext;
@@ -59,18 +63,26 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         NavigationStates = new Dictionary<Type, string>();
         _pageStates = new Dictionary<string, object>();
 
-        Messenger.Register<SettingsChangedMessage>(this);
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, bool>>(this);
+        Messenger.Register<SettingChangedMessage<GeneralSettingsContext, ThemeOption>>(this);
         Messenger.Register<PropertyChangedMessage<NavigationViewDisplayMode>>(this);
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
     }
 
-    [DynamicWindowsRuntimeCast(typeof(Frame))]
-    public void Receive(SettingsChangedMessage message)
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, bool> message)
     {
-        if (message.SettingsName == nameof(SettingsPageViewModel.Theme) &&
-            Window.Current.Content is Frame rootFrame)
+        if (message.PropertyName == nameof(PlayerSettingsContext.AdvancedMode))
         {
-            rootFrame.RequestedTheme = _settingsService.Theme.ToElementTheme();
+            OnPropertyChanged(nameof(IsAdvancedModeEnabled));
+        }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(Frame))]
+    public void Receive(SettingChangedMessage<GeneralSettingsContext, ThemeOption> message)
+    {
+        if (message.PropertyName == nameof(GeneralSettingsContext.Theme) && Window.Current.Content is Frame rootFrame)
+        {
+            rootFrame.RequestedTheme = message.NewValue.ToElementTheme();
         }
     }
 
@@ -174,7 +186,7 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         {
             IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync();
             if (files == null || files.Count == 0) return;
-            Messenger.Send(new PlayMediaMessage(files));
+            await Messenger.PlayFilesAsync(files, _playlistService, _generalSettings.EnqueueAllFilesInFolder);
         }
         catch (Exception e)
         {

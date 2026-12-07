@@ -21,12 +21,14 @@ using Windows.System;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class PlayerControlsViewModel : ObservableRecipient,
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, bool>>,
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
-    IRecipient<SettingsChangedMessage>,
     IRecipient<TogglePlayPauseMessage>,
     IRecipient<TrackNavigationMessage>,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>,
-    IRecipient<PropertyChangedMessage<WindowViewMode>>
+    IRecipient<PropertyChangedMessage<WindowViewMode>>,
+    IRecipient<QueueCanNavigateChangedMessage>
 {
     /// <summary>
     /// The observable play queue state. Bind to this for <c>Items</c>,
@@ -71,7 +73,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly IWindowService _windowService;
-    private readonly ISettingsService _settingsService;
+    private readonly PlayerSettingsContext _playerSettings;
     private readonly PlayerContext _playerContext;
     private readonly IFilesService _filesService;
     private readonly IPlayQueueCoordinator _coordinator;
@@ -82,24 +84,23 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         PlayQueueContext playQueue,
         IFilesService filesService,
         IPlayQueueCoordinator coordinator,
-        ISettingsService settingsService,
+        PlayerSettingsContext playerSettings,
         IWindowService windowService,
         PlayerContext playerContext)
     {
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _windowService = windowService;
-        _settingsService = settingsService;
+        _playerSettings = playerSettings;
         _playerContext = playerContext;
         _filesService = filesService;
         _coordinator = coordinator;
-        IsAdvancedModeActive = settingsService.AdvancedMode;
+        IsAdvancedModeActive = playerSettings.AdvancedMode;
         IsMinimal = true;
-        IsDisplayingRemainingTime = settingsService.PersistentShowRemainingTime;
-        PlayerShowChapters = settingsService.PlayerShowChapters;
-        SubtitleScale = settingsService.SubtitleScale;
+        IsDisplayingRemainingTime = playerSettings.ShowRemainingTime;
+        PlayerShowChapters = playerSettings.ShowChapters;
+        SubtitleScale = playerSettings.SubtitleScale;
         PlayQueue = playQueue;
         PlayQueue.PropertyChanged += PlayQueueOnPropertyChanged;
-        _coordinator.CanNavigateChanged += OnCoordinatorCanNavigateChanged;
 
         if (MediaPlayer != null)
         {
@@ -107,27 +108,34 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
             MediaPlayer.NaturalVideoSizeChanged += OnNaturalVideoSizeChanged;
         }
 
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, bool>>(this);
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
-        Messenger.Register<SettingsChangedMessage>(this);
         Messenger.Register<TogglePlayPauseMessage>(this);
         Messenger.Register<TrackNavigationMessage>(this);
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
         Messenger.Register<PropertyChangedMessage<WindowViewMode>>(this);
+        Messenger.Register<QueueCanNavigateChangedMessage>(this);
     }
 
-    public void Receive(SettingsChangedMessage message)
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, bool> message)
     {
-        switch (message.SettingsName)
+        if (message.PropertyName == nameof(PlayerSettingsContext.ShowChapters))
         {
-            case nameof(SettingsPageViewModel.AdvancedMode):
-                IsAdvancedModeActive = _settingsService.AdvancedMode;
-                break;
-            case nameof(SettingsPageViewModel.PlayerShowChapters):
-                PlayerShowChapters = _settingsService.PlayerShowChapters;
-                break;
-            case nameof(ISettingsService.SubtitleScale):
-                SubtitleScale = _settingsService.SubtitleScale;
-                break;
+            PlayerShowChapters = message.NewValue;
+        }
+        else if (message.PropertyName == nameof(PlayerSettingsContext.AdvancedMode))
+        {
+            IsAdvancedModeActive = message.NewValue;
+        }
+    }
+
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, int> message)
+    {
+        // Only this view model's own settings: tests run several contexts on the shared messenger at once.
+        if (message.PropertyName == nameof(PlayerSettingsContext.SubtitleScale) && ReferenceEquals(message.Context, _playerSettings))
+        {
+            SubtitleScale = message.NewValue;
         }
     }
 
@@ -244,7 +252,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         if (MediaPlayer?.PlaybackItem is null)
             return;
 
-        PlaybackSubtitleTrackList tracks = MediaPlayer.PlaybackItem.SubtitleTracks;
+        ISubtitleTrackList tracks = MediaPlayer.PlaybackItem.SubtitleTracks;
         int count = tracks.Count;
         if (count == 0 || (count > 1 && modifiers == VirtualKeyModifiers.None))
             return;
@@ -275,17 +283,17 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     partial void OnIsDisplayingRemainingTimeChanged(bool value)
     {
-        _settingsService.PersistentShowRemainingTime = value;
+        _playerSettings.ShowRemainingTime = value;
     }
 
     partial void OnSubtitleScaleChanged(double value)
     {
         // The setting already holds this value when it is being loaded or followed from elsewhere.
         int scale = SubtitleScaleRange.FromSlider(value);
-        if (_settingsService.SubtitleScale == scale) return;
+        if (_playerSettings.SubtitleScale == scale) return;
 
-        _settingsService.SubtitleScale = scale;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.SubtitleScale), typeof(PlayerControlsViewModel)));
+        // The context announces the change, which the subtitle resizer follows.
+        _playerSettings.SubtitleScale = scale;
     }
 
     private void PlayQueueOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -334,7 +342,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         }
     }
 
-    private void OnCoordinatorCanNavigateChanged(object? sender, EventArgs e)
+    public void Receive(QueueCanNavigateChangedMessage message)
     {
         NextCommand.NotifyCanExecuteChanged();
         PreviousCommand.NotifyCanExecuteChanged();
@@ -461,22 +469,17 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     private async Task<StorageFile> SaveSnapshotInternalAsync(IMediaPlayer mediaPlayer)
     {
-        if (mediaPlayer is not VlcMediaPlayer player)
-        {
-            throw new NotImplementedException("Not supported on non VLC players");
-        }
-
         StorageFolder tempFolder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(
             $"snapshot_{DateTimeOffset.Now.Ticks}",
             CreationCollisionOption.FailIfExists);
 
         try
         {
-            if (!player.VlcPlayer.TakeSnapshot(0, tempFolder.Path, 0, 0))
-                throw new Exception("VLC failed to save snapshot");
+            if (!mediaPlayer.TryTakeSnapshot(tempFolder.Path))
+                throw new Exception("Media player failed to save snapshot");
 
             StorageFile file = (await tempFolder.GetFilesAsync())[0];
-            StorageFolder destFolder = await _filesService.GetFrameCaptureFolderAsync(_settingsService.FrameCaptureFolderToken);
+            StorageFolder destFolder = await _filesService.GetFrameCaptureFolderAsync(_playerSettings.FrameCaptureFolderToken);
             return await file.CopyAsync(destFolder, $"Screenbox_{DateTimeOffset.Now:yyyyMMdd_HHmmss}{file.FileType}",
                 NameCollisionOption.GenerateUniqueName);
         }
@@ -486,3 +489,4 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         }
     }
 }
+

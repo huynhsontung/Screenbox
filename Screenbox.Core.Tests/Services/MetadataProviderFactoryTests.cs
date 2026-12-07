@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 
@@ -18,7 +19,7 @@ public sealed class MetadataProviderFactoryTests
     [Test]
     public async Task GetEnabledProviders_NothingEnabled_ReturnsEmptyList()
     {
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         using var factory = new MetadataProviderFactory(settings, NullLoggerFactory.Instance);
 
         IReadOnlyList<IMetadataProvider> providers = factory.GetEnabledProviders();
@@ -29,7 +30,7 @@ public sealed class MetadataProviderFactoryTests
     [Test]
     public async Task GetEnabledProviders_OnlyJikanEnabled_ReturnsOnlyJikan()
     {
-        var settings = new TestSettingsService { MetadataUseJikan = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataUseJikan = true };
         using var factory = new MetadataProviderFactory(settings, NullLoggerFactory.Instance);
 
         IReadOnlyList<IMetadataProvider> providers = factory.GetEnabledProviders();
@@ -41,7 +42,7 @@ public sealed class MetadataProviderFactoryTests
     [Test]
     public async Task GetEnabledProviders_AllEnabled_ReturnsAllThreeInAFixedOrder()
     {
-        var settings = new TestSettingsService
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage())
         {
             MetadataUseAniList = true,
             MetadataUseJikan = true,
@@ -61,7 +62,7 @@ public sealed class MetadataProviderFactoryTests
     [Test]
     public async Task GetEnabledProviders_DisabledProviderIsAbsent_EnabledOneIsPresent()
     {
-        var settings = new TestSettingsService { MetadataUseAniList = true, MetadataUseTmdb = false, MetadataUseJikan = false };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataUseAniList = true, MetadataUseTmdb = false, MetadataUseJikan = false };
         using var factory = new MetadataProviderFactory(settings, NullLoggerFactory.Instance);
 
         IReadOnlyList<IMetadataProvider> providers = factory.GetEnabledProviders();
@@ -76,7 +77,7 @@ public sealed class MetadataProviderFactoryTests
         // The coordinator asks anew on every scrape. Each call must construct fresh provider
         // instances - only the shared HttpClient behind them is reused, which is an implementation
         // detail this test cannot observe directly, but a second call must at least succeed cleanly.
-        var settings = new TestSettingsService { MetadataUseAniList = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataUseAniList = true };
         using var factory = new MetadataProviderFactory(settings, NullLoggerFactory.Instance);
 
         IReadOnlyList<IMetadataProvider> first = factory.GetEnabledProviders();
@@ -90,7 +91,7 @@ public sealed class MetadataProviderFactoryTests
     [Test]
     public async Task Dispose_WhenNothingWasEverConstructed_DoesNotThrow()
     {
-        var settings = new TestSettingsService();
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage());
         var factory = new MetadataProviderFactory(settings, NullLoggerFactory.Instance);
 
         factory.Dispose();
@@ -102,7 +103,7 @@ public sealed class MetadataProviderFactoryTests
     [Test]
     public async Task Dispose_AfterConstructingProviders_DoesNotThrow()
     {
-        var settings = new TestSettingsService { MetadataUseAniList = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataUseAniList = true };
         var factory = new MetadataProviderFactory(settings, NullLoggerFactory.Instance);
         factory.GetEnabledProviders();
 

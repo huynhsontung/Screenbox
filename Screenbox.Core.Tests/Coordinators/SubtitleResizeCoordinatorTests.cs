@@ -45,15 +45,18 @@ public sealed class SubtitleResizeCoordinatorTests
     // Each coordinator gets its own messenger, so a settings message sent by a test running at the
     // same time cannot cancel the update this test is waiting for.
     private static SubtitleResizeCoordinator Coordinator(
-        TestSettingsService settings, FakeStore store, TimeSpan? delay = null, RecordingLogger? logger = null, IMessenger? messenger = null) =>
+        PlayerSettingsContext settings, FakeStore store, TimeSpan? delay = null, RecordingLogger? logger = null, IMessenger? messenger = null) =>
         new(settings, store, new PlayerContext(), logger ?? new RecordingLogger(), delay ?? TimeSpan.Zero, messenger ?? new WeakReferenceMessenger());
 
-    private static SettingsChangedMessage ScaleChanged() => new(nameof(ISettingsService.SubtitleScale), typeof(SubtitleResizeCoordinatorTests));
+    // The coordinator reads the size from its own settings, so the message only has to name the setting.
+    private static readonly PlayerSettingsContext MessageSource = new(new MemorySettingsStorage());
+
+    private static SettingChangedMessage<PlayerSettingsContext, int> ScaleChanged() => new(MessageSource, nameof(PlayerSettingsContext.SubtitleScale), 0, 0);
 
     [Test]
     public async Task AtOneHundredPercent_NothingIsReadAndTheOriginalStaysSelected()
     {
-        TestSettingsService settings = new() { SubtitleScale = 100 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 100 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -71,7 +74,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task AboveOneHundredPercent_PlaysAResizedFileBuiltFromTheSelectedTrack()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -89,7 +92,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ScaleChange_ReusesTheCachedTrackInsteadOfReadingTheFileAgain()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -111,7 +114,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task TheSettingsMessage_ReachesTheCoordinatorThroughTheMessenger()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         WeakReferenceMessenger messenger = new();
@@ -129,7 +132,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ReturningToOneHundredPercent_SwitchesBackToTheEmbeddedTrack()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -148,7 +151,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task OtherSettingsChanges_AreIgnored()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -156,7 +159,7 @@ public sealed class SubtitleResizeCoordinatorTests
         await coordinator.PendingUpdate;
 
         settings.SubtitleScale = 200;
-        coordinator.Receive(new SettingsChangedMessage(nameof(ISettingsService.PlayerShowChapters), typeof(SubtitleResizeCoordinatorTests)));
+        coordinator.Receive(new SettingChangedMessage<PlayerSettingsContext, int>(MessageSource, nameof(PlayerSettingsContext.RewindStep), 0, 0));
         await coordinator.PendingUpdate;
 
         await Assert.That(store.Written.Count).IsEqualTo(1);
@@ -168,7 +171,7 @@ public sealed class SubtitleResizeCoordinatorTests
         // A slider drag sends a change per step. VLC cannot remove a track once it is added, so
         // each file that got as far as VLC would stay loaded until playback ends.
         // The track is cached first, so without the wait each change would run to the end at once.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store, TimeSpan.FromMilliseconds(50));
@@ -190,7 +193,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task SelectingAnotherTrack_ResizesThatTrack()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -208,7 +211,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ReturningToATrack_ResizesItAgainFromTheCache()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -234,7 +237,7 @@ public sealed class SubtitleResizeCoordinatorTests
     {
         // The player switched to the other track's ES and back to this track's own ES, so the
         // resized file is no longer what is playing, even though nothing else was shown in between.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -260,7 +263,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task TurningSubtitlesOff_ShowsNothing()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -279,7 +282,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task SelectingATrackAtOneHundredPercentAfterResizing_LeavesThePlayerToSwitch()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -298,7 +301,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ImageSubtitles_AreNeverRead()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target(Images);
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -313,7 +316,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ASourceThatIsNotALocalMkv_DoesNothing()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         target.HasSource = false;
@@ -344,7 +347,7 @@ public sealed class SubtitleResizeCoordinatorTests
                 MatroskaTestFile.BlockGroup(3, 0, "0,0,Main,,0,0,0,,two", 1000))
             .Build();
         SubtitleTrackInfo track = new(0, SubtitleTrackInfo.AssCodec, string.Empty, string.Empty);
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target(track, file);
         target.EmbeddedTracks = new[] { track };
@@ -364,7 +367,7 @@ public sealed class SubtitleResizeCoordinatorTests
             .AddTrack(2, "S_TEXT/ASS", contentEncodings: MatroskaTestFile.Encryption())
             .AddCluster(0, MatroskaTestFile.BlockGroup(2, 0, "secret", 1000))
             .Build();
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target(new SubtitleTrackInfo(0, SubtitleTrackInfo.AssCodec, string.Empty, string.Empty), file);
         target.EmbeddedTracks = [target.SelectedTrack!];
@@ -380,7 +383,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ACorruptFile_KeepsTheOriginalAndIsNotReadAgainOnEveryUpdate()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target(file: Encoding.UTF8.GetBytes("this is not a matroska file at all"));
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -402,7 +405,7 @@ public sealed class SubtitleResizeCoordinatorTests
             .AddTrack(2, "S_TEXT/ASS", codecPrivate: AssHeader(), name: "Dialogue")
             .AddCluster(0, MatroskaTestFile.BlockGroup(9, 0, "another track", 1000))
             .Build();
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target(file: file);
         target.EmbeddedTracks = [Dialogue];
@@ -418,7 +421,7 @@ public sealed class SubtitleResizeCoordinatorTests
     public async Task WhileThePlayerIsNotReady_NothingHappensUntilPlaybackStarts()
     {
         // A generated ES added while the input is still opening could be mistaken for an embedded one.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         target.IsReady = false;
@@ -440,7 +443,7 @@ public sealed class SubtitleResizeCoordinatorTests
     {
         // Reading a large file takes a while on a hard drive, so a pause or a resume in the middle
         // of it must not throw that work away.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         TaskCompletionSource gate = new();
         FakeTarget target = Target();
@@ -462,7 +465,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task PlaybackResuming_DoesNotAddTheSameFileAgain()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -480,7 +483,7 @@ public sealed class SubtitleResizeCoordinatorTests
     public async Task InputRestart_ReleasesTheFilesAndResizesAgainFromTheCache()
     {
         // VLC drops slaves when the input restarts, for example on a replay or when looping.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -501,7 +504,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task PlaybackEnding_ReleasesTheGeneratedFiles()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -520,7 +523,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task MovingToAnotherItem_ReleasesTheFilesOfThePreviousOne()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget first = Target();
         FakeTarget second = Target();
@@ -541,7 +544,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task AFileThatChangedOnDisk_IsReadAgain()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -569,7 +572,7 @@ public sealed class SubtitleResizeCoordinatorTests
             tracks.Add(new SubtitleTrackInfo((int)number - 1, SubtitleTrackInfo.AssCodec, $"Track {number}", "eng"));
         }
 
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target(tracks[0], builder.Build());
         target.EmbeddedTracks = tracks;
@@ -599,7 +602,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task ASelectionChangeDuringARead_DiscardsTheStaleResult()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         TaskCompletionSource gate = new();
@@ -625,7 +628,7 @@ public sealed class SubtitleResizeCoordinatorTests
     public async Task ASelectionChangeAfterTheFileIsWritten_DoesNotShowTheOldTrack()
     {
         // The selection can change on VLC's thread at any moment, so it is checked one last time.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         store.OnWrite = () => target.SelectedTrack = Srt;
@@ -640,7 +643,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task AFailureWhileReading_IsCaughtAndTheOriginalKeepsPlaying()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         target.OpenException = new IOException("disk removed");
@@ -658,7 +661,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task AFailureWhileWriting_IsCaughtAndCanBeRetried()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new() { WriteException = new IOException("disk full") };
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -677,7 +680,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task AFailureWhileReleasing_IsCaught()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new() { ReleaseException = new IOException("file in use") };
         FakeTarget target = Target();
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -693,7 +696,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task APlayerThatRejectsTheFile_IsRetriedOnTheNextUpdate()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new();
         FakeTarget target = Target();
         target.AcceptsFiles = false;
@@ -711,7 +714,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task Startup_DeletesFilesLeftByAnEarlierSession()
     {
-        TestSettingsService settings = new();
+        PlayerSettingsContext settings = new(new MemorySettingsStorage());
         FakeStore store = new();
 
         SubtitleResizeCoordinator coordinator = Coordinator(settings, store);
@@ -724,7 +727,7 @@ public sealed class SubtitleResizeCoordinatorTests
     public async Task Writing_WaitsForTheStartupCleanup()
     {
         // Otherwise the cleanup could delete a file generated moments after launch.
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         TaskCompletionSource gate = new();
         FakeStore store = new() { DeleteAllGate = gate.Task };
         FakeTarget target = Target();
@@ -744,7 +747,7 @@ public sealed class SubtitleResizeCoordinatorTests
     [Test]
     public async Task AFailedStartupCleanup_DoesNotStopResizing()
     {
-        TestSettingsService settings = new() { SubtitleScale = 150 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 150 };
         FakeStore store = new() { DeleteAllException = new IOException("in use") };
         FakeTarget target = Target();
 

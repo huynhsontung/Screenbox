@@ -1,19 +1,19 @@
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Services;
-using Screenbox.Core.Tests.Helpers;
 using Windows.Foundation.Collections;
 using Windows.UI;
 
-namespace Screenbox.Core.Tests.Services;
+namespace Screenbox.Core.Tests.Contexts;
 
-/// <summary>Runs the real settings service over an in-memory store, as LocalSettings needs a packaged app.</summary>
-public sealed class SettingsServiceAppearanceTests
+/// <summary>Runs the real settings storage over an in-memory store, as LocalSettings needs a packaged app.</summary>
+public sealed class GeneralSettingsAppearanceTests
 {
     [Test]
     public async Task Defaults_AreEmberMediumTilesAndTheGlowOn()
     {
-        SettingsService settings = new(new PropertySet());
+        GeneralSettingsContext settings = new(new SettingsStorage(new PropertySet()));
 
         await Assert.That(settings.AccentMode).IsEqualTo(AccentOption.Ember);
         await Assert.That(settings.CustomAccent).IsEqualTo(string.Empty);
@@ -32,7 +32,7 @@ public sealed class SettingsServiceAppearanceTests
             ["Appearance/BackgroundGlow"] = false,
         };
 
-        SettingsService settings = new(storage);
+        GeneralSettingsContext settings = new(new SettingsStorage(storage));
 
         await Assert.That(settings.AccentMode).IsEqualTo(AccentOption.Custom);
         await Assert.That(settings.CustomAccent).IsEqualTo("#2FC47E");
@@ -54,7 +54,7 @@ public sealed class SettingsServiceAppearanceTests
             ["Appearance/CustomAccent"] = stored,
         };
 
-        SettingsService settings = new(storage);
+        GeneralSettingsContext settings = new(new SettingsStorage(storage));
 
         await Assert.That(AccentPalette.Resolve(settings.AccentMode, settings.CustomAccent, default)).IsEqualTo(AccentPalette.Ember);
     }
@@ -68,7 +68,7 @@ public sealed class SettingsServiceAppearanceTests
             ["Appearance/CustomAccent"] = 42,
         };
 
-        SettingsService settings = new(storage);
+        GeneralSettingsContext settings = new(new SettingsStorage(storage));
 
         await Assert.That(settings.CustomAccent).IsEqualTo(string.Empty);
         await Assert.That(AccentPalette.Resolve(settings.AccentMode, settings.CustomAccent, default)).IsEqualTo(AccentPalette.Ember);
@@ -77,7 +77,7 @@ public sealed class SettingsServiceAppearanceTests
     [Test]
     public async Task CustomColour_RoundTripsThroughTheStore()
     {
-        SettingsService settings = new(new PropertySet())
+        GeneralSettingsContext settings = new(new SettingsStorage(new PropertySet()))
         {
             AccentMode = AccentOption.Custom,
             CustomAccent = AccentPalette.ToHex(new Color { A = 255, R = 0x2F, G = 0xC4, B = 0x7E }),
@@ -110,24 +110,9 @@ public sealed class SettingsServiceAppearanceTests
     }
 
     [Test]
-    public async Task TestSettingsService_HasTheSameDefaults()
-    {
-        TestSettingsService fake = new();
-        SettingsService real = new(new PropertySet());
-
-        await Assert.That(fake.AccentMode).IsEqualTo(real.AccentMode);
-        await Assert.That(fake.CustomAccent).IsEqualTo(real.CustomAccent);
-        await Assert.That(fake.TileSize).IsEqualTo(real.TileSize);
-        await Assert.That(fake.BackgroundGlow).IsEqualTo(real.BackgroundGlow);
-        await Assert.That(fake.DiscordEnabled).IsEqualTo(real.DiscordEnabled);
-        await Assert.That(fake.DiscordShowArtwork).IsEqualTo(real.DiscordShowArtwork);
-        await Assert.That(fake.DiscordShowEpisodeTitle).IsEqualTo(real.DiscordShowEpisodeTitle);
-    }
-
-    [Test]
     public async Task DiscordDefaults_AreOffWithArtworkAndEpisodeTitlesOn()
     {
-        SettingsService settings = new(new PropertySet());
+        GeneralSettingsContext settings = new(new SettingsStorage(new PropertySet()));
 
         await Assert.That(settings.DiscordEnabled).IsFalse();
         await Assert.That(settings.DiscordShowArtwork).IsTrue();

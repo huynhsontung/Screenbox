@@ -1,3 +1,4 @@
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Helpers;
 
 namespace Screenbox.Core.Tests.Helpers;
@@ -8,7 +9,7 @@ public sealed class SubtitleScaleRangeTests
     public async Task Default_IsOneHundredPercent()
     {
         await Assert.That(SubtitleScaleRange.Default).IsEqualTo(100);
-        await Assert.That(new TestSettingsService().SubtitleScale).IsEqualTo(SubtitleScaleRange.Default);
+        await Assert.That(new PlayerSettingsContext(new MemorySettingsStorage()).SubtitleScale).IsEqualTo(SubtitleScaleRange.Default);
     }
 
     [Test]
@@ -37,9 +38,9 @@ public sealed class SubtitleScaleRangeTests
     }
 
     [Test]
-    public async Task TestSettingsService_ClampsLikeTheRealService()
+    public async Task SettingsContext_ClampsTheStoredValue()
     {
-        TestSettingsService settings = new() { SubtitleScale = 400 };
+        PlayerSettingsContext settings = new(new MemorySettingsStorage()) { SubtitleScale = 400 };
         await Assert.That(settings.SubtitleScale).IsEqualTo(250);
         settings.SubtitleScale = 10;
         await Assert.That(settings.SubtitleScale).IsEqualTo(50);

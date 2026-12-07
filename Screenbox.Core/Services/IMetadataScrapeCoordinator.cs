@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Models;
 
 namespace Screenbox.Core.Services;
@@ -9,7 +10,7 @@ namespace Screenbox.Core.Services;
 /// Coordinates opt-in online metadata scraping for library folders against
 /// <see cref="IMetadataProvider"/> implementations obtained through
 /// <see cref="IMetadataProviderFactory"/>. Every entry point checks
-/// <see cref="ISettingsService.MetadataEnabled"/> before doing anything else - including before
+/// <see cref="LibrarySettingsContext.MetadataEnabled"/> before doing anything else - including before
 /// asking the factory for a single provider - so nothing network-capable is even constructed while
 /// the feature is off. That check is the basis on which the user accepted this feature: a folder
 /// name is their data, and nothing about it leaves the device until they opt in.

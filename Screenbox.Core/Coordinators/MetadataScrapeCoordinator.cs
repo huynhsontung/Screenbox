@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -22,7 +23,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
     private static readonly TimeSpan DefaultInterFolderDelay = TimeSpan.FromMilliseconds(1500);
 
     private readonly IMetadataProviderFactory _providerFactory;
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly IDatabaseService _databaseService;
     private readonly IArtworkService _artworkService;
     private readonly ILogger<MetadataScrapeCoordinator> _logger;
@@ -30,14 +31,14 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
 
     public MetadataScrapeCoordinator(
         IMetadataProviderFactory providerFactory,
-        ISettingsService settingsService,
+        LibrarySettingsContext librarySettings,
         IDatabaseService databaseService,
         IArtworkService artworkService,
         ILogger<MetadataScrapeCoordinator> logger,
         TimeSpan? interFolderDelay = null)
     {
         _providerFactory = providerFactory;
-        _settingsService = settingsService;
+        _librarySettings = librarySettings;
         _databaseService = databaseService;
         _artworkService = artworkService;
         _logger = logger;
@@ -78,7 +79,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         // The whole feature is opt-in. Nothing below this line may run - not the cache read, and
         // certainly not a provider - until the user has turned the master toggle on. This is the
         // single gate every path through this method passes through first.
-        if (!_settingsService.MetadataEnabled)
+        if (!_librarySettings.MetadataEnabled)
         {
             return (null, false);
         }
@@ -166,7 +167,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
     /// <inheritdoc/>
     public async Task ScrapeLibraryAsync(IProgress<int>? progress, CancellationToken ct)
     {
-        if (!_settingsService.MetadataEnabled)
+        if (!_librarySettings.MetadataEnabled)
         {
             progress?.Report(100);
             return;

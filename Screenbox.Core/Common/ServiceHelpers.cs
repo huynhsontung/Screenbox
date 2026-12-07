@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Factories;
+using Screenbox.Core.MediaSources;
+using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 
@@ -48,6 +50,7 @@ public static class ServiceHelpers
         services.AddSingleton<VolumeViewModel>();   // Avoid thread lock
 
         // Factories
+        services.AddSingleton<IMediaSourceFactory, MediaSourceFactory>();
         services.AddSingleton<MediaViewModelFactory>();
         services.AddSingleton<StorageItemViewModelFactory>();
         services.AddTransient<ArtistViewModelFactory>();
@@ -64,15 +67,21 @@ public static class ServiceHelpers
         services.AddSingleton<LibraryContext>();
         services.AddSingleton<PlayQueueContext>();
         services.AddSingleton<WindowContext>();
+        services.AddSingleton<PlayerSettingsContext>();
+        services.AddSingleton<LibrarySettingsContext>();
+        services.AddSingleton<PlaybackSettingsContext>();
+        services.AddSingleton<GeneralSettingsContext>();
 
         // Coordinators
         services.AddSingleton<ILibraryCoordinator, LibraryCoordinator>();
         services.AddSingleton<IPlayQueueCoordinator, PlayQueueCoordinator>();
+        services.AddSingleton<IPlayQueueBufferManager, PlayQueueBufferManager>();
         services.AddSingleton<IPlaybackProgressTracker, PlaybackProgressTracker>();
         services.AddSingleton<IMetadataScrapeCoordinator, MetadataScrapeCoordinator>();
         services.AddSingleton<ISubtitleResizeCoordinator, SubtitleResizeCoordinator>();
 
         // Services
+        services.AddSingleton<ISettingsStorage, SettingsStorage>();
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton<IFolderCategoryStore>(provider => (DatabaseService)provider.GetRequiredService<IDatabaseService>());
         services.AddSingleton<IShowTrackDefaultsStore>(provider => (DatabaseService)provider.GetRequiredService<IDatabaseService>());
@@ -83,7 +92,6 @@ public static class ServiceHelpers
         services.AddSingleton<ISearchService, SearchService>();
         services.AddSingleton<IWindowService, WindowService>();
         services.AddSingleton<ICastService, CastService>();
-        services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<ISystemMediaTransportControlsService, SystemMediaTransportControlsService>();
         services.AddSingleton<IPlaybackControlService, PlaybackControlService>();
         services.AddSingleton<IPlaylistService, PlaylistService>();
