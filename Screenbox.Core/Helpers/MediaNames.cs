@@ -37,8 +37,9 @@ public static partial class MediaNames
     /// <summary>How far above a file the folders are read.</summary>
     public const int MaxFolderDepth = 32;
 
-    [GeneratedRegex(@"^\s*Season\s*(\d{1,2})\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex BareSeasonFolderRegex();
+    // "Season 2", "Show Season 2" and "Show 2nd Season" all name season 2.
+    [GeneratedRegex(@"(?:^|\s)(?:Season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+Season)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SeasonFolderRegex();
 
     /// <summary>Names a file from its path, the library's folders and the user's custom folder titles.</summary>
     /// <param name="path">The file's full path.</param>
@@ -95,18 +96,22 @@ public static partial class MediaNames
             // which the owner chose: a file title is often romaji or a release name. Deeper folders, such as
             // Show\Movies, hold several films, so those keep their file titles.
             string? ownFolder = isInLibrary && folders.Count == 1 && seriesIndex == 0 ? folderSeries : null;
-            string film = (isInLibrary ? NonEmpty(customTitle) : null) ?? ownFolder ?? clean;
+            // A title from the file keeps its year, which the cleaning removed, so remakes stay apart.
+            string film = (isInLibrary ? NonEmpty(customTitle) : null) ?? ownFolder
+                ?? (EpisodeInfoParser.ParseReleaseYear(fileName) is { } year && clean.Length > 0 ? $"{clean} ({year})" : clean);
             return new MediaName(MediaNameKind.Film, film, film, null);
         }
 
-        // A file with no name of its own, such as Show\Season 2\Episode 4.mkv, takes its season from its folder. A file
-        // that names its show keeps its own numbering, which is often counted across seasons: Season 2\Show - 25.mkv.
+        // A file with no name of its own, such as Show\Season 2\Episode 4.mkv, takes its season from its folder, and so
+        // does one named for its season, such as Show\Season 2\Show 2nd Season - 01.mkv, which starts again at 1. A file
+        // named for the series keeps its own numbering, which is often counted across seasons: Season 2\Show - 25.mkv.
         string? fileSeries = NonEmpty(EpisodeInfoParser.ParseShowName(fileName));
+        string? seriesFolderName = seriesIndex < 0 ? null : NonEmpty(SeriesNameNormalizer.Normalize(folders[seriesIndex]));
         int? seasonNumber = episode.Season;
-        if (seasonNumber is null && fileSeries is null && folders.Count > 0
-            && BareSeasonFolderRegex().Match(folders[0]) is { Success: true } seasonFolder)
+        if (seasonNumber is null && folders.Count > 0
+            && (fileSeries is null || (seriesFolderName is not null && Key(fileSeries) != Key(seriesFolderName))))
         {
-            seasonNumber = int.Parse(seasonFolder.Groups[1].Value, CultureInfo.InvariantCulture);
+            seasonNumber = SeasonOf(folders[0]);
         }
 
         string figure = seasonNumber is { } season
@@ -144,7 +149,10 @@ public static partial class MediaNames
         string first = separator < 0 ? title : title[..separator];
         string key = Key(SeriesNameNormalizer.Normalize(first));
         if (key.Length == 0 || !Key(series).Contains(key, StringComparison.Ordinal)) return title;
-        return separator < 0 ? string.Empty : title[(separator + 3)..];
+        string rest = separator < 0 ? string.Empty : title[(separator + 3)..];
+
+        // "Show 2nd Season - NCED" keeps its season, or it reads the same as the first season's NCED.
+        return SeasonOf(first) is { } season && rest.Length > 0 ? string.Create(CultureInfo.InvariantCulture, $"S{season} {rest}") : rest;
     }
 
     // Letters and digits only, lower case, so "Harbourlights" and "Harbour Lights" are the same name.
@@ -160,4 +168,9 @@ public static partial class MediaNames
     }
 
     private static string? NonEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static int? SeasonOf(string folder) =>
+        SeasonFolderRegex().Match(folder) is { Success: true } match
+            ? int.Parse(match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value, CultureInfo.InvariantCulture)
+            : null;
 }

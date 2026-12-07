@@ -52,11 +52,11 @@ public sealed class DiscordActivityBuilderTests
     }
 
     [Test]
-    public async Task SceneStyleFilm_IsCleanedToItsTitle()
+    public async Task SceneStyleFilm_IsCleanedToItsTitleAndYear()
     {
         DiscordActivity activity = Build("Paper.Lanterns.2016.1080p.BluRay.x264-[YTS].mkv", inLibrary: false);
 
-        await Assert.That(activity.Details).IsEqualTo("Paper Lanterns");
+        await Assert.That(activity.Details).IsEqualTo("Paper Lanterns (2016)");
         await Assert.That(activity.State).IsEqualTo("Film");
     }
 
@@ -195,7 +195,7 @@ public sealed class DiscordActivityBuilderTests
     {
         DiscordActivity activity = Build("[Grp]Showname 2nd Season_-_NCED_(10bit_BD1080p_x265).mkv", ["Extras", "Season 2", "Show Name"]);
 
-        await Assert.That(activity.Details).IsEqualTo("Show Name, NCED");
+        await Assert.That(activity.Details).IsEqualTo("Show Name, S2 NCED");
     }
 
     [Test]

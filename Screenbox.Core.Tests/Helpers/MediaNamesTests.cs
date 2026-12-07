@@ -68,6 +68,17 @@ public sealed class MediaNamesTests
     }
 
     [Test]
+    public async Task Film_NamedByItsFile_KeepsItsReleaseYear()
+    {
+        // Remakes share a title, so without the year three films read the same.
+        await Assert.That(MediaNames.Describe($@"{Root}\Lantern Hours (1981).mkv", Roots, NoTitles).Line).IsEqualTo("Lantern Hours (1981)");
+        await Assert.That(MediaNames.Describe($@"{Root}\Lantern Hours (2013).mkv", Roots, NoTitles).Line).IsEqualTo("Lantern Hours (2013)");
+        await Assert.That(MediaNames.Describe($@"{Root}\Paper.Lanterns.2016.1080p.BluRay.x264-[YTS].mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Paper Lanterns (2016)");
+        await Assert.That(MediaNames.Describe($@"{Root}\Orbit 2049.mkv", Roots, NoTitles).Line).IsEqualTo("Orbit 2049");
+    }
+
+    [Test]
     public async Task FileOutsideTheLibrary_NeverShowsItsExtension()
     {
         MediaName name = MediaNames.Describe(@"E:\Downloads\Copper Hours - 07.mp4", Roots, NoTitles);
@@ -82,5 +93,34 @@ public sealed class MediaNamesTests
 
         await Assert.That(name.Kind).IsEqualTo(MediaNameKind.Extra);
         await Assert.That(name.Line).IsEqualTo("Kestrel Road, NCOP 1");
+    }
+
+    [Test]
+    public async Task Extra_NamedForItsSeason_KeepsTheSeason()
+    {
+        // Each season has its own ending, and without the season the two read the same.
+        await Assert.That(MediaNames.Describe($@"{Root}\Kestrel Road\Season 1\Extras\Kestrel Road - NCED.mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Kestrel Road, NCED");
+        await Assert.That(MediaNames.Describe($@"{Root}\Kestrel Road\Season 2\Extras\[Grp]Kestrel Road 2nd Season_-_NCED_(1080p).mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Kestrel Road, S2 NCED");
+    }
+
+    [Test]
+    public async Task Episode_NamedForItsSeason_TakesTheSeasonFromItsFolder()
+    {
+        // A season with a title of its own starts again at 1, so without the season every season's first episode reads "E1".
+        await Assert.That(MediaNames.Describe($@"{Root}\Kestrel Road\Kestrel Road Season 2\[Grp]Kestrel Road Afterglow_-_01_(1080p).mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Kestrel Road, S2 E1");
+        await Assert.That(MediaNames.Describe($@"{Root}\Kestrel Road\Season 3\Kestrel Road 3rd Season - 01.mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Kestrel Road, S3 E1");
+    }
+
+    [Test]
+    public async Task Episode_NamedForTheSeries_KeepsItsCountAcrossSeasons()
+    {
+        await Assert.That(MediaNames.Describe($@"{Root}\Kestrel Road\Kestrel Road Season 2\Kestrel Road - 26.mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Kestrel Road, E26");
+        await Assert.That(MediaNames.Describe($@"{Root}\Kestrel Road\Season 2\Kestrel Road - 025 - Night Market.mkv", Roots, NoTitles).Line)
+            .IsEqualTo("Kestrel Road, E25");
     }
 }
