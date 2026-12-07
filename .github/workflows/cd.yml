@@ -69,11 +69,6 @@ jobs:
       - name: Update project version
         run: ./scripts/Update-ProjectVersion.ps1 -Version "${{ steps.app_version.outputs.version }}.0"
 
-      - name: Update secrets file
-        env:
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-        run: ./scripts/Set-Secrets.ps1 -SentryDsn "$env:SENTRY_DSN"
-
       - name: Cache NuGet packages
         uses: actions/cache@v6
         with:
@@ -83,12 +78,6 @@ jobs:
             ${{ runner.os }}-nuget-
 
       - name: Build app package
-        env:
-          SENTRY_ORG: starpine
-          SENTRY_PROJECT: screenbox
-          SENTRY_URL: https://sentry.io/
-          SENTRY_RELEASE: screenbox@${{ steps.app_version.outputs.version }}
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           msbuild $env:APP_PROJ_PATH/Screenbox.csproj `
             -restore `
@@ -97,13 +86,7 @@ jobs:
             -p:ContinuousIntegrationBuild=true `
             -p:Configuration=Release `
             -p:Platform=x64 `
-            -p:UapAppxPackageBuildMode=StoreUpload `
-            -p:SentryUploadSymbols=true `
-            -p:SentryOrg=$env:SENTRY_ORG `
-            -p:SentryProject=$env:SENTRY_PROJECT `
-            -p:SentryUrl=$env:SENTRY_URL `
-            -p:SentryCreateRelease=true `
-            -p:SentrySetCommits=true
+            -p:UapAppxPackageBuildMode=StoreUpload
 
       - name: Upload Store submission package artifact
         uses: actions/upload-artifact@v7

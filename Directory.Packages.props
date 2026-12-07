@@ -46,9 +46,6 @@
     <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="10.0.13" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
 
-    <!-- Error tracking (Sentry) -->
-    <PackageVersion Include="Sentry.Extensions.Logging" Version="6.12.1" />
-
     <!-- Testing framework (TUnit) -->
     <PackageVersion Include="TUnit" Version="1.75.0" />
   </ItemGroup>

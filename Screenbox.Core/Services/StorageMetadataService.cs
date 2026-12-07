@@ -79,7 +79,7 @@ public sealed class StorageMetadataService : ISourceMetadataService
             //                                         (file became unavailable after IsAvailable,
             //                                          app suspended, or item disposed).
             //   0x80070490 ERROR_NOT_FOUND          - element not found.
-            // These are already handled by returning a default MediaInfo; don't report to Sentry.
+            // These are already handled by returning a default MediaInfo; not logged as errors.
         }
         catch (Exception e)
         {

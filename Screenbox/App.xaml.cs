@@ -18,9 +18,6 @@ using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Screenbox.Lively;
 using Screenbox.Pages;
-using Screenbox.Services;
-using Sentry;
-using Sentry.Protocol;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.ApplicationModel.Core;
@@ -38,7 +35,6 @@ sealed partial class App : Application
 {
     private readonly IServiceProvider _services;
     private readonly ILogger<App> _logger;
-    private readonly ITelemetryService _telemetryService;
 
     /// <summary>
     /// Initializes the singleton application object.  This is the first line of authored code
@@ -46,8 +42,7 @@ sealed partial class App : Application
     /// </summary>
     public App()
     {
-        // Initialize Sentry SDK and immediately register error handlers before XAML is initialized
-        _ = InitializeSentrySdk();
+        // Register the error handlers before XAML is initialized.
         UnhandledException += App_UnhandledException;
         CoreApplication.UnhandledErrorDetected += CoreApplication_UnhandledErrorDetected;
         GlobalizationHelper.SyncCurrentCultureWithAppLanguage();
@@ -78,7 +73,6 @@ sealed partial class App : Application
         // raising either unhandled event, so the record written as it is thrown is the only one. Debug builds only.
         AppDomain.CurrentDomain.FirstChanceException += LogFirstChanceException;
 #endif
-        _telemetryService = _services.GetRequiredService<ITelemetryService>();
 
         Suspending += OnSuspending;
     }
@@ -114,16 +108,6 @@ sealed partial class App : Application
             // Written first and synchronously, so the log keeps a record even when the process ends straight after.
             _logger?.LogCritical(ex, "Unhandled error reached CoreApplication.UnhandledErrorDetected.");
 
-            // Tell Sentry this was an unhandled exception
-            ex.Data[Mechanism.HandledKey] = false;
-            ex.Data[Mechanism.MechanismKey] = "CoreApplication.UnhandledErrorDetected";
-
-            // Capture the exception
-            SentrySdk.CaptureException(ex);
-
-            // Flush the event immediately
-            SentrySdk.FlushAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
-
             if (ex is VLCException { Message: "Could not create Direct3D11 device : No compatible adapter found." })
             {
                 WeakReferenceMessenger.Default.Send(new CriticalErrorMessage(Strings.Resources.CriticalErrorDirect3D11NotAvailable));
@@ -144,16 +128,6 @@ sealed partial class App : Application
         {
             // Written first and synchronously, so the log keeps a record even when the process ends straight after.
             _logger?.LogCritical(exception, "Unhandled exception reached Application.UnhandledException: {Message}", e.Message);
-
-            // Tell Sentry this was an unhandled exception
-            exception.Data[Mechanism.HandledKey] = false;
-            exception.Data[Mechanism.MechanismKey] = "Application.UnhandledException";
-
-            // Capture the exception
-            SentrySdk.CaptureException(exception);
-
-            // Flush the event immediately
-            SentrySdk.FlushAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
         }
     }
 
@@ -162,7 +136,6 @@ sealed partial class App : Application
         ServiceCollection services = new();
         ServiceHelpers.PopulateCoreServices(services);
         services.AddLivelyWallpaperServices();
-        services.AddSingleton<ITelemetryService, SentryTelemetryService>();
 
         // The Discord activity's words are the app's strings. Core never reads resources itself.
         services.AddSingleton(_ => new DiscordActivityLabels(
@@ -180,11 +153,6 @@ sealed partial class App : Application
             builder.AddProvider(new Helpers.DebugFileLoggerProvider());
             builder.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Debug);
 #endif
-            builder.AddSentry(options =>
-            {
-                options.MinimumEventLevel = Microsoft.Extensions.Logging.LogLevel.Error;
-                options.MinimumBreadcrumbLevel = Microsoft.Extensions.Logging.LogLevel.Information;
-            });
         });
 
         // Services
@@ -214,27 +182,6 @@ sealed partial class App : Application
         ));
 
         return services.BuildServiceProvider();
-    }
-
-    private static IDisposable InitializeSentrySdk()
-    {
-        var initRef = SentrySdk.Init(options => ConfigureSentryOptions(options));
-
-        SentrySdk.ConfigureScope(scope =>
-        {
-            scope.SetTag("device_family", DeviceInfoHelper.DeviceFamily);
-        });
-
-        return initRef;
-    }
-
-    private static void ConfigureSentryOptions(SentryOptions options)
-    {
-        options.Dsn = Secrets.SentryDsn;
-        options.SampleRate = 1.0f;
-        options.IsGlobalModeEnabled = true;
-        options.AutoSessionTracking = true;
-        options.Release = $"screenbox@{Package.Current.Id.Version.ToFormattedString(3)}";
     }
 
     private void SetMinWindowSize()
@@ -347,11 +294,6 @@ sealed partial class App : Application
         {
             _logger.LogInformation("Application is suspending.");
             var tasks = WeakReferenceMessenger.Default.Send<SuspendingMessage>().Responses.ToList();
-            if (_telemetryService.IsEnabled)
-            {
-                tasks.Add(_telemetryService.FlushAsync());
-            }
-
             await Task.WhenAll(tasks);
         }
         catch (Exception)
