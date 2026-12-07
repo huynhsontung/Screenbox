@@ -5,12 +5,14 @@ using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
-using CommunityToolkit.Mvvm.Input;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Windows.Foundation;
+using Windows.System;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
@@ -21,8 +23,9 @@ namespace Screenbox.Controls;
 
 public sealed partial class CompositeTrackPicker : UserControl
 {
-    public IRelayCommand? ShowSubtitleOptionsCommand { get; set; }
-    public IRelayCommand? ShowAudioOptionsCommand { get; set; }
+    public const double TimingOffsetMax = 3000d;
+    public const double TimingOffsetMin = -3000d;
+    public const double TimingOffsetStep = 50d;
 
     /// <summary>
     /// View-level subtitle track list that prepends a localized "Disable" entry to
@@ -43,10 +46,16 @@ public sealed partial class CompositeTrackPicker : UserControl
 
     internal CompositeTrackPickerViewModel ViewModel => (CompositeTrackPickerViewModel)DataContext;
 
+    internal PlaybackSessionViewModel PlaybackSession { get; }
+
+    /// <summary>The player's controls, set by <see cref="PlayerControls"/>, for the subtitle size slider.</summary>
+    internal PlayerControlsViewModel? Controls { get; set; }
+
     public CompositeTrackPicker()
     {
         this.InitializeComponent();
         DataContext = Ioc.Default.GetRequiredService<CompositeTrackPickerViewModel>();
+        PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
 
         ViewModel.SubtitleTracks.CollectionChanged += (_, _) => RebuildSubtitleDisplayList();
         ViewModel.AudioTracks.CollectionChanged += (_, _) => RebuildAudioDisplayList();
@@ -56,6 +65,15 @@ public sealed partial class CompositeTrackPicker : UserControl
         // A middle-click makes a track the show's default. ListView marks pointer presses handled, so this asks to see them anyway.
         AudioTrackListView.AddHandler(PointerPressedEvent, new PointerEventHandler(TrackList_OnPointerPressed), true);
         SubtitleTrackListView.AddHandler(PointerPressedEvent, new PointerEventHandler(TrackList_OnPointerPressed), true);
+
+        string timingOffset = Strings.Resources.TimingOffset.ToLowerInvariant();
+        string decreaseTimingOffsetToolTip = Strings.Resources.DecreaseValue(timingOffset);
+        string increaseTimingOffsetToolTip = Strings.Resources.IncreaseValue(timingOffset);
+
+        ToolTipService.SetToolTip(DecreaseAudioTimingOffsetButton, decreaseTimingOffsetToolTip);
+        ToolTipService.SetToolTip(IncreaseAudioTimingOffsetButton, increaseTimingOffsetToolTip);
+        ToolTipService.SetToolTip(DecreaseSubtitleTimingOffsetButton, decreaseTimingOffsetToolTip);
+        ToolTipService.SetToolTip(IncreaseSubtitleTimingOffsetButton, increaseTimingOffsetToolTip);
     }
 
     /// <summary>
@@ -83,6 +101,42 @@ public sealed partial class CompositeTrackPicker : UserControl
     {
         string warning = GetWarningText(missingAudio, missingSubtitle, failed, showName);
         return warning.Length == 0 ? name : Strings.Resources.AudioAndCaptionWarning(warning);
+    }
+
+
+    private void AddSubtitleListViewFooterItem_OnTapped(object sender, TappedRoutedEventArgs e)
+    {
+        ViewModel.AddSubtitleCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void AddSubtitleListViewFooterItem_OnKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is not (VirtualKey.Enter or VirtualKey.Space or VirtualKey.GamepadA))
+            return;
+
+        ViewModel.AddSubtitleCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void DecreaseAudioTimingOffsetButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        AdjustTimingOffset(isAudio: true, delta: -TimingOffsetStep, notificationSource: DecreaseAudioTimingOffsetButton);
+    }
+
+    private void IncreaseAudioTimingOffsetButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        AdjustTimingOffset(isAudio: true, delta: TimingOffsetStep, notificationSource: IncreaseAudioTimingOffsetButton);
+    }
+
+    private void DecreaseSubtitleTimingOffsetButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        AdjustTimingOffset(isAudio: false, delta: -TimingOffsetStep, notificationSource: DecreaseSubtitleTimingOffsetButton);
+    }
+
+    private void IncreaseSubtitleTimingOffsetButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        AdjustTimingOffset(isAudio: false, delta: TimingOffsetStep, notificationSource: IncreaseSubtitleTimingOffsetButton);
     }
 
     /// <summary>
@@ -198,5 +252,39 @@ public sealed partial class CompositeTrackPicker : UserControl
         }
 
         return null;
+    }
+
+    private void AdjustTimingOffset(bool isAudio, double delta, FrameworkElement notificationSource)
+    {
+        double currentValue = isAudio
+            ? PlaybackSession.AudioTimingOffset
+            : PlaybackSession.SubtitleTimingOffset;
+        double newValue = Math.Clamp(currentValue + delta, TimingOffsetMin, TimingOffsetMax);
+
+        if (isAudio)
+        {
+            PlaybackSession.AudioTimingOffset = newValue;
+        }
+        else
+        {
+            PlaybackSession.SubtitleTimingOffset = newValue;
+        }
+
+        string trackType = isAudio ? "Audio" : "Subtitle";
+        string direction = delta > 0 ? "Increased" : "Decreased";
+
+        var peer = FrameworkElementAutomationPeer.FromElement(notificationSource)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(notificationSource);
+
+        peer.RaiseNotificationEvent(
+            AutomationNotificationKind.ActionCompleted,
+            AutomationNotificationProcessing.CurrentThenMostRecent,
+            $"{Strings.Resources.TimingOffset}: {newValue:0} ms",
+            $"{trackType}TimingOffset{direction}Notification");
+    }
+
+    private bool IsTrackPickerDisplayMode(TrackPickerDisplayMode current, TrackPickerDisplayMode target)
+    {
+        return current == target;
     }
 }

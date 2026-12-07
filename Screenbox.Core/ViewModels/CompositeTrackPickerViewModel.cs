@@ -90,6 +90,16 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
 
     // The folders searched above a file for its show, as on Discord.
     private const int MaxFolderDepth = 32;
+    /// <summary>
+    /// Gets or sets a value that indicates whether the flyout shows audio, subtitle,
+    /// or composite options in the picker.
+    /// </summary>
+    /// <returns>
+    /// A value of the enumeration that indicates whether the flyout shows audio, subtitle,
+    /// or composite options. The default is <b><see cref="TrackPickerDisplayMode.Composite"/></b>.
+    /// </returns>
+    [ObservableProperty]
+    public partial TrackPickerDisplayMode DisplayMode { get; set; } = TrackPickerDisplayMode.Composite;
 
     private readonly IFilesService _filesService;
     private readonly ISettingsService _settingsService;
@@ -121,6 +131,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         SubtitleTracks = new ObservableCollection<string>();
         AudioTracks = new ObservableCollection<string>();
         VideoTracks = new ObservableCollection<string>();
+        DisplayMode = TrackPickerDisplayMode.Composite;
 
         Messenger.Register<QueueCurrentItemChangedMessage>(this);
     }
@@ -339,7 +350,8 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         }
 
         RefreshShowDefaults(item);
-        Messenger.Send(new ShowDefaultChangedNotificationMessage(displayLabel, show.ShowName, isDefault));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success,
+            isDefault ? NotificationKind.ShowDefaultCleared : NotificationKind.ShowDefaultSet, title: show.ShowName, message: displayLabel));
     }
 
     private static TrackPreference? PreferenceAt(PlaybackItem item, TrackKind kind, int menuIndex)
@@ -438,7 +450,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             }
             catch (Exception e)
             {
-                _logger.LogError(e, "Failed to enumerate matching subtitle files for '{FileName}'.", sourceFile.Name);
+                _logger.LogError(e, "Failed to enumerate matching subtitle files for file type '{FileType}'.", sourceFile.FileType);
             }
         }
         else
@@ -516,7 +528,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     }
 
     /// <summary>
-    /// Adds a subtitle file to the current media. Sends a <see cref="Core.Messages.FailedToLoadSubtitleNotificationMessage"/> on failure.
+    /// Adds a subtitle file to the current media.
     /// </summary>
     [RelayCommand]
     private async Task AddSubtitleAsync()
@@ -528,14 +540,13 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             if (file == null) return;
 
             ItemSubtitleTrackList.AddExternalSubtitle(player, file, true);
-            Messenger.Send(new SubtitleAddedNotificationMessage(file));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
         }
         catch (Exception e)
         {
-            Messenger.Send(new FailedToLoadSubtitleNotificationMessage(e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.SubtitleLoadFailed, message: e.Message));
         }
     }
-
 
     public void OnFlyoutOpening()
     {
@@ -557,6 +568,13 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     public void OnFlyoutClosed()
     {
         _flyoutOpened = false;
+        DisplayMode = TrackPickerDisplayMode.Composite;
+    }
+
+    [RelayCommand]
+    private void SetDisplayMode(TrackPickerDisplayMode value)
+    {
+        DisplayMode = value;
     }
 
     private void UpdateAudioTrackList()

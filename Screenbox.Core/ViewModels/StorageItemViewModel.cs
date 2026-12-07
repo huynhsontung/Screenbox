@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -157,7 +158,7 @@ public sealed partial class StorageItemViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            _logger.LogError(e, "Failed to update the caption for storage item '{Path}'.", Path);
+            _logger.LogError(e, "Failed to update the caption for storage item with extension '{FileExtension}'.", System.IO.Path.GetExtension(Path));
         }
     }
 

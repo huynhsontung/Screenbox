@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Screenbox.Pages.SongsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,6 +9,7 @@
     xmlns:converters="using:Screenbox.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:enums="using:Screenbox.Core.Enums"
+    xmlns:flyouts="using:Screenbox.Flyouts"
     xmlns:helpers="using:Screenbox.Helpers"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -32,85 +33,28 @@
 
             <commands:BindableCommand x:Key="PlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
 
-            <MenuFlyout x:Key="ItemFlyout">
-                <interactivity:Interaction.Behaviors>
-                    <behaviors:AddToPlaylistFlyoutBehavior TargetSubItem="{x:Bind AddToPlaylistSubMenu}" />
-                </interactivity:Interaction.Behaviors>
-
-                <MenuFlyoutItem
-                    Command="{x:Bind ViewModel.PlayCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Text="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.ContextMedia.IsPlaying), Mode=OneWay}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.ContextMedia.IsPlaying), Mode=OneWay}" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem
-                    Command="{x:Bind Common.PlayNextCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Icon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
-                                       Glyph={StaticResource PlayAddGlyph}}"
-                    Text="{x:Bind strings:Resources.PlayNext}" />
-                <MenuFlyoutItem
-                    Command="{x:Bind Common.AddToQueueCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Text="{x:Bind strings:Resources.AddToQueue}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon
-                            x:Name="AddToQueueMenuFlyoutItemIcon"
-                            FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                            Glyph="{StaticResource PlaylistMusicAddGlyph}" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutSubItem x:Name="AddToPlaylistSubMenu" Text="{x:Bind strings:Resources.AddToPlaylist}">
-                    <MenuFlyoutSubItem.Icon>
-                        <FontIcon
-                            x:Name="AddToPlaylistMenuFlyoutSubItemIcon"
-                            FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                            Glyph="{StaticResource PlaylistAddGlyph}" />
-                    </MenuFlyoutSubItem.Icon>
-                </MenuFlyoutSubItem>
-                <MenuFlyoutItem
-                    Command="{StaticResource OpenWithCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xE7AC;,
-                                       MirroredWhenRightToLeft=True}"
-                    Text="{x:Bind strings:Resources.OpenWith}" />
-                <MenuFlyoutItem
-                    Command="{StaticResource OpenInFileExplorerCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xEC50;}"
-                    Text="{x:Bind strings:Resources.OpenInFileExplorer}"
-                    Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}" />
-                <MenuFlyoutItem
-                    Command="{StaticResource ShowPropertiesCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xE946;}"
-                    Text="{x:Bind strings:Resources.Properties}" />
-                <MenuFlyoutItem
-                    Command="{x:Bind Common.OpenAlbumCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia.Album, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xE93C;}"
-                    Text="{x:Bind strings:Resources.ShowAlbum}"
-                    Visibility="{x:Bind ViewModel.ContextMedia.Album, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
-                <MenuFlyoutItem
-                    Command="{x:Bind Common.OpenArtistCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextMedia.MainArtist, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xE77B;}"
-                    Text="{x:Bind strings:Resources.ShowArtist}"
-                    Visibility="{x:Bind ViewModel.ContextMedia.MainArtist, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
-                <MenuFlyoutSeparator Visibility="{x:Bind Common.IsAdvancedModeEnabled}" />
-                <MenuFlyoutItem
-                    CommandParameter="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
-                    Icon="{ui:SymbolIcon Symbol=Setting}"
-                    Text="{x:Bind strings:Resources.SetPlaybackOptions}"
-                    Visibility="{x:Bind Common.IsAdvancedModeEnabled}">
-                    <MenuFlyoutItem.Command>
-                        <commands:SetPlaybackOptionsCommand PlayCommand="{x:Bind ViewModel.PlayCommand}" />
-                    </MenuFlyoutItem.Command>
-                </MenuFlyoutItem>
-            </MenuFlyout>
+            <flyouts:MediaMenuFlyout
+                x:Key="ItemFlyout"
+                AddToQueueCommand="{x:Bind Common.AddToQueueCommand}"
+                ContextItem="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
+                IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
+                PlayCommand="{x:Bind ViewModel.PlayCommand}"
+                PlayNextCommand="{x:Bind Common.PlayNextCommand}">
+                <flyouts:MediaMenuFlyout.AdditionalItems>
+                    <MenuFlyoutItem
+                        Command="{x:Bind Common.OpenAlbumCommand}"
+                        CommandParameter="{x:Bind ViewModel.ContextMedia.Album, Mode=OneWay}"
+                        Icon="{ui:FontIcon Glyph=&#xE93C;}"
+                        Text="{x:Bind strings:Resources.ShowAlbum}"
+                        Visibility="{x:Bind ViewModel.ContextMedia.Album, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
+                    <MenuFlyoutItem
+                        Command="{x:Bind Common.OpenArtistCommand}"
+                        CommandParameter="{x:Bind ViewModel.ContextMedia.MainArtist, Mode=OneWay}"
+                        Icon="{ui:FontIcon Glyph=&#xE77B;}"
+                        Text="{x:Bind strings:Resources.ShowArtist}"
+                        Visibility="{x:Bind ViewModel.ContextMedia.MainArtist, Converter={StaticResource EmptyObjectToVisibilityConverter}, Mode=OneWay}" />
+                </flyouts:MediaMenuFlyout.AdditionalItems>
+            </flyouts:MediaMenuFlyout>
         </ResourceDictionary>
     </Page.Resources>
 
@@ -142,55 +86,80 @@
             </StackPanel>
         </Button>
 
-        <muxc:DropDownButton
-            x:Name="SortByButton"
+        <StackPanel
+            x:Name="HeaderActionsPanel"
             Grid.Row="0"
             Margin="{StaticResource ContentPagePadding}"
             HorizontalAlignment="Right"
-            AccessKey="{x:Bind strings:KeyboardResources.CommandSortByKey}"
-            AutomationProperties.Name="{x:Bind GetSortByButtonAutomationName(ViewModel.SortBy), Mode=OneWay}"
-            Background="Transparent"
-            BorderBrush="Transparent">
-            <muxc:DropDownButton.Flyout>
-                <MenuFlyout x:Name="SortByFlyout" Placement="BottomEdgeAlignedRight">
-                    <muxc:RadioMenuFlyoutItem
-                        Command="{x:Bind ViewModel.SetSortByCommand}"
-                        CommandParameter="{x:Bind enums:SongSortOrder.Title}"
-                        GroupName="SortOrder"
-                        IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Title), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.PropertyTitle}" />
-                    <muxc:RadioMenuFlyoutItem
-                        Command="{x:Bind ViewModel.SetSortByCommand}"
-                        CommandParameter="{x:Bind enums:SongSortOrder.Album}"
-                        GroupName="SortOrder"
-                        IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Album), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.PropertyAlbum}" />
-                    <muxc:RadioMenuFlyoutItem
-                        Command="{x:Bind ViewModel.SetSortByCommand}"
-                        CommandParameter="{x:Bind enums:SongSortOrder.Artist}"
-                        GroupName="SortOrder"
-                        IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Artist), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.Artist}" />
-                    <muxc:RadioMenuFlyoutItem
-                        Command="{x:Bind ViewModel.SetSortByCommand}"
-                        CommandParameter="{x:Bind enums:SongSortOrder.Year}"
-                        GroupName="SortOrder"
-                        IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Year), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.ReleasedYear}" />
-                    <muxc:RadioMenuFlyoutItem
-                        Command="{x:Bind ViewModel.SetSortByCommand}"
-                        CommandParameter="{x:Bind enums:SongSortOrder.DateAdded}"
-                        GroupName="SortOrder"
-                        IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.DateAdded), Mode=OneWay}"
-                        Text="{x:Bind strings:Resources.DateAdded}" />
-                </MenuFlyout>
-            </muxc:DropDownButton.Flyout>
-            <StackPanel Orientation="Horizontal">
-                <FontIcon Margin="0,0,8,0" Glyph="&#xE8CB;" />
-                <TextBlock x:Name="SortByText"><Run Text="{x:Bind strings:Resources.SortBy}" /><Run Text=":&#160;" /></TextBlock>
-                <TextBlock Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="{x:Bind GetSortByText(ViewModel.SortBy), Mode=OneWay}" />
-            </StackPanel>
-        </muxc:DropDownButton>
+            Orientation="Horizontal"
+            Spacing="8">
+            <muxc:DropDownButton
+                x:Name="SortByButton"
+                AccessKey="{x:Bind strings:KeyboardResources.CommandSortByKey}"
+                AutomationProperties.Name="{x:Bind GetSortByButtonAutomationName(ViewModel.SortBy), Mode=OneWay}"
+                Background="Transparent"
+                BorderBrush="Transparent">
+                <muxc:DropDownButton.Flyout>
+                    <MenuFlyout x:Name="SortByFlyout" Placement="BottomEdgeAlignedRight">
+                        <muxc:RadioMenuFlyoutItem
+                            Command="{x:Bind ViewModel.SetSortByCommand}"
+                            CommandParameter="{x:Bind enums:SongSortOrder.Title}"
+                            GroupName="SortOrder"
+                            IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Title), Mode=OneWay}"
+                            Text="{x:Bind strings:Resources.PropertyTitle}" />
+                        <muxc:RadioMenuFlyoutItem
+                            Command="{x:Bind ViewModel.SetSortByCommand}"
+                            CommandParameter="{x:Bind enums:SongSortOrder.Album}"
+                            GroupName="SortOrder"
+                            IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Album), Mode=OneWay}"
+                            Text="{x:Bind strings:Resources.PropertyAlbum}" />
+                        <muxc:RadioMenuFlyoutItem
+                            Command="{x:Bind ViewModel.SetSortByCommand}"
+                            CommandParameter="{x:Bind enums:SongSortOrder.Artist}"
+                            GroupName="SortOrder"
+                            IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Artist), Mode=OneWay}"
+                            Text="{x:Bind strings:Resources.Artist}" />
+                        <muxc:RadioMenuFlyoutItem
+                            Command="{x:Bind ViewModel.SetSortByCommand}"
+                            CommandParameter="{x:Bind enums:SongSortOrder.Year}"
+                            GroupName="SortOrder"
+                            IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.Year), Mode=OneWay}"
+                            Text="{x:Bind strings:Resources.ReleasedYear}" />
+                        <muxc:RadioMenuFlyoutItem
+                            Command="{x:Bind ViewModel.SetSortByCommand}"
+                            CommandParameter="{x:Bind enums:SongSortOrder.DateAdded}"
+                            GroupName="SortOrder"
+                            IsChecked="{x:Bind IsSortBy(ViewModel.SortBy, enums:SongSortOrder.DateAdded), Mode=OneWay}"
+                            Text="{x:Bind strings:Resources.DateAdded}" />
+                    </MenuFlyout>
+                </muxc:DropDownButton.Flyout>
+                <StackPanel Orientation="Horizontal">
+                    <FontIcon Margin="0,0,8,0" Glyph="&#xE8CB;" />
+                    <TextBlock x:Name="SortByText"><Run Text="{x:Bind strings:Resources.SortBy}" /><Run Text=":&#160;" /></TextBlock>
+                    <TextBlock Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Text="{x:Bind GetSortByText(ViewModel.SortBy), Mode=OneWay}" />
+                </StackPanel>
+            </muxc:DropDownButton>
+
+            <muxc:DropDownButton
+                x:Name="GenreButton"
+                AccessKey="{x:Bind strings:KeyboardResources.CommandFilterByGenreKey}"
+                AutomationProperties.Name="{x:Bind GetGenreButtonAutomationName(ViewModel.SelectedGenre), Mode=OneWay}"
+                Background="Transparent"
+                BorderBrush="Transparent">
+                <muxc:DropDownButton.Flyout>
+                    <MenuFlyout x:Name="GenreFlyout" Placement="BottomEdgeAlignedRight" />
+                </muxc:DropDownButton.Flyout>
+                <StackPanel Orientation="Horizontal">
+                    <FontIcon Margin="0,0,8,0" Glyph="&#xE71C;" />
+                    <TextBlock x:Name="GenreText"><Run Text="{x:Bind strings:Resources.PropertyGenre}" /><Run Text=":&#160;" /></TextBlock>
+                    <TextBlock
+                        MaxWidth="140"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        Text="{x:Bind GetGenreText(ViewModel.SelectedGenre), Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </muxc:DropDownButton>
+        </StackPanel>
 
         <muxc:ProgressBar
             Grid.Row="1"
@@ -275,8 +244,9 @@
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="ShufflePlayButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="SortByButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="HeaderActionsPanel.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="SortByText.Visibility" Value="Collapsed" />
+                        <Setter Target="GenreText.Visibility" Value="Collapsed" />
                         <Setter Target="SongListView.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="GroupOverview.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
@@ -304,9 +274,8 @@
                         <StateTrigger IsActive="{x:Bind helpers:GlobalizationHelper.IsRightToLeftLanguage}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="AddToQueueMenuFlyoutItemIcon.Glyph" Value="{StaticResource PlaylistMusicAddMirroredGlyph}" />
-                        <contract13NotPresent:Setter Target="AddToPlaylistMenuFlyoutSubItemIcon.Glyph" Value="{StaticResource PlaylistAddMirroredGlyph}" />
                         <Setter Target="SortByFlyout.Placement" Value="BottomEdgeAlignedLeft" />
+                        <Setter Target="GenreFlyout.Placement" Value="BottomEdgeAlignedLeft" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

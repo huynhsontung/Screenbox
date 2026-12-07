@@ -1,10 +1,9 @@
-using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
-using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml.Controls;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Screenbox.UI;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -40,31 +39,24 @@ public sealed partial class PlayerControls : UserControl
 
     internal CommonViewModel Common { get; }
 
+    internal PlaybackSessionViewModel PlaybackSession { get; }
+
+    private static readonly double[] _playbackRates =
+    [
+        PlaybackSpeedControl.Speed025, PlaybackSpeedControl.Speed050, PlaybackSpeedControl.Speed075,
+        PlaybackSpeedControl.Speed100, PlaybackSpeedControl.Speed125, PlaybackSpeedControl.Speed150, PlaybackSpeedControl.Speed175,
+        PlaybackSpeedControl.Speed200, PlaybackSpeedControl.Speed400,
+    ];
+
     private Flyout? _castFlyout;
-    private Flyout? _subtitleOptionsFlyout;
-    private Flyout? _audioOptionsFlyout;
 
     public PlayerControls()
     {
         this.InitializeComponent();
         DataContext = Ioc.Default.GetRequiredService<PlayerControlsViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
-        AudioTrackSubtitlePicker.ShowSubtitleOptionsCommand = new RelayCommand(ShowSubtitleOptions);
-        AudioTrackSubtitlePicker.ShowAudioOptionsCommand = new RelayCommand(ShowAudioOptions);
-    }
-
-    private void ShowSubtitleOptions()
-    {
-        AudioSubtitlePickerFlyout.Hide();
-        _subtitleOptionsFlyout ??= new Flyout { Content = new SubtitleOptionsPanel { ViewModel = ViewModel } };
-        _subtitleOptionsFlyout.ShowAt(AudioAndCaptionButton);
-    }
-
-    private void ShowAudioOptions()
-    {
-        AudioSubtitlePickerFlyout.Hide();
-        _audioOptionsFlyout ??= new Flyout { Content = new AudioOptionsPanel { ViewModel = ViewModel } };
-        _audioOptionsFlyout.ShowAt(AudioAndCaptionButton);
+        PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
+        AudioTrackSubtitlePicker.Controls = ViewModel;
     }
 
     public void FocusFirstButton(FocusState value = FocusState.Programmatic)
@@ -83,50 +75,14 @@ public sealed partial class PlayerControls : UserControl
     {
         Flyout customSpeedFlyout = (Flyout)Resources["CustomPlaybackSpeedFlyout"];
         customSpeedFlyout.ShowAt(MoreButton);
-        if (SpeedSlider.Value != ViewModel.PlaybackRate)
-        {
-            SpeedSlider.Value = ViewModel.PlaybackRate;
-        }
-        else
-        {
-            SelectAlternatePlaybackSpeedItem(ViewModel.PlaybackRate);
-        }
     }
 
     [DynamicWindowsRuntimeCast(typeof(Flyout))]
     private void CustomAspectRatioMenuItem_OnClick(object sender, RoutedEventArgs e)
     {
         Flyout customAspectFlyout = (Flyout)Resources["CustomAspectRatioFlyout"];
+        AspectRatioTextBox.Header = Strings.Resources.CustomAspectRatio;
         customAspectFlyout.ShowAt(MoreButton);
-    }
-
-    private void SpeedSlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        double newValue = Math.Max(e.NewValue, 0.05);
-        if (Math.Abs(SpeedSlider.Value - newValue) > 0.0001)
-        {
-            SpeedSlider.Value = newValue;
-        }
-
-        ViewModel.SetPlaybackRateCommand.Execute(newValue);
-        SelectAlternatePlaybackSpeedItem(newValue);
-    }
-
-    [DynamicWindowsRuntimeCast(typeof(RadioMenuFlyoutItem))]
-    private void SelectAlternatePlaybackSpeedItem(double playbackSpeed)
-    {
-        bool isMenuValue = (int)(playbackSpeed * 100) % 25 == 0;
-        if (isMenuValue &&
-            PlaybackSpeedSubMenu.Items?.FirstOrDefault(x =>
-                    x.Tag is double predefinedSpeed && Math.Abs(predefinedSpeed - playbackSpeed) < 0.0001) is
-                RadioMenuFlyoutItem matchItem)
-        {
-            matchItem.IsChecked = true;
-        }
-        else
-        {
-            CustomPlaybackSpeedMenuItem.IsChecked = true;
-        }
     }
 
     private bool IsCastButtonEnabled(bool hasActiveItem)
@@ -159,12 +115,21 @@ public sealed partial class PlayerControls : UserControl
 
     private void PlayPauseKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        // Ignore the play/pause shortcut when the spacebar is pressed in mini-player visual state.
-        if (args.KeyboardAccelerator.Key == VirtualKey.Space && ViewModel.IsMinimal) return;
-
-        // Override default keyboard accelerator to show badge.
+        ViewModel.HandlePlaybackStateToggleKey();
         args.Handled = true;
-        ViewModel.PlayPauseWithBadge();
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+    private void PreviousNextKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (FocusManager.GetFocusedElement() is SelectorItem && args.KeyboardAccelerator.Key is VirtualKey.PageUp or VirtualKey.PageDown)
+        {
+            args.Handled = true;
+            return;
+        }
+
+        ViewModel.HandleTrackNavigationKey(args.KeyboardAccelerator.Key, args.KeyboardAccelerator.Modifiers);
+        args.Handled = true;
     }
 
     private void ToggleSubtitleKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -180,5 +145,16 @@ public sealed partial class PlayerControls : UserControl
     private Visibility GetChapterVisibility(bool isEnabled, int count)
     {
         return isEnabled && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool IsCustomPlaybackRateSelected(double currentRate)
+    {
+        foreach (double rate in _playbackRates)
+        {
+            if (DoubleHelper.AreClose(currentRate, rate))
+                return false;
+        }
+
+        return true;
     }
 }

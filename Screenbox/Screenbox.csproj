@@ -1,16 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
-    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <Nullable>enable</Nullable>
     <UseUwp>true</UseUwp>
     <Platforms>x86;x64;arm64</Platforms>
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <DefaultLanguage>en-US</DefaultLanguage>
     <PublishAot>true</PublishAot>
-    <SelfContained>true</SelfContained>
-    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$(Platform.ToLower())</RuntimeIdentifier>
+    <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
     <EnableMsixTooling>true</EnableMsixTooling>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -27,12 +24,17 @@
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
-    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <GenerateAppxPackageOnBuild Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</GenerateAppxPackageOnBuild>
     <AppxBundle>Always</AppxBundle>
     <AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     
-    <MicrosoftWindowsSdkBuildToolsMSIXPackageVersion>1.7.260610101</MicrosoftWindowsSdkBuildToolsMSIXPackageVersion>
+    <MicrosoftWindowsSdkBuildToolsMSIXPackageVersion>1.7.260930100</MicrosoftWindowsSdkBuildToolsMSIXPackageVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Use application languages for plural rules to avoid mismatches with the system display language. -->
+    <ReswPlusUseApplicationLanguages>true</ReswPlusUseApplicationLanguages>
   </PropertyGroup>
   
   <ItemGroup>
@@ -43,11 +45,11 @@
     <PackageReference Include="CommunityToolkit.Uwp.Converters" Version="8.2.251219" />
     <PackageReference Include="CommunityToolkit.Uwp.Extensions" Version="8.2.251219" />
     <PackageReference Include="LibVLC.UWP" Version="3.0.23-2608082208" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.10" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.13" />
     <PackageReference Include="Microsoft.UI.Xaml" Version="2.8.7" />
     <PackageReference Include="Microsoft.Xaml.Behaviors.Uwp.Managed" Version="3.0.1" />
-    <PackageReference Include="Sentry.Extensions.Logging" Version="6.8.0" />
+    <PackageReference Include="Sentry.Extensions.Logging" Version="6.12.1" />
     <PackageReference Include="ReswPlus" Version="0.5.0" />
   </ItemGroup>
 
@@ -72,11 +74,6 @@
     <ProjectReference Include="..\Screenbox.VideoView\Screenbox.VideoView.csproj" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <!-- Use application languages for plural rules to avoid mismatches with the system display language. -->
-    <ReswPlusUseApplicationLanguages>true</ReswPlusUseApplicationLanguages>
-  </PropertyGroup>
-
   <!--
     The Discord helper is a separate Native AOT executable, so it is published rather than referenced: a project
     reference would put its managed build in the package. It is always published with AOT, even when this build is not,
@@ -85,7 +82,7 @@
   <PropertyGroup>
     <DiscordBridgeProject>$(MSBuildThisFileDirectory)..\Screenbox.DiscordBridge\Screenbox.DiscordBridge.csproj</DiscordBridgeProject>
     <DiscordBridgePublishDir>$(MSBuildThisFileDirectory)..\Screenbox.DiscordBridge\bin\$(Platform)\$(Configuration)\publish\</DiscordBridgePublishDir>
-    <DiscordBridgeProperties>Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);PublishAot=true;PublishDir=$(DiscordBridgePublishDir)</DiscordBridgeProperties>
+    <DiscordBridgeProperties>Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=win-$(Platform.ToLower());PublishAot=true;PublishDir=$(DiscordBridgePublishDir)</DiscordBridgeProperties>
   </PropertyGroup>
 
   <Target Name="PublishDiscordBridge" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">

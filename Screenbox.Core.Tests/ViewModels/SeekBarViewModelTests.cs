@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
@@ -120,9 +121,9 @@ public sealed class SeekBarViewModelTests
         TimeSpan saved = TimeSpan.FromMilliseconds(1_221_357);
         var offers = 0;
         var listener = new object();
-        WeakReferenceMessenger.Default.Register<object, RaiseResumePositionNotificationMessage>(listener, (_, m) =>
+        WeakReferenceMessenger.Default.Register<object, NotificationMessage>(listener, (_, m) =>
         {
-            if (m.Value == saved) Interlocked.Increment(ref offers);
+            if (m.Kind == NotificationKind.ResumePosition && m.ActionContent == Humanizer.ToDuration(saved)) Interlocked.Increment(ref offers);
         });
 
         try

@@ -9,6 +9,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Navigation;
 
 using ColorChangedEventArgs = Microsoft.UI.Xaml.Controls.ColorChangedEventArgs;
@@ -131,5 +132,10 @@ public sealed partial class SettingsPage : Page
     private void PreviewTile_Loaded(object sender, RoutedEventArgs e)
     {
         PreviewTile.ShowAsPreview();
+    }
+
+    private void ChangeFrameCaptureLocationHyperlink_OnClick(Hyperlink sender, HyperlinkClickEventArgs args)
+    {
+        ViewModel.ChangeFrameCaptureLocationCommand.Execute(null);
     }
 }

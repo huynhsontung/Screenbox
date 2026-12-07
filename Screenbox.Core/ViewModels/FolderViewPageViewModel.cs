@@ -511,7 +511,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         catch (Exception e)
         {
             _logger.LogError(e, "Failed to save a change to the folder categories.");
-            Messenger.Send(new ErrorMessage(null, e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
             return false;
         }
 

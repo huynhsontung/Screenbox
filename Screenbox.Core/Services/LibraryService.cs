@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -162,8 +163,14 @@ public sealed class LibraryService : ILibraryService
 
             if (SearchRemovableStorage)
             {
-                var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-                if (accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+                var hasAccess = true;
+                if (SystemInformation.IsKnownFolderRequestAccessSupported)
+                {
+                    var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
+                    hasAccess = accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+                }
+
+                if (hasAccess)
                 {
                     libraryQuery = CreateRemovableStorageMusicQuery();
                     await BatchFetchMusicAsync(libraryQuery, songs, albumFactory, artistFactory, cancellationToken, progress);
@@ -187,6 +194,7 @@ public sealed class LibraryService : ILibraryService
             songs,
             albumFactory.Albums,
             artistFactory.Artists,
+            ExtractGenres(songs),
             albumFactory.UnknownAlbum,
             artistFactory.UnknownArtist);
 
@@ -263,8 +271,14 @@ public sealed class LibraryService : ILibraryService
 
             if (SearchRemovableStorage)
             {
-                var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-                if (accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+                var hasAccess = true;
+                if (SystemInformation.IsKnownFolderRequestAccessSupported)
+                {
+                    var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
+                    hasAccess = accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+                }
+
+                if (hasAccess)
                 {
                     libraryQuery = CreateRemovableStorageVideosQuery();
                     await BatchFetchVideosAsync(libraryQuery, videos, cancellationToken, progress);
@@ -387,7 +401,7 @@ public sealed class LibraryService : ILibraryService
             }
             catch (Exception e)
             {
-                _logger.LogError(e, "Failed to create a music MediaViewModel for path '{Path}'.", record.Path);
+                _logger.LogError(e, "Failed to create a music MediaViewModel for file type '{FileType}'.", Path.GetExtension(record.Path));
             }
         }
 
@@ -435,7 +449,7 @@ public sealed class LibraryService : ILibraryService
             }
             catch (Exception e)
             {
-                _logger.LogError(e, "Failed to create a video MediaViewModel for path '{Path}'.", record.Path);
+                _logger.LogError(e, "Failed to create a video MediaViewModel for file type '{FileType}'.", Path.GetExtension(record.Path));
             }
         }
 
@@ -585,8 +599,18 @@ public sealed class LibraryService : ILibraryService
             new List<MediaViewModel>(songs),
             new Dictionary<string, AlbumViewModel>(albumFactory.Albums),
             new Dictionary<string, ArtistViewModel>(artistFactory.Artists),
+            ExtractGenres(songs),
             albumFactory.UnknownAlbum,
             artistFactory.UnknownArtist);
+    }
+
+    private static IReadOnlyList<string> ExtractGenres(IEnumerable<MediaViewModel> songs)
+    {
+        return songs
+            .SelectMany(s => GenreHelpers.SplitGenres(s.MediaInfo.MusicProperties.Genre))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(g => g, StringComparer.CurrentCulture)
+            .ToList();
     }
 
     private async Task<IReadOnlyList<StorageFile>> FetchFilesFromStorage(StorageFileQueryResult queryResult, uint fetchIndex, uint batchSize = 50)

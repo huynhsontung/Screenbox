@@ -96,6 +96,7 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
                 _context.Music = report;
             });
             var result = await _libraryService.FetchMusicAsync(_context.MusicStorageLibrary, _musicQuery, useCache, cts.Token, progress);
+            _context.IsLoadingMusic = false;
             _context.Music = result;
         }
         catch (OperationCanceledException)
@@ -128,6 +129,7 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
                 _context.Videos = report;
             });
             var result = await _libraryService.FetchVideosAsync(_context.VideosStorageLibrary, _videosQuery, useCache, cts.Token, progress);
+            _context.IsLoadingVideos = false;
             _context.Videos = result;
         }
         catch (OperationCanceledException)
@@ -193,8 +195,14 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
             _musicQuery = null;
         }
 
-        var result = await KnownFolders.RequestAccessAsync(KnownFolderId.MusicLibrary);
-        if (_musicQuery is null && result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+        var hasAccess = true;
+        if (SystemInformation.IsKnownFolderRequestAccessSupported)
+        {
+            var result = await KnownFolders.RequestAccessAsync(KnownFolderId.MusicLibrary);
+            hasAccess = result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+        }
+
+        if (_musicQuery is null && hasAccess)
         {
             _musicQuery = _libraryService.CreateMusicLibraryQuery(UseIndexer);
             _musicQuery.ContentsChanged += OnMusicQueryContentsChanged;
@@ -214,8 +222,14 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
             _videosQuery = null;
         }
 
-        var result = await KnownFolders.RequestAccessAsync(KnownFolderId.VideosLibrary);
-        if (_videosQuery is null && result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+        var hasAccess = true;
+        if (SystemInformation.IsKnownFolderRequestAccessSupported)
+        {
+            var result = await KnownFolders.RequestAccessAsync(KnownFolderId.VideosLibrary);
+            hasAccess = result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder;
+        }
+
+        if (_videosQuery is null && hasAccess)
         {
             _videosQuery = _libraryService.CreateVideosLibraryQuery(UseIndexer);
             _videosQuery.ContentsChanged += OnVideosQueryContentsChanged;
