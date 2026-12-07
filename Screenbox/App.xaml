@@ -11,6 +11,12 @@
     xmlns:strings="using:Screenbox.Strings">
 
     <Application.Resources>
+        <!--  Use ResourceDictionary as root instead of muxc:XamlControlsResources so top-level WinUI 2 keys  -->
+        <!--  (loaded via Source(uri) in XamlControlsResources, e.g., ScrollViewerScrollBarMargin and implicit  -->
+        <!--  ScrollBar/Slider styles) can be overridden; a dictionary's direct keys beat its MergedDictionaries.  -->
+        <!--  See: https://learn.microsoft.com/en-us/windows/apps/design/style/xaml-resource-dictionary#merged-resource-dictionaries  -->
+        <!--  See: https://github.com/microsoft/microsoft-ui-xaml/blob/v2.8.7/dev/dll/XamlControlsResources.cpp  -->
+        <!--  See: https://github.com/microsoft/microsoft-ui-xaml/issues/5209  -->
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <muxc:XamlControlsResources />
