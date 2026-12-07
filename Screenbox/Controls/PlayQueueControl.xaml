@@ -16,6 +16,7 @@
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:sbuc="using:Screenbox.UI.Controls"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:ui="using:CommunityToolkit.WinUI"
     xmlns:viewModels="using:Screenbox.Core.ViewModels"
@@ -215,6 +216,33 @@
             </controls:SelectionBarControl>
         </Grid>
 
+        <!--
+            Nothing queued: the app's own empty panel, as Playlists uses, with no button because Add file(s) is in the header.
+            It sits under the list so files can still be dropped onto the list.
+        -->
+        <ScrollViewer
+            x:Name="EmptyQueueViewer"
+            Grid.Row="1"
+            Padding="{x:Bind Padding, Mode=OneWay}"
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            Visibility="Collapsed">
+            <sbuc:ContentUnavailableView
+                x:Name="EmptyQueuePanel"
+                Title="{x:Bind strings:Resources.EmptyQueueHeader}"
+                IsOpen="False"
+                Message="{x:Bind strings:Resources.EmptyQueueSubtext}">
+                <FontIcon
+                    x:Name="EmptyQueuePanelIcon"
+                    Margin="0,0,16,0"
+                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                    FontSize="{StaticResource NoContentPanelIconFontSize}"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    Glyph="{StaticResource PlaylistMusicGlyph}" />
+            </sbuc:ContentUnavailableView>
+        </ScrollViewer>
+
         <ListView
             x:Name="PlaylistListView"
             Grid.Row="1"
@@ -290,6 +318,8 @@
                         <Setter Target="MultiSelectToggle.(ToolTipService.ToolTip)" Value="{x:Bind MultiSelectToggleLabel.Text}" />
                         <Setter Target="MultiSelectToggleLabel.Visibility" Value="Collapsed" />
                         <Setter Target="SelectionBar.DefaultLabelPosition" Value="Collapsed" />
+                        <Setter Target="EmptyQueuePanelIcon.Margin" Value="0,0,0,0" />
+                        <Setter Target="EmptyQueuePanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
                     </VisualState.Setters>
                 </VisualState>
 
@@ -308,6 +338,20 @@
                         <Setter Target="SelectionBar.DefaultLabelPosition" Value="Collapsed" />
                         <Setter Target="PlaylistListView.(ui:ScrollViewerExtensions.VerticalScrollBarMargin)" Value="0" />
                         <Setter Target="Footer.Visibility" Value="Collapsed" />
+                        <Setter Target="EmptyQueuePanelIcon.Margin" Value="0,0,0,0" />
+                        <Setter Target="EmptyQueuePanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+
+            <VisualStateGroup x:Name="ContentStates">
+                <VisualState x:Name="QueueEmpty">
+                    <VisualState.StateTriggers>
+                        <ui:IsNullOrEmptyStateTrigger Value="{x:Bind ViewModel.Queue.Items, Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="EmptyQueueViewer.Visibility" Value="Visible" />
+                        <Setter Target="EmptyQueuePanel.IsOpen" Value="True" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

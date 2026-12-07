@@ -1138,6 +1138,15 @@
     <value>No results for "{0}"</value>
     <comment>#Format[String searchQuery]</comment>
   </data>
+  <data name="SearchNoResultsSubtext" xml:space="preserve">
+    <value>Check the spelling, or try part of a title, an artist or an album.</value>
+  </data>
+  <data name="EmptyQueueHeader" xml:space="preserve">
+    <value>The queue is empty</value>
+  </data>
+  <data name="EmptyQueueSubtext" xml:space="preserve">
+    <value>Anything you play or add will line up here.</value>
+  </data>
   <data name="Folder" xml:space="preserve">
     <value>Folder</value>
   </data>

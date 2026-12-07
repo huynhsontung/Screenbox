@@ -39,6 +39,9 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
     [ObservableProperty] public partial bool HasMoreVideos { get; set; }
     [ObservableProperty] public partial bool HasMorePlaylists { get; set; }
 
+    /// <summary>Whether the search found nothing at all, so the page says so instead of staying blank.</summary>
+    public bool HasNoResults => !(ShowArtists || ShowAlbums || ShowSongs || ShowVideos || ShowPlaylists);
+
     private readonly INavigationService _navigationService;
 
     public SearchResultPageViewModel(INavigationService navigationService)

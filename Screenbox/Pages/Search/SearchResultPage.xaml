@@ -12,6 +12,7 @@
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:sbuc="using:Screenbox.UI.Controls"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:templates="using:Screenbox.Templates"
     xmlns:ui="using:CommunityToolkit.WinUI"
@@ -312,6 +313,17 @@
             </StackPanel>
         </ScrollViewer>
 
+        <!--  A search that found nothing says so, as an empty folder does, instead of leaving the page blank.  -->
+        <sbuc:ContentUnavailableView
+            x:Name="NoResultsPanel"
+            Title="{x:Bind strings:Resources.SearchNoResults(ViewModel.SearchQuery)}"
+            Grid.Row="1"
+            Margin="{StaticResource TopLargeMargin}"
+            Padding="{StaticResource ContentPagePadding}"
+            VerticalAlignment="Top"
+            IsOpen="{x:Bind ViewModel.HasNoResults}"
+            Message="{x:Bind strings:Resources.SearchNoResultsSubtext}" />
+
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="NavigationViewStates">
                 <VisualState x:Name="Expanded" />
@@ -334,6 +346,7 @@
                         <Setter Target="VideosGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
                         <Setter Target="PlaylistsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="PlaylistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="NoResultsPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
