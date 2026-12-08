@@ -29,7 +29,12 @@ public static class Mp4ClipWriter
     /// <summary>Writes the clip into <paramref name="destination"/>, which is emptied first.</summary>
     /// <param name="audioPosition">Which audio track to keep, counted in track ID order, or null for none.</param>
     public static ClipOutcome Write(Stream source, Stream destination, TimeSpan markIn, TimeSpan markOut,
-        int? audioPosition, CancellationToken cancellationToken = default)
+        int? audioPosition, CancellationToken cancellationToken = default) =>
+        Write(source, destination, markIn, markOut, audioPosition, null, cancellationToken);
+
+    /// <param name="replacementAudio">Audio to use in place of the source's, from <see cref="ReadAac"/>, or null.</param>
+    internal static ClipOutcome Write(Stream source, Stream destination, TimeSpan markIn, TimeSpan markOut,
+        int? audioPosition, Mp4Track? replacementAudio, CancellationToken cancellationToken)
     {
         Movie? movie;
         try
@@ -66,7 +71,11 @@ public static class Mp4ClipWriter
 
         List<Mp4Track> tracks = [videoOut];
         Trak[] audioTracks = [.. movie.Tracks.Where(t => t.Handler == "soun").OrderBy(t => t.Id)];
-        if (audioPosition is { } position && position >= 0 && position < audioTracks.Length)
+        if (replacementAudio is not null)
+        {
+            tracks.Add(replacementAudio);
+        }
+        else if (audioPosition is { } position && position >= 0 && position < audioTracks.Length)
         {
             Trak audio = audioTracks[position];
             int[] kept = Enumerable.Range(0, audio.Count).Where(i => audio.Time(i) >= from && audio.Time(i) < end).ToArray();
@@ -83,6 +92,47 @@ public static class Mp4ClipWriter
 
         Mp4Writer.Write(source, destination, tracks, cancellationToken);
         return ClipOutcome.Saved;
+    }
+
+    /// <summary>The sample entry type of the audio track at <paramref name="position"/> in track ID order, such as "ec-3".</summary>
+    public static string? AudioCodec(Stream source, int position)
+    {
+        Movie? movie = Movie.Open(source);
+        Trak[] audio = movie is null ? [] : [.. movie.Tracks.Where(t => t.Handler == "soun").OrderBy(t => t.Id)];
+        return position >= 0 && position < audio.Length && audio[position].SampleEntry.Length >= 8
+            ? Encoding.ASCII.GetString(audio[position].SampleEntry, 4, 4)
+            : null;
+    }
+
+    /// <summary>When a clip's first audio sample is shown, or null when it has no audio.</summary>
+    public static TimeSpan? AudioStart(Stream clip) =>
+        Movie.Open(clip)?.Tracks.FirstOrDefault(t => t.Handler == "soun") is { } audio ? TimeSpan.FromSeconds(audio.Time(0)) : null;
+
+    /// <summary>
+    /// The audio of an AAC encoder's output, ready to go into a clip in place of the clip's own. The encoder begins with
+    /// 1024 samples of priming, which the edit list skips. <paramref name="leadIn"/> is when the audio starts in the clip
+    /// and <paramref name="length"/> is where the clip ends.
+    /// </summary>
+    internal static Mp4Track? ReadAac(Stream m4a, TimeSpan leadIn, TimeSpan length)
+    {
+        if (Movie.Open(m4a)?.Tracks.FirstOrDefault(t => t.Handler == "soun") is not { } audio) return null;
+        Mp4Track track = audio.Copy();
+        track.MediaTime = audio.MediaTime > 0 ? audio.MediaTime : 1024L * audio.Timescale / 48000;
+        track.LeadIn = (long)Math.Round(leadIn.TotalMilliseconds);
+        double until = (length - leadIn).TotalSeconds;
+        int last = -1;
+        for (int i = 0; i < audio.Count && (double)(audio.Dts[i] - track.MediaTime) / audio.Timescale < until; i++)
+        {
+            byte[] data = new byte[audio.Sizes[i]];
+            m4a.Position = audio.Offsets[i];
+            m4a.ReadExactly(data);
+            track.Samples.Add(audio.Sample(i, 0) with { Data = data });
+            last = i;
+        }
+
+        if (last < 0) return null;
+        track.LastDuration = audio.Duration(last);
+        return track;
     }
 
     /// <summary>One track's description and sample tables, read from moov.</summary>
@@ -137,7 +187,7 @@ public static class Mp4ClipWriter
             Width = Width,
             Height = Height,
             Matrix = Matrix,
-            SampleEntry = SampleEntry,
+            SampleEntry = Mp4Writer.RetagHevc(SampleEntry),
         };
     }
 

@@ -329,6 +329,46 @@ internal static class Mp4Writer
         return b.ToArray();
     }
 
+    /// <summary>
+    /// Whether an HEVC configuration (hvcC) carries the VPS, SPS and PPS. Only then may the track be labelled hvc1, the
+    /// form Apple's players and many apps need; hev1 allows them to be in the frames only.
+    /// </summary>
+    public static bool HasParameterSets(ReadOnlySpan<byte> hvcC)
+    {
+        if (hvcC.Length < 23) return false;
+        HashSet<int> types = [];
+        int position = 23;
+        for (int i = 0; i < hvcC[22]; i++)
+        {
+            if (position + 3 > hvcC.Length) return false;
+            int type = hvcC[position] & 0x3F;
+            int count = BinaryPrimitives.ReadUInt16BigEndian(hvcC[(position + 1)..]);
+            position += 3;
+            for (int n = 0; n < count; n++)
+            {
+                if (position + 2 > hvcC.Length) return false;
+                position += 2 + BinaryPrimitives.ReadUInt16BigEndian(hvcC[position..]);
+            }
+
+            if (count > 0) types.Add(type);
+        }
+
+        return position <= hvcC.Length && types.IsSupersetOf([32, 33, 34]);
+    }
+
+    /// <summary>An hev1 sample entry relabelled hvc1 when its configuration allows; any other entry unchanged.</summary>
+    public static byte[] RetagHevc(byte[] entry)
+    {
+        if (entry.Length < 94 || !entry.AsSpan(4, 4).SequenceEqual("hev1"u8)) return entry;
+        int at = entry.AsSpan(86).IndexOf("hvcC"u8) + 86;
+        if (at < 90) return entry;
+        int size = (int)BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(at - 4));
+        if (size < 8 || at - 4 + size > entry.Length || !HasParameterSets(entry.AsSpan(at + 4, size - 8))) return entry;
+        byte[] retagged = (byte[])entry.Clone();
+        "hvc1"u8.CopyTo(retagged.AsSpan(4));
+        return retagged;
+    }
+
     /// <summary>A visual sample entry, such as avc1, with the boxes that describe the codec.</summary>
     public static byte[] VisualEntry(string type, int width, int height, params byte[][] children)
     {

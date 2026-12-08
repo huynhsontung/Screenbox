@@ -32,7 +32,12 @@ public static partial class MatroskaClipWriter
     /// </summary>
     /// <returns><see cref="ClipOutcome.CannotConvert"/> when the video or audio has no MP4 form without re-encoding.</returns>
     public static ClipOutcome WriteMp4(Stream source, Stream destination, TimeSpan markIn, TimeSpan markOut,
-        ulong? audioTrack, ulong? subtitleTrack, CancellationToken cancellationToken = default)
+        ulong? audioTrack, ulong? subtitleTrack, CancellationToken cancellationToken = default) =>
+        WriteMp4(source, destination, markIn, markOut, audioTrack, subtitleTrack, null, cancellationToken);
+
+    /// <param name="replacementAudio">Audio to use in place of the source's, from <see cref="Mp4ClipWriter.ReadAac"/>, or null.</param>
+    internal static ClipOutcome WriteMp4(Stream source, Stream destination, TimeSpan markIn, TimeSpan markOut,
+        ulong? audioTrack, ulong? subtitleTrack, Mp4Track? replacementAudio, CancellationToken cancellationToken)
     {
         Source? file;
         try
@@ -130,7 +135,11 @@ public static partial class MatroskaClipWriter
         videoOut.LastDuration = video.DefaultDurationNs is { } frameNs ? frameNs / 1000 : decode.Length > 1 ? decode[^1] - decode[^2] : 0;
         List<Mp4Track> tracks = [videoOut];
 
-        if (audio is not null && audioFrames.Count > 0)
+        if (replacementAudio is not null)
+        {
+            tracks.Add(replacementAudio);
+        }
+        else if (audio is not null && audioFrames.Count > 0)
         {
             if (Describe(audio, firstAudioFrame) is not { } audioOut) return ClipOutcome.CannotConvert;
             long firstTime = audioFrames[0].Time;
@@ -220,7 +229,7 @@ public static partial class MatroskaClipWriter
             (string Entry, string Config)? names = track.CodecId switch
             {
                 "V_MPEG4/ISO/AVC" => ("avc1", "avcC"),
-                "V_MPEGH/ISO/HEVC" => ("hvc1", "hvcC"),
+                "V_MPEGH/ISO/HEVC" => (codecPrivate is not null && Mp4Writer.HasParameterSets(codecPrivate) ? "hvc1" : "hev1", "hvcC"),
                 "V_AV1" => ("av01", "av1C"),
                 _ => null,
             };

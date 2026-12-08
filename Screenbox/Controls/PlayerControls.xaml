@@ -764,6 +764,40 @@
                 <FontIcon Glyph="&#xE712;" />
             </Button>
             <StackPanel Orientation="Horizontal" Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}">
+                <StackPanel
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    Visibility="{x:Bind Clip.HasLimitedAudio, Mode=OneWay}">
+                    <FontIcon
+                        FontSize="14"
+                        Foreground="{ThemeResource EmberTextMutedBrush}"
+                        Glyph="&#xE7BA;" />
+                    <TextBlock
+                        x:Name="LimitedAudioText"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="NoWrap" />
+                </StackPanel>
+                <ToggleButton
+                    x:Name="ConvertAudioButton"
+                    Width="Auto"
+                    Padding="10,0,12,0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.ClipConvertAudio}"
+                    IsChecked="{x:Bind Clip.ConvertAudio, Mode=TwoWay}"
+                    IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
+                    Style="{StaticResource PlayerToggleButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind strings:Resources.ClipConvertAudioHint}"
+                    Visibility="{x:Bind Clip.HasLimitedAudio, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon
+                            FontSize="14"
+                            Glyph="&#xE73E;"
+                            Visibility="{x:Bind Clip.ConvertAudio, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind strings:Resources.ClipConvertAudio}" />
+                    </StackPanel>
+                </ToggleButton>
                 <Border
                     Width="1"
                     Height="24"

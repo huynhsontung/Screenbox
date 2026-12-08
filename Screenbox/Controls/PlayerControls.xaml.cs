@@ -196,6 +196,8 @@ public sealed partial class PlayerControls : UserControl
     private void UpdateClipReadout()
     {
         AutomationProperties.SetName(MarkInButton, MarkName(Strings.Resources.ClipMarkIn, Clip.MarkIn));
+        LimitedAudioText.Text = Clip.LimitedAudio is { } codec ? Strings.Resources.ClipLimitedAudio(codec) : string.Empty;
+        AutomationProperties.SetHelpText(ConvertAudioButton, LimitedAudioText.Text);
         AutomationProperties.SetName(MarkOutButton, MarkName(Strings.Resources.ClipMarkOut, Clip.MarkOut));
         InlineCollection inlines = ClipReadout.Inlines;
         inlines.Clear();

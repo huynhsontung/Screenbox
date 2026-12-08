@@ -65,6 +65,16 @@ public sealed partial class ClipViewModel : ObservableRecipient
     [NotifyPropertyChangedFor(nameof(CanMark), nameof(CanSave))]
     public partial ClipOutcome? Problem { get; set; }
 
+    /// <summary>"Dolby" or "DTS" when the playing audio is silent in many other apps, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLimitedAudio))]
+    public partial string? LimitedAudio { get; set; }
+
+    /// <summary>Whether to re-encode the audio as stereo AAC so the clip plays everywhere. Kept for the session.</summary>
+    [ObservableProperty] public partial bool ConvertAudio { get; set; }
+
+    public bool HasLimitedAudio => LimitedAudio is not null;
+
     /// <summary>The name of the file being saved.</summary>
     [ObservableProperty] public partial string SavingName { get; set; } = string.Empty;
 
@@ -89,6 +99,19 @@ public sealed partial class ClipViewModel : ObservableRecipient
             Problem = ClipOutcome.NotSupported;
             return;
         }
+
+        // shortcut: read once when clipping starts; switching audio track mid-clip doesn't update the warning.
+        StorageFile file = _source;
+        var (audioOf, _, audioPosition) = SelectedTracks();
+        string? limited = await Task.Run(async () =>
+        {
+            using Stream stream = await OpenAsync(file);
+            if (IsMp4(file)) return ClipTracks.LimitedAudioName(audioPosition is { } p ? Mp4ClipWriter.AudioCodec(stream, p) : null);
+            MatroskaHeader? header = MatroskaSubtitleReader.ReadHeader(stream);
+            ulong? number = header is null ? null : audioOf(header);
+            return ClipTracks.LimitedAudioName(header?.Tracks.FirstOrDefault(t => t.Number == number)?.CodecId);
+        });
+        if (ReferenceEquals(file, _source)) LimitedAudio = limited;
 
         await SetMarkInAsync();
     }
@@ -136,11 +159,13 @@ public sealed partial class ClipViewModel : ObservableRecipient
 
         string type = source.FileType.ToLowerInvariant();
         bool fromMp4 = IsMp4(source);
+        bool convert = ConvertAudio && HasLimitedAudio;
         string name = SafeFileName($"{_playQueue.CurrentItem?.Media.Name ?? source.DisplayName}, {(int)start.TotalMinutes}m{start.Seconds:00}s");
 
         // The source's own format comes first, so it is the default; a Matroska clip can also go into an MP4.
         Dictionary<string, IList<string>> types = new() { [type.TrimStart('.').ToUpperInvariant()] = [type] };
-        if (!fromMp4) types["MP4"] = [".mp4"];
+        if (convert) types = new() { ["MP4"] = [".mp4"] };
+        else if (!fromMp4) types["MP4"] = [".mp4"];
         StorageFile? target = await _filesService.PickSaveFileAsync(name, types);
         if (target is null) return;
 
@@ -158,14 +183,26 @@ public sealed partial class ClipViewModel : ObservableRecipient
                 using Stream input = await OpenAsync(source);
                 using Stream output = await target.OpenStreamForWriteAsync();
                 output.SetLength(0);
-                if (fromMp4) return Mp4ClipWriter.Write(input, output, start, end, audioPosition, saving.Token);
+                MatroskaHeader? header = null;
+                if (!fromMp4)
+                {
+                    header = MatroskaSubtitleReader.ReadHeader(input, saving.Token);
+                    if (header is null) return ClipOutcome.NotSupported;
+                    input.Position = 0;
+                }
 
-                MatroskaHeader? header = MatroskaSubtitleReader.ReadHeader(input, saving.Token);
-                if (header is null) return ClipOutcome.NotSupported;
-                input.Position = 0;
+                Mp4Track? aac = null;
+                if (convert)
+                {
+                    (ClipOutcome made, aac) = await ConvertAudioAsync(input, fromMp4, start, end, header is null ? null : audio(header), audioPosition, saving.Token);
+                    if (aac is null) return made;
+                    input.Position = 0;
+                }
+
+                if (fromMp4) return Mp4ClipWriter.Write(input, output, start, end, audioPosition, aac, saving.Token);
                 return toMp4
-                    ? MatroskaClipWriter.WriteMp4(input, output, start, end, audio(header), subtitle(header), saving.Token)
-                    : MatroskaClipWriter.Write(input, output, start, end, audio(header), subtitle(header), saving.Token);
+                    ? MatroskaClipWriter.WriteMp4(input, output, start, end, aac is null ? audio(header!) : null, subtitle(header!), aac, saving.Token)
+                    : MatroskaClipWriter.Write(input, output, start, end, audio(header!), subtitle(header!), saving.Token);
             }, saving.Token);
         }
         catch (OperationCanceledException)
@@ -232,6 +269,46 @@ public sealed partial class ClipViewModel : ObservableRecipient
         MarkIn = null;
         MarkOut = null;
         Problem = null;
+        LimitedAudio = null;
+    }
+
+    /// <summary>
+    /// The clip's audio as stereo AAC. The lossless clip is written to the temporary folder first and LibVLC re-encodes its
+    /// audio from the start, so the AAC lines up with the clip exactly.
+    /// </summary>
+    private async Task<(ClipOutcome Outcome, Mp4Track? Audio)> ConvertAudioAsync(Stream input, bool fromMp4, TimeSpan start,
+        TimeSpan end, ulong? audioTrack, int? audioPosition, CancellationToken token)
+    {
+        if (MediaPlayer is not VlcMediaPlayer player) throw new InvalidOperationException("The player can't convert audio.");
+        string folder = ApplicationData.Current.TemporaryFolder.Path, name = Guid.NewGuid().ToString("N");
+        string clipPath = Path.Combine(folder, name + (fromMp4 ? ".mp4" : ".mkv")), aacPath = Path.Combine(folder, name + ".m4a");
+        try
+        {
+            TimeSpan? audioStart;
+            using (FileStream clip = new(clipPath, FileMode.Create, FileAccess.ReadWrite))
+            {
+                ClipOutcome outcome = fromMp4
+                    ? Mp4ClipWriter.Write(input, clip, start, end, audioPosition, token)
+                    : MatroskaClipWriter.Write(input, clip, start, end, audioTrack, null, token);
+                if (outcome is not ClipOutcome.Saved) return (outcome, null);
+                clip.Position = 0;
+                audioStart = fromMp4
+                    ? Mp4ClipWriter.AudioStart(clip)
+                    : audioTrack is { } number && MatroskaSubtitleReader.ReadTrack(clip, number, token)?.Blocks is [var first, ..]
+                        ? TimeSpan.FromTicks(first.StartNs / 100)
+                        : null;
+            }
+
+            if (audioStart is null) throw new InvalidOperationException("The clip has no audio to convert.");
+            if (!await ClipAudioConverter.ToAacAsync(player.LibVlc, clipPath, aacPath, token)) throw new InvalidOperationException("The audio couldn't be converted.");
+            using FileStream aac = File.OpenRead(aacPath);
+            return (ClipOutcome.Saved, Mp4ClipWriter.ReadAac(aac, audioStart.Value, end - start) ?? throw new InvalidOperationException("The converted audio is empty."));
+        }
+        finally
+        {
+            File.Delete(clipPath);
+            File.Delete(aacPath);
+        }
     }
 
     private void PlayQueueOnPropertyChanged(object? sender, PropertyChangedEventArgs e)

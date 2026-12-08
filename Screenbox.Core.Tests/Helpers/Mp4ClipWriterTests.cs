@@ -150,6 +150,49 @@ public sealed class Mp4ClipWriterTests
         await Assert.That(Mp4Boxes.Sync(bytes, 1)).IsEquivalentTo(new uint[] { 1, 21 });
     }
 
+    private static byte[] HvcC(params int[] types) =>
+        [.. new byte[22], (byte)types.Length, .. types.SelectMany(t => new byte[] { (byte)(0x80 | t), 0, 1, 0, 2, 0xAA, 0xBB })];
+
+    [Test]
+    public async Task HevcIsLabelledHvc1_OnlyWhenItsConfigurationHasEveryParameterSet()
+    {
+        await Assert.That(Mp4Writer.HasParameterSets(HvcC(32, 33, 34))).IsTrue();
+        await Assert.That(Mp4Writer.HasParameterSets(HvcC(33, 34))).IsFalse();
+        await Assert.That(Mp4Writer.HasParameterSets([1, 2, 3])).IsFalse();
+
+        byte[] entry = Mp4Writer.VisualEntry("hev1", 640, 360, Mp4Writer.Box("hvcC", HvcC(32, 33, 34)));
+        await Assert.That(Encoding.ASCII.GetString(Mp4Writer.RetagHevc(entry), 4, 4)).IsEqualTo("hvc1");
+        byte[] partial = Mp4Writer.VisualEntry("hev1", 640, 360, Mp4Writer.Box("hvcC", HvcC(33, 34)));
+        await Assert.That(Encoding.ASCII.GetString(Mp4Writer.RetagHevc(partial), 4, 4)).IsEqualTo("hev1");
+    }
+
+    [Test]
+    public async Task DolbyAndDtsAreNamed_OtherAudioIsNot()
+    {
+        await Assert.That(ClipTracks.LimitedAudioName("ec-3")).IsEqualTo("Dolby");
+        await Assert.That(ClipTracks.LimitedAudioName("A_EAC3")).IsEqualTo("Dolby");
+        await Assert.That(ClipTracks.LimitedAudioName("A_TRUEHD")).IsEqualTo("Dolby");
+        await Assert.That(ClipTracks.LimitedAudioName("A_DTS/MA")).IsEqualTo("DTS");
+        await Assert.That(ClipTracks.LimitedAudioName("dtsl")).IsEqualTo("DTS");
+        await Assert.That(ClipTracks.LimitedAudioName("mp4a")).IsNull();
+        await Assert.That(ClipTracks.LimitedAudioName("A_AAC")).IsNull();
+        await Assert.That(ClipTracks.LimitedAudioName(null)).IsNull();
+    }
+
+    [Test]
+    public async Task ReplacementAudio_SkipsThePriming_AndStartsWhereTheClipsAudioDid()
+    {
+        using MemoryStream m4a = new(Mp4(Source(), 0, 10, out _));
+        Mp4Track? aac = Mp4ClipWriter.ReadAac(m4a, TimeSpan.FromMilliseconds(20), TimeSpan.FromSeconds(2));
+
+        await Assert.That(aac).IsNotNull();
+        await Assert.That(aac!.LeadIn).IsEqualTo(20L);
+        await Assert.That(aac.MediaTime).IsEqualTo(1024L * 1_000_000 / 48000);
+        await Assert.That(aac.Samples.All(s => s.Data is not null)).IsTrue();
+        await Assert.That(Encoding.UTF8.GetString(aac.Samples[0].Data!)).IsEqualTo("a0");
+        await Assert.That((aac.Samples[^1].Dts - aac.MediaTime) / 1_000_000.0).IsLessThan(2 - 0.02);
+    }
+
     [Test]
     public async Task Mp4Source_ThatIsNotAnMp4_IsNotSupported()
     {
