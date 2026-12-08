@@ -453,7 +453,8 @@ public static partial class MatroskaClipWriter
         public List<Cluster> Clusters { get; } = [];
         public bool HasUnknownSizeCluster { get; private set; }
 
-        public long ToUnits(TimeSpan time) => (long)(time.Ticks * 100 / (double)TimestampScale);
+        // Rounded, so a time from ToTime, or a tick short of one, comes back to the same unit.
+        public long ToUnits(TimeSpan time) => (long)Math.Round(time.Ticks * 100 / (double)TimestampScale);
 
         public TimeSpan ToTime(long units) => TimeSpan.FromTicks((long)(units * (double)TimestampScale / 100));
 

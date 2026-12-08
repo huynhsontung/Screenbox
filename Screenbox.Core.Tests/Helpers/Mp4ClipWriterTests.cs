@@ -150,6 +150,21 @@ public sealed class Mp4ClipWriterTests
         await Assert.That(Mp4Boxes.Sync(bytes, 1)).IsEquivalentTo(new uint[] { 1, 21 });
     }
 
+    [Test]
+    public async Task AMarkInAHairBeforeAKeyframe_StartsAtThatKeyframe_NotTheOneBefore()
+    {
+        // A snapped mark in comes back through TimeSpan a tick early; the clip must not start a whole GOP earlier.
+        TimeSpan hairBefore = TimeSpan.FromSeconds(4) - TimeSpan.FromTicks(1);
+        using MemoryStream mp4 = new(Mp4(Source(), 0, 10, out _));
+        using MemoryStream clip = new();
+
+        await Assert.That(Mp4ClipWriter.FindStart(mp4, hairBefore)).IsEqualTo(TimeSpan.FromSeconds(4));
+        await Assert.That(Mp4ClipWriter.Write(mp4, clip, hairBefore, TimeSpan.FromSeconds(5), 0)).IsEqualTo(ClipOutcome.Saved);
+        await Assert.That(Text(clip.ToArray(), 1)[0]).IsEqualTo("v4000");
+        await Assert.That(MatroskaClipWriter.FindStart(Source(), hairBefore)).IsEqualTo(TimeSpan.FromSeconds(4));
+        await Assert.That(Text(Mp4(Source(), hairBefore.TotalSeconds, 5, out _), 1)[0]).IsEqualTo("v4000");
+    }
+
     private static byte[] HvcC(params int[] types) =>
         [.. new byte[22], (byte)types.Length, .. types.SelectMany(t => new byte[] { (byte)(0x80 | t), 0, 1, 0, 2, 0xAA, 0xBB })];
 

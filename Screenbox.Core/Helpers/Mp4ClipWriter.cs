@@ -171,7 +171,8 @@ public static class Mp4ClipWriter
             {
                 if (!Sync[i]) continue;
                 first ??= i;
-                if (Time(i) <= seconds && (found is not { } f || Time(i) >= Time(f))) found = i;
+                // A microsecond of slack: a snapped mark in comes back through TimeSpan a tick early.
+                if (Time(i) <= seconds + 1e-6 && (found is not { } f || Time(i) >= Time(f))) found = i;
             }
 
             return found ?? first;
