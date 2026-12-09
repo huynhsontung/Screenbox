@@ -9,6 +9,7 @@ using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Screenbox.UI.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics.Display;
 using Windows.System;
@@ -78,7 +79,11 @@ public sealed partial class MainPage : Page, IContentFrame
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
-        ViewModel.ProcessGamepadKeyDown(e.Key);
+        if (XboxHelper.IsGamepadNavigationInput(e.Key))
+        {
+            ViewModel.HandleGamepadKey(e.Key);
+        }
+
         base.OnKeyDown(e);
     }
 

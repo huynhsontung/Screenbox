@@ -79,9 +79,9 @@
                     <Thickness x:Key="BottomMediumMargin">0,0,0,12</Thickness>
                     <Thickness x:Key="BottomLargeMargin">0,0,0,16</Thickness>
 
-                    <Thickness x:Key="ContentPageScrollBarMargin">0,0,0,100</Thickness>
-                    <Thickness x:Key="ContentPageBottomMargin">0,0,0,106</Thickness>
-                    <x:Double x:Key="ContentPageBottomPaddingHeight">106</x:Double>
+                    <Thickness x:Key="ContentPageScrollBarMargin">0,0,0,142</Thickness>
+                    <Thickness x:Key="ContentPageBottomMargin">0,0,0,148</Thickness>
+                    <x:Double x:Key="ContentPageBottomPaddingHeight">148</x:Double>
 
                     <CornerRadius x:Key="CircularCornerRadius">99</CornerRadius>
 
