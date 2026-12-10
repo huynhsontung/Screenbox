@@ -135,17 +135,7 @@ public sealed partial class ChapterProgressBar : UserControl
         }
 
         _lastWidth = newWidth;
-        if (ProgressItems.Count == 1)
-        {
-            ProgressItems[0].Width = newWidth;
-        }
-        else if (ProgressItems.Count > 1)
-        {
-            foreach (ChapterViewModel item in ProgressItems)
-            {
-                item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count, newWidth);
-            }
-        }
+        UpdateItemWidths(newWidth);
     }
 
     private void ChaptersOnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -282,10 +272,7 @@ public sealed partial class ChapterProgressBar : UserControl
                 // Update the width of each chapter
                 double width = Math.Floor(ActualWidth);
                 _lastWidth = width;
-                foreach (ChapterViewModel item in ProgressItems)
-                {
-                    item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count, width);
-                }
+                UpdateItemWidths(width);
 
                 return;
             }
@@ -301,16 +288,42 @@ public sealed partial class ChapterProgressBar : UserControl
         });
     }
 
-    private double GetItemWidth(double durationMs, int chapterCount, double totalWidth)
+    private void UpdateItemWidths(double totalWidth)
     {
-        if (Maximum <= 0 || durationMs <= 0)
+        if (ProgressItems.Count == 1)
         {
-            return 0;
+            ProgressItems[0].Width = totalWidth;
+            return;
+        }
+
+        if (ProgressItems.Count == 0 || Maximum <= 0)
+        {
+            return;
         }
 
         const int AlignmentAdjustment = 1; // Tested value to make the items aligned visually
-        var totalChapterSpacing = chapterCount > 0 ? _chapterSpacing * (chapterCount - 1) : 0;
+        double totalChapterSpacing = _chapterSpacing * (ProgressItems.Count - 1);
         double availableWidth = totalWidth - totalChapterSpacing - AlignmentAdjustment;
-        return availableWidth > 0 ? Math.Floor(durationMs / Maximum * availableWidth) : 0;
+        if (availableWidth <= 0)
+        {
+            foreach (ChapterViewModel item in ProgressItems)
+            {
+                item.Width = 0;
+            }
+
+            return;
+        }
+
+        // Round cumulative chapter end boundaries instead of flooring each segment independently
+        // so integer DIP rounding errors do not accumulate and drift left on videos with many chapters.
+        double previousRight = 0;
+        foreach (ChapterViewModel item in ProgressItems)
+        {
+            double normalizedEnd = Math.Clamp(item.Maximum / Maximum, 0, 1);
+            double targetRight = Math.Round(normalizedEnd * availableWidth);
+            double itemWidth = Math.Max(0, targetRight - previousRight);
+            item.Width = itemWidth;
+            previousRight += itemWidth;
+        }
     }
 }
