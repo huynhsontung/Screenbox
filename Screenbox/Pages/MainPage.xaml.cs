@@ -109,17 +109,15 @@ public sealed partial class MainPage : Page, IContentFrame
     {
         if (e.PropertyName == nameof(ViewModel.PlayerVisible))
         {
-            if (!ViewModel.PlayerVisible)
+            if (!ViewModel.PlayerVisible && ContentFrame.Content is null)
             {
-                AppTitleBar.RefreshDragRegion();
-                if (ContentFrame.Content == null)
-                {
-                    NavView.SelectedItem = NavView.MenuItems[0];
-                    _ = ViewModel.FetchLibraries();
-                }
+                NavView.SelectedItem = NavView.MenuItems[0];
+                NavView_Navigate("home");
+                _ = ViewModel.FetchLibraries();
             }
 
             UpdateNavigationViewState(NavView.DisplayMode, NavView.IsPaneOpen);
+            AppTitleBar.RefreshDragRegion();
             AppTitleBar.RefreshCaptionButtonColors(); // We invoke it as late as possible to ensure the title bar is visible.
         }
     }
