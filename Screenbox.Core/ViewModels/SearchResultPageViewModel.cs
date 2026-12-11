@@ -18,8 +18,11 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
 
     public SearchResult? SearchResult { get; private set; }
 
-    public ObservableCollection<ArtistViewModel> Artists { get; }
-    public ObservableCollection<AlbumViewModel> Albums { get; }
+    private readonly BulkObservableCollection<ArtistViewModel> _artists = new();
+    private readonly BulkObservableCollection<AlbumViewModel> _albums = new();
+
+    public ObservableCollection<ArtistViewModel> Artists => _artists;
+    public ObservableCollection<AlbumViewModel> Albums => _albums;
 
     [ObservableProperty] public partial IReadOnlyList<MediaViewModel> Songs { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<MediaViewModel> Videos { get; set; } = [];
@@ -46,8 +49,6 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
     {
         _navigationService = navigationService;
         SearchQuery = string.Empty;
-        Artists = new ObservableCollection<ArtistViewModel>();
-        Albums = new ObservableCollection<AlbumViewModel>();
     }
 
     public void Load(SearchResult searchResult)
@@ -103,8 +104,8 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
     public void UpdateGridItems(int requestedCount)
     {
         if (SearchResult == null) return;
-        SyncCollection(Artists, SearchResult.Artists, requestedCount);
-        SyncCollection(Albums, SearchResult.Albums, requestedCount);
+        SyncCollection(_artists, SearchResult.Artists, requestedCount);
+        SyncCollection(_albums, SearchResult.Albums, requestedCount);
         UpdateHasMoreProperties(SearchResult);
     }
 
@@ -160,7 +161,7 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
         _navigationService.Navigate(typeof(PlaylistSearchResultPageViewModel), this);
     }
 
-    private static void SyncCollection<T>(IList<T> target, IReadOnlyList<T> source, int desiredCount)
+    private static void SyncCollection<T>(BulkObservableCollection<T> target, IReadOnlyList<T> source, int desiredCount)
     {
         desiredCount = Math.Min(desiredCount, source.Count);
         if (desiredCount <= 0)
@@ -169,20 +170,26 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
             return;
         }
 
+        if (target.Count == 0)
+        {
+            target.AddRange(source.Take(desiredCount));
+            return;
+        }
+
         if (target.Count > desiredCount)
         {
-            int countToRemove = target.Count - desiredCount;
-            for (int i = 0; i < countToRemove; i++)
+            using (target.DeferNotifications())
             {
-                target.RemoveAt(target.Count - 1);
+                int countToRemove = target.Count - desiredCount;
+                for (int i = 0; i < countToRemove; i++)
+                {
+                    target.RemoveAt(target.Count - 1);
+                }
             }
         }
-        else
+        else if (target.Count < desiredCount)
         {
-            for (int i = target.Count; i < desiredCount; i++)
-            {
-                target.Add(source[i]);
-            }
+            target.AddRange(source.Skip(target.Count).Take(desiredCount - target.Count));
         }
     }
 }
