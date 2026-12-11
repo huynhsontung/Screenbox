@@ -126,7 +126,6 @@ public sealed partial class MainPage : Page, IContentFrame
         if (!ViewModel.PlayerVisible)
         {
             AppTitleBar.RefreshDragRegion();
-            NavView.SelectedItem = NavView.MenuItems[0];
             NavView_Navigate("home");
             _ = ViewModel.FetchLibraries();
         }
@@ -155,14 +154,13 @@ public sealed partial class MainPage : Page, IContentFrame
                 if (ContentFrame.Content is null)
                 {
                     _ = ViewModel.FetchLibraries();
-                    // Defer initial Home navigation and NavView selection until after the current
-                    // PlayerVisible transition settles so AnimateSelectionChanged doesn't
-                    // run while NavigationView is still leaving the Hidden visual state.
+                    // Defer initial Home navigation until after the current PlayerVisible
+                    // transition settles so AnimateSelectionChanged doesn't run while
+                    // NavigationView is still leaving the Hidden visual state.
                     _dispatcherQueue.TryEnqueue(() =>
                     {
                         if (!ViewModel.PlayerVisible && ContentFrame.Content is null)
                         {
-                            NavView.SelectedItem = NavView.MenuItems[0];
                             NavView_Navigate("home");
                         }
                     });
@@ -273,7 +271,6 @@ public sealed partial class MainPage : Page, IContentFrame
         return true;
     }
 
-    [DynamicWindowsRuntimeCast(typeof(NavigationViewItem))]
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
     {
         NavView.IsBackEnabled = ContentFrame.CanGoBack;
@@ -294,12 +291,13 @@ public sealed partial class MainPage : Page, IContentFrame
     private NavigationViewItem? GetNavigationItemForPageType(Type pageType)
     {
         KeyValuePair<string, Type> item = _pages.FirstOrDefault(p => p.Value == pageType);
+        if (item.Key is null) return null;
 
         // Settings lives in FooterMenuItems, so search both lists to find its selectable item.
         NavigationViewItem? selectedItem = NavView.MenuItems
             .Concat(NavView.FooterMenuItems)
             .OfType<NavigationViewItem>()
-            .FirstOrDefault(n => n.Tag.Equals(item.Key));
+            .FirstOrDefault(n => n.Tag is string tag && tag == item.Key);
 
         return selectedItem;
     }
