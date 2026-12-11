@@ -253,4 +253,30 @@ public class CollectionExtensionsTests
         await Assert.That(groupAEvents[0].Action).IsEqualTo(NotifyCollectionChangedAction.Remove);
         await Assert.That(groupAEvents[0].OldStartingIndex).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task SyncItems_WhenBulkCollectionIsEmpty_ShouldEmitSingleResetEvent()
+    {
+        var target = new BulkObservableCollection<string>();
+        var events = TrackChanges(target);
+
+        target.SyncItems(new[] { "A", "B", "C" });
+
+        await Assert.That(target.SequenceEqual(new[] { "A", "B", "C" })).IsTrue();
+        await Assert.That(events.Count).IsEqualTo(1);
+        await Assert.That(events[0].Action).IsEqualTo(NotifyCollectionChangedAction.Reset);
+    }
+
+    [Test]
+    public async Task SyncItems_WhenBulkCollectionCleared_ShouldEmitSingleResetEvent()
+    {
+        var target = new BulkObservableCollection<string> { "A", "B", "C" };
+        var events = TrackChanges(target);
+
+        target.SyncItems(Array.Empty<string>());
+
+        await Assert.That(target.Count).IsEqualTo(0);
+        await Assert.That(events.Count).IsEqualTo(1);
+        await Assert.That(events[0].Action).IsEqualTo(NotifyCollectionChangedAction.Reset);
+    }
 }

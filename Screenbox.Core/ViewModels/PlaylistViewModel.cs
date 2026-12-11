@@ -28,7 +28,9 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
 {
     private const int ThumbnailDecodePixelHeight = 300;
 
-    public ObservableCollection<PlaylistItemViewModel> Items { get; } = new();
+    private readonly BulkObservableCollection<PlaylistItemViewModel> _items = new();
+
+    public ObservableCollection<PlaylistItemViewModel> Items => _items;
 
     public double ItemsCount => Items.Count;    // For binding
 
@@ -162,23 +164,30 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         Name = persistentPlaylist.DisplayName;
         LastUpdated = persistentPlaylist.LastUpdated;
         _isLoading = true;
-        Items.Clear();
-
-        RefreshPlaybackState();
-
-        var albumFactory = new AlbumViewModelFactory();
-        var artistFactory = new ArtistViewModelFactory();
-
-        foreach (var item in persistentPlaylist.Items)
+        try
         {
-            try
+            RefreshPlaybackState();
+
+            var albumFactory = new AlbumViewModelFactory();
+            var artistFactory = new ArtistViewModelFactory();
+            var loadedItems = new List<PlaylistItemViewModel>(persistentPlaylist.Items.Count);
+
+            foreach (var item in persistentPlaylist.Items)
             {
-                var vm = ToMediaViewModel(item, albumFactory, artistFactory);
-                Items.Add(new PlaylistItemViewModel(vm));
+                try
+                {
+                    var vm = ToMediaViewModel(item, albumFactory, artistFactory);
+                    loadedItems.Add(new PlaylistItemViewModel(vm));
+                }
+                catch { }
             }
-            catch { }
+
+            _items.ReplaceAll(loadedItems);
         }
-        _isLoading = false;
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     /// <summary>
@@ -302,10 +311,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     public async Task AddItemsAsync(IReadOnlyList<MediaViewModel> items)
     {
         if (items.Count == 0) return;
-        foreach (var item in items)
-        {
-            Items.Add(new PlaylistItemViewModel(item));
-        }
+        _items.AddRange(items.Select(static item => new PlaylistItemViewModel(item)));
 
         //await SaveAsync();
         Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistItemsAdded, title: Name, numericValue: items.Count));
@@ -315,6 +321,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     {
         if (items.Count == 0) return;
 
+        using IDisposable? deferred = items.Count > 1 ? _items.DeferNotifications() : null;
         foreach (var item in items)
         {
             var entry = new PlaylistItemViewModel(item);
