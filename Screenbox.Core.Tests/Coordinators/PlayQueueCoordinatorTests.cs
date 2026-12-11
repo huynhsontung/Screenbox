@@ -739,4 +739,32 @@ public sealed partial class PlayQueueCoordinatorTests
             await controller.ShutdownQueueAsync();
         }
     }
+
+    [Test]
+    public async Task PlayMediaMessage_WithQueueItem_SelectsExactSlotWhenMediaSharedAcrossOrigins()
+    {
+        var (coordinator, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
+        using var _ = smtc;
+
+        var album = new AlbumViewModel("Album A", "Artist A", messenger);
+        var albumOrigin = QueueOrigin.ForAlbum(album);
+        var sharedSong = CreateDummyMedia("shared");
+        var otherSong = CreateDummyMedia("other");
+
+        var albumSlot = new QueueItemViewModel(sharedSong, albumOrigin);
+        var otherSlot = new QueueItemViewModel(otherSong, albumOrigin);
+        var standaloneSlot = new QueueItemViewModel(sharedSong);
+
+        var session = new QueueSession(1, new[] { albumSlot, otherSlot, standaloneSlot });
+        messenger.Send(new SetQueueMessage(session, shouldPlay: false));
+        await Assert.That(context.CurrentItem).IsSameReferenceAs(otherSlot);
+        await Assert.That(context.ActiveOrigin).IsEqualTo(albumOrigin);
+
+        messenger.Send(new PlayMediaMessage(standaloneSlot));
+
+        await Assert.That(context.CurrentItem).IsSameReferenceAs(standaloneSlot);
+        await Assert.That(context.CurrentIndex).IsEqualTo(2);
+        await Assert.That(context.ActiveOrigin).IsNull();
+        GC.KeepAlive(coordinator);
+    }
 }
