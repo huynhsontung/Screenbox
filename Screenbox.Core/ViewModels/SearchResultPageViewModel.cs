@@ -20,9 +20,10 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
 
     public ObservableCollection<ArtistViewModel> Artists { get; }
     public ObservableCollection<AlbumViewModel> Albums { get; }
-    public ObservableCollection<MediaViewModel> Songs { get; }
-    public ObservableCollection<MediaViewModel> Videos { get; }
-    public ObservableCollection<PlaylistViewModel> Playlists { get; }
+
+    [ObservableProperty] public partial IReadOnlyList<MediaViewModel> Songs { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<MediaViewModel> Videos { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<PlaylistViewModel> Playlists { get; set; } = [];
 
     [ObservableProperty] public partial ArtistViewModel? ContextArtist { get; set; }
     [ObservableProperty] public partial AlbumViewModel? ContextAlbum { get; set; }
@@ -47,9 +48,6 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
         SearchQuery = string.Empty;
         Artists = new ObservableCollection<ArtistViewModel>();
         Albums = new ObservableCollection<AlbumViewModel>();
-        Songs = new ObservableCollection<MediaViewModel>();
-        Videos = new ObservableCollection<MediaViewModel>();
-        Playlists = new ObservableCollection<PlaylistViewModel>();
     }
 
     public void Load(SearchResult searchResult)
@@ -69,28 +67,34 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
         if (searchResult.Songs.Count > 0)
         {
             ShowSongs = true;
-            foreach (MediaViewModel song in searchResult.Songs.Take(5))
-            {
-                Songs.Add(song);
-            }
+            Songs = searchResult.Songs.Take(5).ToArray();
+        }
+        else
+        {
+            ShowSongs = false;
+            Songs = [];
         }
 
         if (searchResult.Videos.Count > 0)
         {
             ShowVideos = true;
-            foreach (MediaViewModel video in searchResult.Videos.Take(6))
-            {
-                Videos.Add(video);
-            }
+            Videos = searchResult.Videos.Take(6).ToArray();
+        }
+        else
+        {
+            ShowVideos = false;
+            Videos = [];
         }
 
         if (searchResult.Playlists.Count > 0)
         {
             ShowPlaylists = true;
-            foreach (PlaylistViewModel playlist in searchResult.Playlists.Take(6))
-            {
-                Playlists.Add(playlist);
-            }
+            Playlists = searchResult.Playlists.Take(6).ToArray();
+        }
+        else
+        {
+            ShowPlaylists = false;
+            Playlists = [];
         }
 
         UpdateHasMoreProperties(searchResult);

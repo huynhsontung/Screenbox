@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Core.Enums;
@@ -49,9 +50,7 @@ public sealed partial class CompositeTrackPicker : UserControl
         DataContext = Ioc.Default.GetRequiredService<CompositeTrackPickerViewModel>();
         PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
 
-        ViewModel.SubtitleTracks.CollectionChanged += (_, _) => RebuildSubtitleDisplayList();
-        ViewModel.AudioTracks.CollectionChanged += (_, _) => RebuildAudioDisplayList();
-        ViewModel.VideoTracks.CollectionChanged += (_, _) => RebuildVideoDisplayList();
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
         string timingOffset = Strings.Resources.TimingOffset.ToLowerInvariant();
         string decreaseTimingOffsetToolTip = Strings.Resources.DecreaseValue(timingOffset);
@@ -61,6 +60,22 @@ public sealed partial class CompositeTrackPicker : UserControl
         ToolTipService.SetToolTip(IncreaseAudioTimingOffsetButton, increaseTimingOffsetToolTip);
         ToolTipService.SetToolTip(DecreaseSubtitleTimingOffsetButton, decreaseTimingOffsetToolTip);
         ToolTipService.SetToolTip(IncreaseSubtitleTimingOffsetButton, increaseTimingOffsetToolTip);
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(CompositeTrackPickerViewModel.SubtitleTracks):
+                RebuildSubtitleDisplayList();
+                break;
+            case nameof(CompositeTrackPickerViewModel.AudioTracks):
+                RebuildAudioDisplayList();
+                break;
+            case nameof(CompositeTrackPickerViewModel.VideoTracks):
+                RebuildVideoDisplayList();
+                break;
+        }
     }
 
     private void AddSubtitleListViewFooterItem_OnTapped(object sender, TappedRoutedEventArgs e)

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -36,11 +36,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     [ObservableProperty] public partial bool IsRelaunchRequired { get; set; }
     [ObservableProperty] public partial StorageFolder? FrameCaptureFolder { get; set; }
 
-    public ObservableCollection<StorageFolder> MusicLocations { get; }
+    [ObservableProperty] public partial IReadOnlyList<StorageFolder> MusicLocations { get; set; } = [];
 
-    public ObservableCollection<StorageFolder> VideoLocations { get; }
+    [ObservableProperty] public partial IReadOnlyList<StorageFolder> VideoLocations { get; set; } = [];
 
-    public ObservableCollection<StorageFolder> RemovableStorageFolders { get; }
+    [ObservableProperty] public partial IReadOnlyList<StorageFolder> RemovableStorageFolders { get; set; } = [];
 
     public IReadOnlyList<PlayerAutoResizeOption> PlayerAutoResizeOptions { get; } = Enum.GetValues<PlayerAutoResizeOption>();
 
@@ -99,9 +99,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _storageDeviceRefreshTimer = _dispatcherQueue.CreateTimer();
-        MusicLocations = new ObservableCollection<StorageFolder>();
-        VideoLocations = new ObservableCollection<StorageFolder>();
-        RemovableStorageFolders = new ObservableCollection<StorageFolder>();
 
         if (SystemInformation.IsXbox)
         {
@@ -324,21 +321,12 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     {
         if (_videosLibrary != null)
         {
-            VideoLocations.Clear();
-            foreach (StorageFolder folder in _videosLibrary.Folders)
-            {
-                VideoLocations.Add(folder);
-            }
+            VideoLocations = _videosLibrary.Folders.ToArray();
         }
 
         if (_musicLibrary != null)
         {
-            MusicLocations.Clear();
-
-            foreach (StorageFolder folder in _musicLibrary.Folders)
-            {
-                MusicLocations.Add(folder);
-            }
+            MusicLocations = _musicLibrary.Folders.ToArray();
         }
     }
 
@@ -346,18 +334,17 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     {
         if (SystemInformation.IsXbox)
         {
-            RemovableStorageFolders.Clear();
             if (SystemInformation.IsKnownFolderRequestAccessSupported)
             {
                 var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
                 if (accessStatus != KnownFoldersAccessStatus.Allowed)
+                {
+                    RemovableStorageFolders = [];
                     return;
+                }
             }
 
-            foreach (StorageFolder folder in await KnownFolders.RemovableDevices.GetFoldersAsync())
-            {
-                RemovableStorageFolders.Add(folder);
-            }
+            RemovableStorageFolders = (await KnownFolders.RemovableDevices.GetFoldersAsync()).ToArray();
         }
     }
 

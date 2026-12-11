@@ -203,7 +203,7 @@
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             IsItemClickEnabled="True"
-            ItemsSource="{x:Bind ViewModel.SortedItems}"
+            ItemsSource="{x:Bind ViewModel.SortedItems, Mode=OneWay}"
             SelectionMode="None"
             Style="{StaticResource MediaListViewStyle}">
             <ListView.ItemTemplate>
