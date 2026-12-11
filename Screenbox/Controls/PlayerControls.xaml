@@ -177,7 +177,7 @@
                         x:Name="CustomPlaybackSpeedMenuItem"
                         Click="CustomSpeedMenuItem_OnClick"
                         GroupName="SpeedGroup"
-                        IsChecked="{x:Bind IsCustomPlaybackRateSelected(PlaybackSession.PlaybackRate), Mode=OneWay}"
+                        IsChecked="{x:Bind IsCustomPlaybackRate(PlaybackSession.PlaybackRate), Mode=OneWay}"
                         Text="{x:Bind strings:Resources.Custom}" />
                 </MenuFlyoutSubItem>
                 <MenuFlyoutItem
