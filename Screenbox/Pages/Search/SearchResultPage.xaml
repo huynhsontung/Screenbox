@@ -139,7 +139,7 @@
                     </Grid>
                     <GridView
                         x:Name="ArtistGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{StaticResource MediaContentPagePadding}"
                         ui:ListViewExtensions.Command="{x:Bind Common.OpenArtistCommand}"
                         IsItemClickEnabled="True"
                         ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
@@ -173,7 +173,7 @@
                     </Grid>
                     <GridView
                         x:Name="AlbumGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{StaticResource MediaContentPagePadding}"
                         ui:ListViewExtensions.Command="{x:Bind Common.OpenAlbumCommand}"
                         IsItemClickEnabled="True"
                         ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
@@ -208,7 +208,7 @@
                     </Grid>
                     <ListView
                         x:Name="SongListView"
-                        Padding="{StaticResource ContentPagePadding}"
+                        Padding="{StaticResource MediaContentPagePadding}"
                         ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
                         IsItemClickEnabled="True"
                         ItemsSource="{x:Bind ViewModel.Songs}"
@@ -250,7 +250,7 @@
                     </Grid>
                     <GridView
                         x:Name="VideosGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{StaticResource MediaContentPagePadding}"
                         ui:ListViewExtensions.Command="{x:Bind ViewModel.PlayCommand}"
                         IsItemClickEnabled="True"
                         ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
@@ -285,7 +285,7 @@
                     </Grid>
                     <GridView
                         x:Name="PlaylistGridView"
-                        Padding="{StaticResource GridViewContentPagePadding}"
+                        Padding="{StaticResource MediaContentPagePadding}"
                         ui:ListViewExtensions.Command="{x:Bind Common.OpenPlaylistCommand}"
                         IsItemClickEnabled="True"
                         ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
@@ -323,15 +323,15 @@
                     <VisualState.Setters>
                         <Setter Target="HeaderText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="ArtistsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="ArtistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="ArtistGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="AlbumsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="AlbumGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="AlbumGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="SongsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="SongListView.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="SongListView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="VideosResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="VideosGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="VideosGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="PlaylistsResultHeader.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="PlaylistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="PlaylistGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

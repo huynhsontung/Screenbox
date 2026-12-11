@@ -48,7 +48,7 @@
                         Grid.Column="0"
                         Width="72"
                         Height="72"
-                        Margin="0,0,8,0"
+                        Margin="4,0,8,0"
                         BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
                         BorderThickness="1"
                         CornerRadius="{StaticResource ControlCornerRadius}"
@@ -251,7 +251,7 @@
         <ListView
             x:Name="ItemList"
             Grid.Row="1"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             IsItemClickEnabled="True"
@@ -342,7 +342,7 @@
                         <Setter Target="CoverArt.CornerRadius" Value="80" />
                         <Setter Target="CoverArtIcon.FontSize" Value="52" />
                         <Setter Target="SubtitleText.FontSize" Value="{StaticResource BodyTextBlockFontSize}" />
-                        <Setter Target="ItemList.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="ItemList.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <!--<Setter Target="ItemsStackPanel.GroupHeaderPlacement" Value="Top" />-->
                         <Setter Target="ListHeaderPadding.Height" Value="72" />
                     </VisualState.Setters>
