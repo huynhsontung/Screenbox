@@ -133,7 +133,12 @@ public sealed partial class PlayerPage : Page
     private void BackgroundElementOnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         double overshoot = 200;   // extra space for animation
-        double edgeLength = Math.Max(e.NewSize.Width, e.NewSize.Height) + overshoot;
+        double edgeLength = Math.Ceiling(Math.Max(e.NewSize.Width, e.NewSize.Height) + overshoot);
+        if (!double.IsNaN(BackgroundArt.Width) && Math.Abs(BackgroundArt.Width - edgeLength) < 1.0)
+        {
+            return;
+        }
+
         BackgroundArt.Width = edgeLength;
         BackgroundArt.Height = edgeLength;
     }

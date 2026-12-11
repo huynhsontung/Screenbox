@@ -90,8 +90,18 @@ sealed partial class App : Application
             ex.Data[Mechanism.HandledKey] = false;
             ex.Data[Mechanism.MechanismKey] = "CoreApplication.UnhandledErrorDetected";
 
-            // Capture the exception
-            SentrySdk.CaptureException(ex);
+            // Capture the exception with passively cached layout diagnostics
+            SentrySdk.CaptureException(ex, scope =>
+            {
+                try
+                {
+                    LayoutDiagnostics.ApplyToScope(scope);
+                }
+                catch
+                {
+                    // Never let diagnostic enrichment interfere with crash reporting
+                }
+            });
 
             // Flush the event immediately
             SentrySdk.FlushAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
@@ -118,8 +128,18 @@ sealed partial class App : Application
             exception.Data[Mechanism.HandledKey] = false;
             exception.Data[Mechanism.MechanismKey] = "Application.UnhandledException";
 
-            // Capture the exception
-            SentrySdk.CaptureException(exception);
+            // Capture the exception with passively cached layout diagnostics
+            SentrySdk.CaptureException(exception, scope =>
+            {
+                try
+                {
+                    LayoutDiagnostics.ApplyToScope(scope);
+                }
+                catch
+                {
+                    // Never let diagnostic enrichment interfere with crash reporting
+                }
+            });
 
             // Flush the event immediately
             SentrySdk.FlushAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();

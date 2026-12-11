@@ -71,6 +71,7 @@ public sealed partial class ChapterProgressBar : UserControl
     private readonly DispatcherQueueTimer _chaptersUpdateTimer;
     private readonly double _chapterSpacing;
     private readonly ILogger<ChapterProgressBar> _logger;
+    private double _lastWidth = -1;
 
     public ChapterProgressBar()
     {
@@ -112,7 +113,9 @@ public sealed partial class ChapterProgressBar : UserControl
         {
             if (view.ProgressItems[0].Width == 0)
             {
-                view.ProgressItems[0].Width = view.ActualWidth;
+                double width = Math.Floor(view.ActualWidth);
+                view._lastWidth = width;
+                view.ProgressItems[0].Width = width;
             }
 
             view.ProgressItems[0].Maximum = (double)e.NewValue;
@@ -125,17 +128,14 @@ public sealed partial class ChapterProgressBar : UserControl
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ProgressItems.Count == 1)
+        double newWidth = Math.Floor(e.NewSize.Width);
+        if (double.IsNaN(newWidth) || newWidth < 0 || Math.Abs(newWidth - _lastWidth) < 0.5)
         {
-            ProgressItems[0].Width = ActualWidth;
+            return;
         }
-        else if (ProgressItems.Count > 1)
-        {
-            foreach (ChapterViewModel item in ProgressItems)
-            {
-                item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count);
-            }
-        }
+
+        _lastWidth = newWidth;
+        UpdateItemWidths(newWidth);
     }
 
     private void ChaptersOnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -270,33 +270,60 @@ public sealed partial class ChapterProgressBar : UserControl
                 }
 
                 // Update the width of each chapter
-                foreach (ChapterViewModel item in ProgressItems)
-                {
-                    item.Width = GetItemWidth(item.Maximum - item.Minimum, ProgressItems.Count);
-                }
+                double width = Math.Floor(ActualWidth);
+                _lastWidth = width;
+                UpdateItemWidths(width);
 
                 return;
             }
         }
 
         ChapterIndex = 0;
+        double fallbackWidth = Math.Floor(ActualWidth);
+        _lastWidth = fallbackWidth;
         ProgressItems.Add(new ChapterViewModel
         {
             Maximum = Maximum,
-            Width = ActualWidth
+            Width = fallbackWidth
         });
     }
 
-    private double GetItemWidth(double durationMs, int chapterCount)
+    private void UpdateItemWidths(double totalWidth)
     {
-        if (Maximum <= 0 || durationMs <= 0)
+        if (ProgressItems.Count == 1)
         {
-            return 0;
+            ProgressItems[0].Width = totalWidth;
+            return;
+        }
+
+        if (ProgressItems.Count == 0 || Maximum <= 0)
+        {
+            return;
         }
 
         const int AlignmentAdjustment = 1; // Tested value to make the items aligned visually
-        var totalChapterSpacing = chapterCount > 0 ? _chapterSpacing * (chapterCount - 1) : 0;
-        double availableWidth = ActualWidth - totalChapterSpacing - AlignmentAdjustment;
-        return availableWidth > 0 ? durationMs / Maximum * availableWidth : 0;
+        double totalChapterSpacing = _chapterSpacing * (ProgressItems.Count - 1);
+        double availableWidth = totalWidth - totalChapterSpacing - AlignmentAdjustment;
+        if (availableWidth <= 0)
+        {
+            foreach (ChapterViewModel item in ProgressItems)
+            {
+                item.Width = 0;
+            }
+
+            return;
+        }
+
+        // Round cumulative chapter end boundaries instead of flooring each segment independently
+        // so integer DIP rounding errors do not accumulate and drift left on videos with many chapters.
+        double previousRight = 0;
+        foreach (ChapterViewModel item in ProgressItems)
+        {
+            double normalizedEnd = Math.Clamp(item.Maximum / Maximum, 0, 1);
+            double targetRight = Math.Round(normalizedEnd * availableWidth);
+            double itemWidth = Math.Max(0, targetRight - previousRight);
+            item.Width = itemWidth;
+            previousRight += itemWidth;
+        }
     }
 }
