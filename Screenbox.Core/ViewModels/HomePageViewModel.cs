@@ -143,6 +143,10 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
                 {
                     Messenger.Send(new TogglePlayPauseMessage(false));
                 }
+                else if (TryFindInExistingIndividualQueue(mediaItem.Media) is { } existingMedia)
+                {
+                    Messenger.Send(new PlayMediaMessage(existingMedia, existing: true));
+                }
                 else if (_generalSettings.EnqueueAllFilesInFolder &&
                          mediaItem.Media.Source is IFileMediaSource fileSource &&
                          await _filesService.ResolveFileAsync(fileSource) is { } file)
@@ -304,6 +308,30 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             default:
                 return Array.Empty<QueueItemViewModel>();
         }
+    }
+
+    private MediaViewModel? TryFindInExistingIndividualQueue(MediaViewModel media)
+    {
+        var request = Messenger.Send(new QueueRequestMessage());
+        if (!request.HasReceivedResponse || request.Response.Items.Count <= 1) return null;
+
+        string normalizedLocation = QueueOrigin.NormalizeLocation(media.Location);
+        foreach (QueueItemViewModel item in request.Response.Items)
+        {
+            if (item.Origin is { TrackItemsIndividually: false }) continue;
+
+            if (ReferenceEquals(item.Media, media) ||
+                (!string.IsNullOrEmpty(normalizedLocation) &&
+                 string.Equals(
+                     QueueOrigin.NormalizeLocation(item.Media.Location),
+                     normalizedLocation,
+                     StringComparison.Ordinal)))
+            {
+                return item.Media;
+            }
+        }
+
+        return null;
     }
 
     private static bool CanPlayItem(IRecentItem? item) => item switch

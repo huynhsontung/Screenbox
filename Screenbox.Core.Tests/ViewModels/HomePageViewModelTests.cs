@@ -600,6 +600,126 @@ public sealed class HomePageViewModelTests
         await Assert.That(receivedMessage.Existing).IsFalse();
     }
 
+    [Test]
+    public async Task PlayCommand_WhenRecentFileAlreadyInIndividualQueue_PlaysFromExistingQueueByLocation()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new DummyCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new FilesService(NullLogger<FilesService>.Instance);
+        var libraryContext = new LibraryContext();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { EnqueueAllFilesInFolder = true };
+        var queueService = new StubQueueService();
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        string tempFilePath = Path.GetTempFileName();
+        try
+        {
+            // Distinct MediaViewModel instances with matching path (case-insensitive)
+            var currentTrack = CreateDummyMedia("Episode 1");
+            var queuedTarget = new MediaViewModel(new FileMediaSource(tempFilePath.ToUpperInvariant()));
+            var recentTarget = new MediaViewModel(new FileMediaSource(tempFilePath.ToLowerInvariant()));
+            var recentItem = new RecentMediaItemViewModel(recentTarget, messenger);
+
+            var existingQueue = new QueueSession(currentTrack, new[] { currentTrack, queuedTarget });
+            messenger.Register<QueueRequestMessage>(this, (_, msg) => msg.Reply(existingQueue));
+
+            PlayMediaMessage? receivedMessage = null;
+            messenger.Register<PlayMediaMessage>(this, (_, msg) => receivedMessage = msg);
+
+            await vm.PlayCommand.ExecuteAsync(recentItem);
+
+            await Assert.That(queueService.CreatedQueueRequests).IsEmpty();
+            await Assert.That(receivedMessage).IsNotNull();
+            await Assert.That(receivedMessage!.Existing).IsTrue();
+            await Assert.That(receivedMessage.Value).IsSameReferenceAs(queuedTarget);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(tempFilePath);
+            }
+            catch
+            {
+                // Best-effort temp file cleanup
+            }
+        }
+    }
+
+    [Test]
+    [NotInParallel("PlayFilesAsync")]
+    public async Task PlayCommand_WhenRecentFileOnlyInContainerQueue_DoesNotReuseContainerQueue()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new DummyCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new FilesService(NullLogger<FilesService>.Instance);
+        var libraryContext = new LibraryContext();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { EnqueueAllFilesInFolder = true };
+        var queueService = new StubQueueService();
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        string tempFilePath = Path.GetTempFileName();
+        try
+        {
+            var album = new AlbumViewModel("Album A", "Artist A", messenger);
+            var otherTrack = CreateDummyMedia("Track 1");
+            var targetMedia = new MediaViewModel(new FileMediaSource(tempFilePath));
+            var recentItem = new RecentMediaItemViewModel(targetMedia, messenger);
+
+            var albumQueue = new QueueSession(otherTrack, new[] { otherTrack, targetMedia }, origin: QueueOrigin.ForAlbum(album));
+            messenger.Register<QueueRequestMessage>(this, (_, msg) => msg.Reply(albumQueue));
+
+            queueService.QueueToReturn = new QueueSession(targetMedia);
+
+            PlayMediaMessage? receivedPlayMedia = null;
+            SetQueueMessage? receivedSetQueue = null;
+            messenger.Register<PlayMediaMessage>(this, (_, msg) => receivedPlayMedia = msg);
+            messenger.Register<SetQueueMessage>(this, (_, msg) => receivedSetQueue = msg);
+
+            await vm.PlayCommand.ExecuteAsync(recentItem);
+
+            await Assert.That(receivedPlayMedia).IsNull();
+            await Assert.That(queueService.CreatedQueueRequests.Count).IsEqualTo(1);
+            await Assert.That(receivedSetQueue).IsNotNull();
+            await Assert.That(receivedSetQueue!.ShouldPlay).IsTrue();
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(tempFilePath);
+            }
+            catch
+            {
+                // Best-effort temp file cleanup
+            }
+        }
+    }
+
     private sealed class StubQueueService : IQueueService
     {
         public List<IReadOnlyList<IStorageItem>> CreatedQueueRequests { get; } = [];
