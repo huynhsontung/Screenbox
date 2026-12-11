@@ -1200,5 +1200,37 @@
   <data name="Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="VideoTransform" xml:space="preserve">
+    <value>Rotate &amp; flip</value>
+  </data>
+  <data name="FlipHorizontal" xml:space="preserve">
+    <value>Flip horizontally</value>
+  </data>
+  <data name="FlipVertical" xml:space="preserve">
+    <value>Flip vertically</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="VideoRotationStatusMessage" xml:space="preserve">
+    <value>Rotation: {0}°</value>
+    <comment>#Format[Int degrees]</comment>
+  </data>
+  <data name="VideoFlipStatusMessage" xml:space="preserve">
+    <value>Flip: {0}</value>
+    <comment>#Format[String flip]</comment>
+  </data>
+  <data name="VideoFlipHorizontal" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="VideoFlipVertical" xml:space="preserve">
+    <value>Vertical</value>
+  </data>
+  <data name="VideoFlipBoth" xml:space="preserve">
+    <value>Both</value>
+  </data>
+  <data name="VideoTransformResetStatusMessage" xml:space="preserve">
+    <value>Rotate &amp; flip: Reset</value>
+  </data>
 </root>
 
