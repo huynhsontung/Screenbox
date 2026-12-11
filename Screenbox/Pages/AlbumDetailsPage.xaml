@@ -200,7 +200,6 @@
             x:Name="ItemList"
             Grid.Row="1"
             Padding="{StaticResource ContentPagePadding}"
-            ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             IsItemClickEnabled="True"
             ItemsSource="{x:Bind ViewModel.SortedItems}"
