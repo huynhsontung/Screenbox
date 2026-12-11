@@ -211,7 +211,7 @@
                         Padding="{StaticResource ContentPagePadding}"
                         ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
                         IsItemClickEnabled="True"
-                        ItemsSource="{x:Bind ViewModel.Songs}"
+                        ItemsSource="{x:Bind ViewModel.Songs, Mode=OneWay}"
                         SelectionMode="None"
                         Style="{StaticResource MediaListViewStyle}">
                         <ListView.ItemTemplate>
@@ -255,7 +255,7 @@
                         IsItemClickEnabled="True"
                         ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
                         ItemTemplate="{StaticResource WideMediaGridViewItemTemplate}"
-                        ItemsSource="{x:Bind ViewModel.Videos}"
+                        ItemsSource="{x:Bind ViewModel.Videos, Mode=OneWay}"
                         SelectionMode="None">
                         <GridView.Resources>
                             <commands:BindableCommand x:Key="MediaListViewItemPlayCommand" Command="{x:Bind ViewModel.PlayCommand, FallbackValue={x:Null}}" />
@@ -290,7 +290,7 @@
                         IsItemClickEnabled="True"
                         ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
                         ItemTemplate="{StaticResource PlaylistGridViewItemTemplate}"
-                        ItemsSource="{x:Bind ViewModel.Playlists}"
+                        ItemsSource="{x:Bind ViewModel.Playlists, Mode=OneWay}"
                         SelectionMode="None">
                         <interactivity:Interaction.Behaviors>
                             <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextPlaylist, Mode=TwoWay}">

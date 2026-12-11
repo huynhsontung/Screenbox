@@ -69,10 +69,23 @@ public sealed partial class ChapterPickerControl : UserControl
     }
 
     /// <summary>
+    /// Identifies the <see cref="ChaptersSource"/> dependency property.
+    /// </summary>
+    public static readonly DependencyProperty ChaptersSourceProperty = DependencyProperty.Register(
+        nameof(ChaptersSource),
+        typeof(IReadOnlyList<ChapterCue>),
+        typeof(ChapterPickerControl),
+        new PropertyMetadata(null));
+
+    /// <summary>
     /// Gets or sets the chapters.
     /// </summary>
     /// <value>A collection of <see cref="ChapterCue"/> classes.</value>
-    public IList<ChapterCue>? ChaptersSource { get; set; }
+    public IReadOnlyList<ChapterCue>? ChaptersSource
+    {
+        get => (IReadOnlyList<ChapterCue>?)GetValue(ChaptersSourceProperty);
+        set => SetValue(ChaptersSourceProperty, value);
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChapterPickerControl"/> class.

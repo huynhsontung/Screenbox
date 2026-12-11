@@ -35,9 +35,9 @@
             <CollectionViewSource
                 x:Name="AlbumSource"
                 IsSourceGrouped="True"
-                Source="{x:Bind ViewModel.GroupedAlbums}" />
+                Source="{x:Bind ViewModel.GroupedAlbums, Mode=OneWay}" />
 
-            <DataTemplate x:Key="AlbumTopGroupHeaderTemplate" x:DataType="coreHelpers:ObservableAlbumMediaGroup">
+            <DataTemplate x:Key="AlbumTopGroupHeaderTemplate" x:DataType="coreHelpers:AlbumMediaGroup">
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

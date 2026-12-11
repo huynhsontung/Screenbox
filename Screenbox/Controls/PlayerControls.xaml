@@ -480,7 +480,7 @@
                         </Flyout.FlyoutPresenterStyle>
                         <controls:ChapterPickerControl
                             ChapterCommand="{x:Bind SeekBar.ViewModel.SeekToChapterCommand}"
-                            ChaptersSource="{x:Bind SeekBar.ViewModel.Chapters}"
+                            ChaptersSource="{x:Bind SeekBar.ViewModel.Chapters, Mode=OneWay}"
                             Label="{x:Bind strings:Resources.ChapterPluralized(SeekBar.ViewModel.Chapters.Count), Mode=OneWay}"
                             SelectedChapter="{x:Bind SeekBar.ViewModel.CurrentChapterCue, Mode=TwoWay}" />
                     </Flyout>

@@ -96,7 +96,7 @@
                     x:Name="BreadcrumbBar"
                     Grid.Row="0"
                     Margin="{StaticResource ContentPagePadding}"
-                    ItemsSource="{x:Bind ViewModel.Breadcrumbs}" />
+                    ItemsSource="{x:Bind ViewModel.Breadcrumbs, Mode=OneWay}" />
 
                 <Frame
                     x:Name="ContentFrame"

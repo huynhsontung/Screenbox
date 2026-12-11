@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,7 +22,7 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class VideosPageViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<VideosLibrary>>
 {
-    public ObservableCollection<string> Breadcrumbs { get; } = new();
+    [ObservableProperty] public partial IReadOnlyList<string> Breadcrumbs { get; set; } = [];
 
     [ObservableProperty] public partial bool HasVideos { get; set; }
 
@@ -53,7 +53,7 @@ public sealed partial class VideosPageViewModel : ObservableRecipient,
     {
         if (Breadcrumbs.Count == 0 && TryGetFirstFolder(out StorageFolder firstFolder))
         {
-            Breadcrumbs.Add(firstFolder.DisplayName);
+            Breadcrumbs = new[] { firstFolder.DisplayName };
             _breadcrumbLocations.Add(firstFolder);
         }
 
@@ -85,23 +85,23 @@ public sealed partial class VideosPageViewModel : ObservableRecipient,
 
     private void UpdateBreadcrumbs(IReadOnlyList<StorageFolder>? crumbs)
     {
-        Breadcrumbs.Clear();
         _breadcrumbLocations.Clear();
         if (crumbs == null)
         {
             if (TryGetFirstFolder(out StorageFolder firstFolder))
             {
-                Breadcrumbs.Add(firstFolder.DisplayName);
+                Breadcrumbs = new[] { firstFolder.DisplayName };
                 _breadcrumbLocations.Add(firstFolder);
+            }
+            else
+            {
+                Breadcrumbs = [];
             }
         }
         else
         {
-            foreach (StorageFolder storageFolder in crumbs)
-            {
-                Breadcrumbs.Add(storageFolder.DisplayName);
-                _breadcrumbLocations.Add(storageFolder);
-            }
+            _breadcrumbLocations.AddRange(crumbs);
+            Breadcrumbs = crumbs.Select(static folder => folder.DisplayName).ToArray();
         }
     }
 

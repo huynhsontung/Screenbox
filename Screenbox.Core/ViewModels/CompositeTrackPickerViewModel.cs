@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,11 +20,11 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     IRecipient<QueueCurrentItemChangedMessage>
 {
-    public ObservableCollection<string> SubtitleTracks { get; }
+    [ObservableProperty] public partial IReadOnlyList<string> SubtitleTracks { get; set; } = [];
 
-    public ObservableCollection<string> AudioTracks { get; }
+    [ObservableProperty] public partial IReadOnlyList<string> AudioTracks { get; set; } = [];
 
-    public ObservableCollection<string> VideoTracks { get; }
+    [ObservableProperty] public partial IReadOnlyList<string> VideoTracks { get; set; } = [];
 
     private ISubtitleTrackList? ItemSubtitleTrackList => MediaPlayer?.PlaybackItem?.SubtitleTracks;
 
@@ -83,9 +82,6 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         _subtitleService = subtitleService;
         _playbackSettings = playbackSettings;
         _playerContext = playerContext;
-        SubtitleTracks = new ObservableCollection<string>();
-        AudioTracks = new ObservableCollection<string>();
-        VideoTracks = new ObservableCollection<string>();
         DisplayMode = TrackPickerDisplayMode.Composite;
 
         Messenger.Register<QueueCurrentItemChangedMessage>(this);
@@ -228,22 +224,19 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     {
         if (ItemAudioTrackList == null) return;
         ItemAudioTrackList.Refresh();
-        var trackLabels = ItemAudioTrackList.Select(track => track.Label).ToList();
-        AudioTracks.SyncItems(trackLabels);
+        AudioTracks = ItemAudioTrackList.Select(track => track.Label).ToList();
     }
 
     private void UpdateVideoTrackList()
     {
         if (ItemVideoTrackList == null) return;
         ItemVideoTrackList.Refresh();
-        var trackLabels = ItemVideoTrackList.Select(track => track.Label).ToList();
-        VideoTracks.SyncItems(trackLabels);
+        VideoTracks = ItemVideoTrackList.Select(track => track.Label).ToList();
     }
 
     private void UpdateSubtitleTrackList()
     {
         if (ItemSubtitleTrackList == null) return;
-        var trackLabels = ItemSubtitleTrackList.Select(track => track.Label).ToList();
-        SubtitleTracks.SyncItems(trackLabels);
+        SubtitleTracks = ItemSubtitleTrackList.Select(track => track.Label).ToList();
     }
 }

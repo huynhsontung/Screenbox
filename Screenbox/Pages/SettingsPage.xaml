@@ -157,7 +157,7 @@
                     Header="{x:Bind strings:Resources.SettingsSearchRemovableStorageHeader}"
                     HeaderIcon="{ui:FontIcon Glyph=&#xE88E;}"
                     ItemTemplate="{StaticResource RemovableStorageFolderTemplate}"
-                    ItemsSource="{x:Bind ViewModel.RemovableStorageFolders}"
+                    ItemsSource="{x:Bind ViewModel.RemovableStorageFolders, Mode=OneWay}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsXbox}">
                     <interactivity:Interaction.Behaviors>
                         <behaviors:SettingsExpanderXYNavigationBehavior />
@@ -173,7 +173,7 @@
                     Description="{x:Bind strings:Resources.LocationSpecified(ViewModel.MusicLocations.Count), Mode=OneWay, FallbackValue={x:Null}}"
                     Header="{x:Bind strings:Resources.SettingsMusicLibraryLocationsHeader}"
                     ItemTemplate="{StaticResource MusicLibraryLocationTemplate}"
-                    ItemsSource="{x:Bind ViewModel.MusicLocations}"
+                    ItemsSource="{x:Bind ViewModel.MusicLocations, Mode=OneWay}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <ctc:SettingsExpander.HeaderIcon>
                         <FontIcon
@@ -206,7 +206,7 @@
                     Description="{x:Bind strings:Resources.LocationSpecified(ViewModel.VideoLocations.Count), Mode=OneWay, FallbackValue={x:Null}}"
                     Header="{x:Bind strings:Resources.SettingsVideoLibraryLocationsHeader}"
                     ItemTemplate="{StaticResource VideosLibraryLocationTemplate}"
-                    ItemsSource="{x:Bind ViewModel.VideoLocations}"
+                    ItemsSource="{x:Bind ViewModel.VideoLocations, Mode=OneWay}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <ctc:SettingsExpander.HeaderIcon>
                         <FontIcon
