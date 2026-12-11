@@ -45,6 +45,7 @@ internal sealed partial class AdaptiveLayoutBreakpointsBehavior : Behavior<Contr
     }
 
     private double[] _breakpoints;
+    private bool _hasInitialized;
 
     public AdaptiveLayoutBreakpointsBehavior()
     {
@@ -61,6 +62,7 @@ internal sealed partial class AdaptiveLayoutBreakpointsBehavior : Behavior<Contr
     {
         base.OnDetaching();
         AssociatedObject.SizeChanged -= OnSizeChanged;
+        _hasInitialized = false;
     }
 
     private static void OnBreakpointsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -109,9 +111,15 @@ internal sealed partial class AdaptiveLayoutBreakpointsBehavior : Behavior<Contr
             }
         }
 
+        if (_hasInitialized && target == Current)
+        {
+            return;
+        }
+
         if (VisualStateManager.GoToState(AssociatedObject, $"Level{target}", true))
         {
             Current = target;
+            _hasInitialized = true;
         }
     }
 }

@@ -41,13 +41,6 @@ public sealed partial class PlayerControls : UserControl
 
     internal PlaybackSessionViewModel PlaybackSession { get; }
 
-    private static readonly double[] _playbackRates =
-    [
-        PlaybackSpeedControl.Speed025, PlaybackSpeedControl.Speed050, PlaybackSpeedControl.Speed075,
-        PlaybackSpeedControl.Speed100, PlaybackSpeedControl.Speed125, PlaybackSpeedControl.Speed150, PlaybackSpeedControl.Speed175,
-        PlaybackSpeedControl.Speed200, PlaybackSpeedControl.Speed400,
-    ];
-
     private Flyout? _castFlyout;
 
     public PlayerControls()
@@ -146,12 +139,15 @@ public sealed partial class PlayerControls : UserControl
         return isEnabled && count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private bool IsCustomPlaybackRateSelected(double currentRate)
+    private bool IsCustomPlaybackRate(double playbackRate)
     {
-        foreach (double rate in _playbackRates)
+        foreach (var item in PlaybackSpeedSubMenu.Items.OfType<RadioMenuFlyoutItem>())
         {
-            if (DoubleHelper.AreClose(currentRate, rate))
+            if (item.CommandParameter is double presetRate
+                && DoubleHelper.AreClose(playbackRate, presetRate))
+            {
                 return false;
+            }
         }
 
         return true;

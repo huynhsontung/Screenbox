@@ -21,13 +21,15 @@ public sealed class PlaybackControlService : IPlaybackControlService
 
     public bool CanNext(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
     {
+        if (session.Items.Count == 0 || session.CurrentIndex < 0) return false;
+
         // With list repeat, we can always go next if there are items
-        if (repeatMode == MediaPlaybackAutoRepeatMode.List && session.Items.Count > 0) return true;
+        if (repeatMode == MediaPlaybackAutoRepeatMode.List) return true;
 
         // With a single item, we can only go next if there is a neighboring file
         if (session.Items.Count == 1 && session.NeighboringFilesQuery is not null) return true;
 
-        return session.CurrentIndex >= 0 && session.CurrentIndex < session.Items.Count - 1;
+        return session.CurrentIndex < session.Items.Count - 1;
     }
 
     public bool CanPrevious(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)

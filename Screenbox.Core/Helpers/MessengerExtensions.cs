@@ -84,6 +84,7 @@ public static class MessengerExtensions
         {
             queue.Items.Insert(Math.Min(queue.CurrentIndex + 1, queue.Items.Count), new QueueItemViewModel(media));
             queue.ShuffleBackup = null;
+            queue.NeighboringFilesQuery = null;
             messenger.Send(new SetQueueMessage(queue, false));
         }
     }
@@ -116,6 +117,7 @@ public static class MessengerExtensions
             }
 
             queue.ShuffleBackup = null;
+            queue.NeighboringFilesQuery = null;
             messenger.Send(new SetQueueMessage(queue, false));
         }
     }
@@ -132,6 +134,7 @@ public static class MessengerExtensions
         {
             queue.Items.Add(new QueueItemViewModel(media));
             queue.ShuffleBackup = null;
+            queue.NeighboringFilesQuery = null;
             messenger.Send(new SetQueueMessage(queue, false));
         }
     }
@@ -162,6 +165,7 @@ public static class MessengerExtensions
             }
 
             queue.ShuffleBackup = null;
+            queue.NeighboringFilesQuery = null;
             messenger.Send(new SetQueueMessage(queue, false));
         }
     }

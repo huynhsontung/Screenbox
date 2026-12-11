@@ -7,13 +7,17 @@ namespace Screenbox.Core.Services;
 
 /// <summary>
 /// Manages the application's SQLite database.
-/// The database acts as a quick cache layer; data loss is handled gracefully by recreating the database.
+/// Cache tables (<c>library_folders</c>, <c>media_records</c>, <c>playback_progress</c>, and <c>recent_entries</c>)
+/// are rebuildable, whereas <c>playlists</c> and <c>playlist_items</c> store durable user data preserved across
+/// schema upgrades and salvaged when recovering from database corruption.
 /// </summary>
 public interface IDatabaseService
 {
     /// <summary>
-    /// Initializes the database, creating it if necessary and applying the schema.
-    /// If corruption is detected, the database file is deleted and recreated from scratch.
+    /// Initializes the database, creating it if necessary, rebuilding cache tables on schema drift,
+    /// and running non-destructive migrations for durable playlist tables.
+    /// If database corruption is detected, attempts to salvage playlists, quarantines the corrupt file,
+    /// and recreates the database.
     /// </summary>
     Task InitializeAsync();
 

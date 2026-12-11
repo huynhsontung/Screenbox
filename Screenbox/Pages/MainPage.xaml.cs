@@ -8,7 +8,10 @@ using Screenbox.Core;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
+using Screenbox.Helpers;
+using Screenbox.UI.Input;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics.Display;
 using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -38,6 +41,7 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private readonly Dictionary<string, Type> _pages;
     private readonly ILogger<MainPage> _logger;
+    private readonly DispatcherQueue _dispatcherQueue;
 
     public MainPage()
     {
@@ -55,6 +59,7 @@ public sealed partial class MainPage : Page, IContentFrame
         };
 
         _logger = DefaultLogging.CreateLogger<MainPage>();
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<MainPageViewModel>();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ContentFrame.Navigating += ContentFrame_Navigating;
@@ -74,7 +79,11 @@ public sealed partial class MainPage : Page, IContentFrame
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
-        ViewModel.ProcessGamepadKeyDown(e.Key);
+        if (XboxHelper.IsGamepadNavigationInput(e.Key))
+        {
+            ViewModel.HandleGamepadKey(e.Key);
+        }
+
         base.OnKeyDown(e);
     }
 
@@ -94,6 +103,24 @@ public sealed partial class MainPage : Page, IContentFrame
         Window.Current.Dispatcher.AcceleratorKeyActivated += CoreDispatcher_AcceleratorKeyActivated;
         SystemNavigationManager.GetForCurrentView().BackRequested += System_BackRequested;
         Window.Current.CoreWindow.PointerPressed += CoreWindow_PointerPressed;
+        Window.Current.SizeChanged += Window_SizeChanged;
+
+        var bounds = Window.Current.Bounds;
+        LayoutDiagnostics.UpdateWindowSize(bounds.Width, bounds.Height);
+        LayoutDiagnostics.UpdatePlayerVisible(ViewModel.PlayerVisible);
+        LayoutDiagnostics.UpdateNavDisplayMode(NavView.DisplayMode.ToString());
+
+        try
+        {
+            DisplayInformation displayInformation = DisplayInformation.GetForCurrentView();
+            LayoutDiagnostics.UpdateDisplayInfo(displayInformation);
+            displayInformation.DpiChanged += DisplayInformation_DpiChanged;
+        }
+        catch
+        {
+            // DisplayInformation may be unavailable in non-standard views
+        }
+
         ViewModel.NavigationViewDisplayMode = (Windows.UI.Xaml.Controls.NavigationViewDisplayMode)NavView.DisplayMode;
 
         if (!ViewModel.PlayerVisible)
@@ -105,22 +132,43 @@ public sealed partial class MainPage : Page, IContentFrame
         }
     }
 
+    private static void Window_SizeChanged(object sender, WindowSizeChangedEventArgs e)
+    {
+        LayoutDiagnostics.UpdateWindowSize(e.Size.Width, e.Size.Height);
+    }
+
+    private static void DisplayInformation_DpiChanged(DisplayInformation sender, object args)
+    {
+        LayoutDiagnostics.UpdateDisplayInfo(sender);
+    }
+
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ViewModel.PlayerVisible))
         {
+            LayoutDiagnostics.UpdatePlayerVisible(ViewModel.PlayerVisible);
+            UpdateNavigationViewState(NavView.DisplayMode, NavView.IsPaneOpen);
+
             if (!ViewModel.PlayerVisible)
             {
                 AppTitleBar.RefreshDragRegion();
                 if (ContentFrame.Content is null)
                 {
-                    NavView.SelectedItem = NavView.MenuItems[0];
-                    NavView_Navigate("home");
                     _ = ViewModel.FetchLibraries();
+                    // Defer initial Home navigation and NavView selection until after the current
+                    // PlayerVisible transition settles so AnimateSelectionChanged doesn't
+                    // run while NavigationView is still leaving the Hidden visual state.
+                    _dispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (!ViewModel.PlayerVisible && ContentFrame.Content is null)
+                        {
+                            NavView.SelectedItem = NavView.MenuItems[0];
+                            NavView_Navigate("home");
+                        }
+                    });
                 }
             }
 
-            UpdateNavigationViewState(NavView.DisplayMode, NavView.IsPaneOpen);
             AppTitleBar.RefreshCaptionButtonColors(); // We invoke it as late as possible to ensure the title bar is visible.
         }
     }
@@ -128,9 +176,11 @@ public sealed partial class MainPage : Page, IContentFrame
     [DynamicWindowsRuntimeCast(typeof(Frame))]
     private void ContentFrame_Navigating(object sender, NavigatingCancelEventArgs e)
     {
+        string toPage = e.SourcePageType?.Name ?? string.Empty;
+        LayoutDiagnostics.UpdateCurrentPage(toPage);
         _logger.LogInformation("Navigation requested from {FromPage} to {ToPage} with mode {NavigationMode}.",
             ((Frame)sender).CurrentSourcePageType?.Name ?? string.Empty,
-            e.SourcePageType?.Name ?? string.Empty,
+            toPage,
             e.NavigationMode);
     }
 
@@ -256,6 +306,7 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private void NavView_OnDisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
     {
+        LayoutDiagnostics.UpdateNavDisplayMode(args.DisplayMode.ToString());
         UpdateNavigationViewState(args.DisplayMode, NavView.IsPaneOpen);
         ViewModel.NavigationViewDisplayMode = (Windows.UI.Xaml.Controls.NavigationViewDisplayMode)args.DisplayMode;
     }
