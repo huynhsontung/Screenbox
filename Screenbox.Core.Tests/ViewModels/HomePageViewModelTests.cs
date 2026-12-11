@@ -644,6 +644,7 @@ public sealed class HomePageViewModelTests
             await Assert.That(receivedMessage).IsNotNull();
             await Assert.That(receivedMessage!.Existing).IsTrue();
             await Assert.That(receivedMessage.Value).IsSameReferenceAs(queuedTarget);
+            await Assert.That(receivedMessage.QueueItem).IsSameReferenceAs(existingQueue.Items[1]);
         }
         finally
         {
@@ -656,6 +657,53 @@ public sealed class HomePageViewModelTests
                 // Best-effort temp file cleanup
             }
         }
+    }
+
+    [Test]
+    public async Task PlayCommand_WhenRecentFileInBothAlbumAndStandaloneSlots_TargetsStandaloneQueueItem()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new DummyCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new FilesService(NullLogger<FilesService>.Instance);
+        var libraryContext = new LibraryContext();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { EnqueueAllFilesInFolder = true };
+        var queueService = new StubQueueService();
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        var album = new AlbumViewModel("Album A", "Artist A", messenger);
+        var albumOrigin = QueueOrigin.ForAlbum(album);
+        var sharedSong = CreateDummyMedia("Shared Song");
+        var otherSong = CreateDummyMedia("Other Song");
+        var albumSlot = new QueueItemViewModel(sharedSong, albumOrigin);
+        var otherSlot = new QueueItemViewModel(otherSong, albumOrigin);
+        var standaloneSlot = new QueueItemViewModel(sharedSong);
+        var recentItem = new RecentMediaItemViewModel(sharedSong, messenger);
+
+        var mixedQueue = new QueueSession(1, new[] { albumSlot, otherSlot, standaloneSlot });
+        messenger.Register<QueueRequestMessage>(this, (_, msg) => msg.Reply(mixedQueue));
+
+        PlayMediaMessage? receivedMessage = null;
+        messenger.Register<PlayMediaMessage>(this, (_, msg) => receivedMessage = msg);
+
+        await vm.PlayCommand.ExecuteAsync(recentItem);
+
+        await Assert.That(queueService.CreatedQueueRequests).IsEmpty();
+        await Assert.That(receivedMessage).IsNotNull();
+        await Assert.That(receivedMessage!.Existing).IsTrue();
+        await Assert.That(receivedMessage.QueueItem).IsSameReferenceAs(standaloneSlot);
+        await Assert.That(receivedMessage.QueueItem).IsNotSameReferenceAs(albumSlot);
     }
 
     [Test]

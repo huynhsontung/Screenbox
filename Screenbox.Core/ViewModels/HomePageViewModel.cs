@@ -143,9 +143,9 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
                 {
                     Messenger.Send(new TogglePlayPauseMessage(false));
                 }
-                else if (TryFindInExistingIndividualQueue(mediaItem.Media) is { } existingMedia)
+                else if (TryFindInExistingIndividualQueue(mediaItem.Media) is { } existingItem)
                 {
-                    Messenger.Send(new PlayMediaMessage(existingMedia, existing: true));
+                    Messenger.Send(new PlayMediaMessage(existingItem));
                 }
                 else if (_generalSettings.EnqueueAllFilesInFolder &&
                          mediaItem.Media.Source is IFileMediaSource fileSource &&
@@ -310,7 +310,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         }
     }
 
-    private MediaViewModel? TryFindInExistingIndividualQueue(MediaViewModel media)
+    private QueueItemViewModel? TryFindInExistingIndividualQueue(MediaViewModel media)
     {
         var request = Messenger.Send(new QueueRequestMessage());
         if (!request.HasReceivedResponse || request.Response.Items.Count <= 1) return null;
@@ -327,7 +327,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
                      normalizedLocation,
                      StringComparison.Ordinal)))
             {
-                return item.Media;
+                return item;
             }
         }
 
