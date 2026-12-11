@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -425,6 +426,28 @@ public sealed partial class PlayQueueCoordinatorTests
         context.ShuffleMode = false;
         await Assert.That(canNavigateChangedCount).IsGreaterThan(0);
         await Assert.That(coordinator.CanNext()).IsFalse();
+    }
+
+    [Test]
+    public async Task SetQueue_WithLargeQueue_EmitsSingleResetNotification()
+    {
+        var (_, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
+        using var _ = smtc;
+
+        var items = new List<MediaViewModel>(250);
+        for (int i = 0; i < 250; i++)
+        {
+            items.Add(CreateDummyMedia($"track{i}"));
+        }
+
+        var collectionEvents = new List<NotifyCollectionChangedEventArgs>();
+        context.Items.CollectionChanged += (_, e) => collectionEvents.Add(e);
+
+        messenger.Send(new SetQueueMessage(new QueueSession(0, items), shouldPlay: false));
+
+        await Assert.That(context.Items.Count).IsEqualTo(250);
+        await Assert.That(collectionEvents.Count).IsEqualTo(1);
+        await Assert.That(collectionEvents[0].Action).IsEqualTo(NotifyCollectionChangedAction.Reset);
     }
 
     private sealed partial class StubPlaybackItem : IPlaybackItem
