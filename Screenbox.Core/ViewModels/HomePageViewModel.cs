@@ -12,6 +12,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -141,6 +142,12 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
                 if (mediaItem.IsMediaActive)
                 {
                     Messenger.Send(new TogglePlayPauseMessage(false));
+                }
+                else if (_generalSettings.EnqueueAllFilesInFolder &&
+                         mediaItem.Media.Source is IFileMediaSource fileSource &&
+                         await _filesService.ResolveFileAsync(fileSource) is { } file)
+                {
+                    await Messenger.PlayFilesAsync(new IStorageItem[] { file }, _queueService, true);
                 }
                 else
                 {

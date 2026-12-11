@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,6 +16,9 @@ using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
+using Windows.Media;
+using Windows.Storage;
+using Windows.Storage.Search;
 using Windows.UI.Xaml.Data;
 
 namespace Screenbox.Core.Tests.ViewModels;
@@ -433,5 +440,213 @@ public sealed class HomePageViewModelTests
         await Assert.That(sentQueue.Items[0].Origin).IsEqualTo(QueueOrigin.ForAlbum(album));
         await Assert.That(sentQueue.Items[1].Media).IsSameReferenceAs(singleTrack);
         await Assert.That(sentQueue.Items[1].Origin).IsNull();
+    }
+
+    [Test]
+    [NotInParallel("PlayFilesAsync")]
+    public async Task PlayCommand_WhenRecentFileResolvableAndEnqueueEnabled_RoutesThroughPlayFilesAndExpandsNeighbors()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new DummyCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new FilesService(NullLogger<FilesService>.Instance);
+        var libraryContext = new LibraryContext();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { EnqueueAllFilesInFolder = true };
+        var queueService = new StubQueueService();
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        string tempFilePath = Path.GetTempFileName();
+        try
+        {
+            var media = new MediaViewModel(new FileMediaSource(tempFilePath));
+            var neighbor = CreateDummyMedia("Episode 2");
+            var recentItem = new RecentMediaItemViewModel(media, messenger);
+
+            var initialSession = new QueueSession(media)
+            {
+                NeighboringFilesQuery = Unsafe.As<StorageFileQueryResult>(
+                    RuntimeHelpers.GetUninitializedObject(typeof(StorageFileQueryResult)))
+            };
+            var expandedSession = new QueueSession(media, new[] { media, neighbor });
+            queueService.QueueToReturn = initialSession;
+            queueService.ExpandedQueueToReturn = expandedSession;
+
+            var sentQueues = new List<SetQueueMessage>();
+            messenger.Register<SetQueueMessage>(this, (_, msg) => sentQueues.Add(msg));
+            messenger.Register<QueueRequestMessage>(this, (_, msg) => msg.Reply(initialSession));
+
+            await vm.PlayCommand.ExecuteAsync(recentItem);
+
+            await Assert.That(queueService.CreatedQueueRequests.Count).IsEqualTo(1);
+            await Assert.That(queueService.CreatedQueueRequests[0].Count).IsEqualTo(1);
+            await Assert.That(queueService.CreatedQueueRequests[0][0].Path).IsEqualTo(tempFilePath);
+            await Assert.That(queueService.AddNeighboringFilesCallCount).IsEqualTo(1);
+            await Assert.That(sentQueues.Count).IsEqualTo(2);
+            await Assert.That(sentQueues[0].ShouldPlay).IsTrue();
+            await Assert.That(sentQueues[1].ShouldPlay).IsFalse();
+            await Assert.That(sentQueues[1].Value.Items.Count).IsEqualTo(2);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(tempFilePath);
+            }
+            catch
+            {
+                // Best-effort temp file cleanup
+            }
+        }
+    }
+
+    [Test]
+    public async Task PlayCommand_WhenRecentFileAndEnqueueDisabled_SendsPlayMediaMessageDirectly()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new DummyCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new FilesService(NullLogger<FilesService>.Instance);
+        var libraryContext = new LibraryContext();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { EnqueueAllFilesInFolder = false };
+        var queueService = new StubQueueService();
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        string tempFilePath = Path.GetTempFileName();
+        try
+        {
+            var media = new MediaViewModel(new FileMediaSource(tempFilePath));
+            var recentItem = new RecentMediaItemViewModel(media, messenger);
+
+            PlayMediaMessage? receivedMessage = null;
+            messenger.Register<PlayMediaMessage>(this, (_, msg) => receivedMessage = msg);
+
+            await vm.PlayCommand.ExecuteAsync(recentItem);
+
+            await Assert.That(queueService.CreatedQueueRequests).IsEmpty();
+            await Assert.That(queueService.AddNeighboringFilesCallCount).IsEqualTo(0);
+            await Assert.That(receivedMessage).IsNotNull();
+            await Assert.That(receivedMessage!.Value).IsSameReferenceAs(media);
+            await Assert.That(receivedMessage.Existing).IsFalse();
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(tempFilePath);
+            }
+            catch
+            {
+                // Best-effort temp file cleanup
+            }
+        }
+    }
+
+    [Test]
+    public async Task PlayCommand_WhenRecentFileUnresolvable_FallsBackToPlayMediaMessage()
+    {
+        var messenger = new StrongReferenceMessenger();
+        var recentContext = new RecentContext(messenger);
+        var coordinator = new DummyCoordinator();
+        var selection = new SelectionViewModel();
+        var filesService = new FilesService(NullLogger<FilesService>.Instance);
+        var libraryContext = new LibraryContext();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage()) { EnqueueAllFilesInFolder = true };
+        var queueService = new StubQueueService();
+
+        var vm = new HomePageViewModel(
+            recentContext,
+            coordinator,
+            selection,
+            mediaFactory,
+            filesService,
+            generalSettings,
+            queueService,
+            messenger);
+
+        var media = new MediaViewModel(new FileMediaSource(@"C:\nonexistent_screenbox_test_dir\missing_video.mp4"));
+        var recentItem = new RecentMediaItemViewModel(media, messenger);
+
+        PlayMediaMessage? receivedMessage = null;
+        messenger.Register<PlayMediaMessage>(this, (_, msg) => receivedMessage = msg);
+
+        await vm.PlayCommand.ExecuteAsync(recentItem);
+
+        await Assert.That(queueService.CreatedQueueRequests).IsEmpty();
+        await Assert.That(receivedMessage).IsNotNull();
+        await Assert.That(receivedMessage!.Value).IsSameReferenceAs(media);
+        await Assert.That(receivedMessage.Existing).IsFalse();
+    }
+
+    private sealed class StubQueueService : IQueueService
+    {
+        public List<IReadOnlyList<IStorageItem>> CreatedQueueRequests { get; } = [];
+        public int AddNeighboringFilesCallCount { get; private set; }
+        public QueueSession? QueueToReturn { get; set; }
+        public QueueSession? ExpandedQueueToReturn { get; set; }
+
+        public Task<QueueSession?> TryCreateQueueAsync(
+            IReadOnlyList<IStorageItem> storageItems,
+            StorageFileQueryResult? neighboringFilesQuery = null,
+            CancellationToken cancellationToken = default)
+        {
+            CreatedQueueRequests.Add(storageItems);
+            return Task.FromResult(QueueToReturn);
+        }
+
+        public Task<QueueSession?> TryParseQueueAsync(
+            IReadOnlyList<IStorageItem> storageItems,
+            StorageFile? playNext = null,
+            bool expandPlaylists = true,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<QueueSession?>(null);
+
+        public Task<QueueSession> ParseQueueAsync(MediaViewModel media, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new QueueSession(media));
+
+        public Task<QueueSession> ParseQueueAsync(StorageFile file, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new QueueSession());
+
+        public Task<QueueSession> ParseQueueAsync(Uri uri, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new QueueSession());
+
+        public Task<QueueSession?> TryResolveCollectionQueueAsync(
+            string sourcePath,
+            string? token = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<QueueSession?>(null);
+
+        public Task<QueueSession> AddNeighboringFilesAsync(QueueSession session, CancellationToken cancellationToken = default)
+        {
+            AddNeighboringFilesCallCount++;
+            return Task.FromResult(ExpandedQueueToReturn ?? session);
+        }
+
+        public QueueSession Shuffle(QueueSession session, int? preserveIndex = null) => session;
+        public QueueSession RestoreFromShuffle(QueueSession session) => session;
+        public void UpdateShuffleBackup(QueueSession session, NotifyCollectionChangedEventArgs e) { }
+        public IReadOnlyList<int> GetMediaBufferIndices(int currentIndex, int queueCount, MediaPlaybackAutoRepeatMode repeatMode, int bufferSize = 5) => [];
     }
 }
