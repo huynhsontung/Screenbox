@@ -1,0 +1,489 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="KEYBOARD_ACCELERATOR_TEXT_JOIN" xml:space="preserve">
+    <value>+</value>
+  </data>
+  <data name="TEXT_VK_NONE" xml:space="preserve">
+    <value>KeinWert</value>
+  </data>
+  <data name="TEXT_VK_LEFTBUTTON" xml:space="preserve">
+    <value>LinksTaste</value>
+  </data>
+  <data name="TEXT_VK_RIGHTBUTTON" xml:space="preserve">
+    <value>RechtsTaste</value>
+  </data>
+  <data name="TEXT_VK_CANCEL" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="TEXT_VK_MIDDLEBUTTON" xml:space="preserve">
+    <value>MittlereTaste</value>
+  </data>
+  <data name="TEXT_VK_XBUTTON1" xml:space="preserve">
+    <value>XButton1</value>
+  </data>
+  <data name="TEXT_VK_XBUTTON2" xml:space="preserve">
+    <value>XButton2</value>
+  </data>
+  <data name="TEXT_VK_BACK" xml:space="preserve">
+    <value>Zurück</value>
+  </data>
+  <data name="TEXT_VK_TAB" xml:space="preserve">
+    <value>Tab</value>
+  </data>
+  <data name="TEXT_VK_CLEAR" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="TEXT_VK_ENTER" xml:space="preserve">
+    <value>Eingabe</value>
+  </data>
+  <data name="TEXT_VK_SHIFT" xml:space="preserve">
+    <value>Umschalt</value>
+  </data>
+  <data name="TEXT_VK_CONTROL" xml:space="preserve">
+    <value>Strg</value>
+  </data>
+  <data name="TEXT_VK_MENU" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="TEXT_VK_PAUSE" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="TEXT_VK_CAPITALLOCK" xml:space="preserve">
+    <value>Feststellen</value>
+  </data>
+  <data name="TEXT_VK_HANGUL" xml:space="preserve">
+    <value>Hangul</value>
+  </data>
+  <data name="TEXT_VK_JUNJA" xml:space="preserve">
+    <value>Junja</value>
+  </data>
+  <data name="TEXT_VK_FINAL" xml:space="preserve">
+    <value>Abschluss</value>
+  </data>
+  <data name="TEXT_VK_HANJA" xml:space="preserve">
+    <value>Hanja</value>
+  </data>
+  <data name="TEXT_VK_ESCAPE" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="TEXT_VK_CONVERT" xml:space="preserve">
+    <value>Konvertieren</value>
+  </data>
+  <data name="TEXT_VK_NONCONVERT" xml:space="preserve">
+    <value>NichtKonvertieren</value>
+  </data>
+  <data name="TEXT_VK_ACCEPT" xml:space="preserve">
+    <value>Akzeptieren</value>
+  </data>
+  <data name="TEXT_VK_MODECHANGE" xml:space="preserve">
+    <value>ModusÄndern</value>
+  </data>
+  <data name="TEXT_VK_SPACE" xml:space="preserve">
+    <value>Leertaste</value>
+  </data>
+  <data name="TEXT_VK_PAGEUP" xml:space="preserve">
+    <value>SeiteNachOben</value>
+  </data>
+  <data name="TEXT_VK_PAGEDOWN" xml:space="preserve">
+    <value>SeiteNachUnten</value>
+  </data>
+  <data name="TEXT_VK_END" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="TEXT_VK_HOME" xml:space="preserve">
+    <value>Startseite</value>
+  </data>
+  <data name="TEXT_VK_LEFT" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="TEXT_VK_UP" xml:space="preserve">
+    <value>Oben</value>
+  </data>
+  <data name="TEXT_VK_RIGHT" xml:space="preserve">
+    <value>Rechts</value>
+  </data>
+  <data name="TEXT_VK_DOWN" xml:space="preserve">
+    <value>Unten</value>
+  </data>
+  <data name="TEXT_VK_SELECT" xml:space="preserve">
+    <value>Auswählen</value>
+  </data>
+  <data name="TEXT_VK_PRINT" xml:space="preserve">
+    <value>Drucken</value>
+  </data>
+  <data name="TEXT_VK_EXECUTE" xml:space="preserve">
+    <value>Ausführen</value>
+  </data>
+  <data name="TEXT_VK_SNAPSHOT" xml:space="preserve">
+    <value>Momentaufnahme</value>
+  </data>
+  <data name="TEXT_VK_INSERT" xml:space="preserve">
+    <value>Einfügen</value>
+  </data>
+  <data name="TEXT_VK_DELETE" xml:space="preserve">
+    <value>Entf</value>
+  </data>
+  <data name="TEXT_VK_HELP" xml:space="preserve">
+    <value>Hilfe</value>
+  </data>
+  <data name="TEXT_VK_NUMBER0" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="TEXT_VK_NUMBER1" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="TEXT_VK_NUMBER2" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="TEXT_VK_NUMBER3" xml:space="preserve">
+    <value>3</value>
+  </data>
+  <data name="TEXT_VK_NUMBER4" xml:space="preserve">
+    <value>4</value>
+  </data>
+  <data name="TEXT_VK_NUMBER5" xml:space="preserve">
+    <value>5</value>
+  </data>
+  <data name="TEXT_VK_NUMBER6" xml:space="preserve">
+    <value>6</value>
+  </data>
+  <data name="TEXT_VK_NUMBER7" xml:space="preserve">
+    <value>7</value>
+  </data>
+  <data name="TEXT_VK_NUMBER8" xml:space="preserve">
+    <value>8</value>
+  </data>
+  <data name="TEXT_VK_NUMBER9" xml:space="preserve">
+    <value>9</value>
+  </data>
+  <data name="TEXT_VK_A" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="TEXT_VK_B" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="TEXT_VK_C" xml:space="preserve">
+    <value>C</value>
+  </data>
+  <data name="TEXT_VK_D" xml:space="preserve">
+    <value>D</value>
+  </data>
+  <data name="TEXT_VK_E" xml:space="preserve">
+    <value>E</value>
+  </data>
+  <data name="TEXT_VK_F" xml:space="preserve">
+    <value>F</value>
+  </data>
+  <data name="TEXT_VK_G" xml:space="preserve">
+    <value>G</value>
+  </data>
+  <data name="TEXT_VK_H" xml:space="preserve">
+    <value>H</value>
+  </data>
+  <data name="TEXT_VK_I" xml:space="preserve">
+    <value>I</value>
+  </data>
+  <data name="TEXT_VK_J" xml:space="preserve">
+    <value>J</value>
+  </data>
+  <data name="TEXT_VK_K" xml:space="preserve">
+    <value>K</value>
+  </data>
+  <data name="TEXT_VK_L" xml:space="preserve">
+    <value>L</value>
+  </data>
+  <data name="TEXT_VK_M" xml:space="preserve">
+    <value>M</value>
+  </data>
+  <data name="TEXT_VK_N" xml:space="preserve">
+    <value>N</value>
+  </data>
+  <data name="TEXT_VK_O" xml:space="preserve">
+    <value>O</value>
+  </data>
+  <data name="TEXT_VK_P" xml:space="preserve">
+    <value>P</value>
+  </data>
+  <data name="TEXT_VK_Q" xml:space="preserve">
+    <value>Q</value>
+  </data>
+  <data name="TEXT_VK_R" xml:space="preserve">
+    <value>R</value>
+  </data>
+  <data name="TEXT_VK_S" xml:space="preserve">
+    <value>S</value>
+  </data>
+  <data name="TEXT_VK_T" xml:space="preserve">
+    <value>T</value>
+  </data>
+  <data name="TEXT_VK_U" xml:space="preserve">
+    <value>U</value>
+  </data>
+  <data name="TEXT_VK_V" xml:space="preserve">
+    <value>V</value>
+  </data>
+  <data name="TEXT_VK_W" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="TEXT_VK_X" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="TEXT_VK_Y" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="TEXT_VK_Z" xml:space="preserve">
+    <value>Z</value>
+  </data>
+  <data name="TEXT_VK_WINDOWS" xml:space="preserve">
+    <value>Windows</value>
+  </data>
+  <data name="TEXT_VK_APPLICATION" xml:space="preserve">
+    <value>Anwendung</value>
+  </data>
+  <data name="TEXT_VK_SLEEP" xml:space="preserve">
+    <value>Standby</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD0" xml:space="preserve">
+    <value>Num 0</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD1" xml:space="preserve">
+    <value>Num 1</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD2" xml:space="preserve">
+    <value>Num 2</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD3" xml:space="preserve">
+    <value>Num 3</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD4" xml:space="preserve">
+    <value>Num 4</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD5" xml:space="preserve">
+    <value>Num 5</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD6" xml:space="preserve">
+    <value>Num 6</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD7" xml:space="preserve">
+    <value>Num 7</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD8" xml:space="preserve">
+    <value>Num 8</value>
+  </data>
+  <data name="TEXT_VK_NUMBERPAD9" xml:space="preserve">
+    <value>Num 9</value>
+  </data>
+  <data name="TEXT_VK_MULTIPLY" xml:space="preserve">
+    <value>*</value>
+  </data>
+  <data name="TEXT_VK_ADD" xml:space="preserve">
+    <value>+</value>
+  </data>
+  <data name="TEXT_VK_SEPARATOR" xml:space="preserve">
+    <value>Trennzeichen</value>
+  </data>
+  <data name="TEXT_VK_SUBTRACT" xml:space="preserve">
+    <value>-</value>
+  </data>
+  <data name="TEXT_VK_DECIMAL" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="TEXT_VK_DIVIDE" xml:space="preserve">
+    <value>/</value>
+  </data>
+  <data name="TEXT_VK_F1" xml:space="preserve">
+    <value>F1</value>
+  </data>
+  <data name="TEXT_VK_F2" xml:space="preserve">
+    <value>F2</value>
+  </data>
+  <data name="TEXT_VK_F3" xml:space="preserve">
+    <value>F3</value>
+  </data>
+  <data name="TEXT_VK_F4" xml:space="preserve">
+    <value>F4</value>
+  </data>
+  <data name="TEXT_VK_F5" xml:space="preserve">
+    <value>F5</value>
+  </data>
+  <data name="TEXT_VK_F6" xml:space="preserve">
+    <value>F6</value>
+  </data>
+  <data name="TEXT_VK_F7" xml:space="preserve">
+    <value>F7</value>
+  </data>
+  <data name="TEXT_VK_F8" xml:space="preserve">
+    <value>F8</value>
+  </data>
+  <data name="TEXT_VK_F9" xml:space="preserve">
+    <value>F9</value>
+  </data>
+  <data name="TEXT_VK_F10" xml:space="preserve">
+    <value>F10</value>
+  </data>
+  <data name="TEXT_VK_F11" xml:space="preserve">
+    <value>F11</value>
+  </data>
+  <data name="TEXT_VK_F12" xml:space="preserve">
+    <value>F12</value>
+  </data>
+  <data name="TEXT_VK_F13" xml:space="preserve">
+    <value>F13</value>
+  </data>
+  <data name="TEXT_VK_F14" xml:space="preserve">
+    <value>F14</value>
+  </data>
+  <data name="TEXT_VK_F15" xml:space="preserve">
+    <value>F15</value>
+  </data>
+  <data name="TEXT_VK_F16" xml:space="preserve">
+    <value>F16</value>
+  </data>
+  <data name="TEXT_VK_F17" xml:space="preserve">
+    <value>F17</value>
+  </data>
+  <data name="TEXT_VK_F18" xml:space="preserve">
+    <value>F18</value>
+  </data>
+  <data name="TEXT_VK_F19" xml:space="preserve">
+    <value>F19</value>
+  </data>
+  <data name="TEXT_VK_F20" xml:space="preserve">
+    <value>F20</value>
+  </data>
+  <data name="TEXT_VK_F21" xml:space="preserve">
+    <value>F21</value>
+  </data>
+  <data name="TEXT_VK_F22" xml:space="preserve">
+    <value>F22</value>
+  </data>
+  <data name="TEXT_VK_F23" xml:space="preserve">
+    <value>F23</value>
+  </data>
+  <data name="TEXT_VK_F24" xml:space="preserve">
+    <value>F24</value>
+  </data>
+  <data name="TEXT_VK_NUMBERKEYLOCK" xml:space="preserve">
+    <value>NumSchloss</value>
+  </data>
+  <data name="TEXT_VK_SCROLL" xml:space="preserve">
+    <value>Rollen</value>
+  </data>
+</root>

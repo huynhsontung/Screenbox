@@ -1,5 +1,6 @@
 using System.Globalization;
 using Screenbox.Helpers;
+using Screenbox.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -77,7 +78,7 @@ public sealed partial class AcceleratorService
                     var keyboardAccelerator = keyboardAccelerators[0];
                     if (keyboardAccelerator.IsEnabled)
                     {
-                        string keyboardAcceleratorText = keyboardAccelerator.ToDisplayName();
+                        string keyboardAcceleratorText = Screenbox.UI.KeyboardAcceleratorHelper.ToDisplayName(keyboardAccelerator);
                         if (!string.IsNullOrEmpty(keyboardAcceleratorText))
                         {
                             // For Hebrew, we enclose the accelerator text in left-to-right (LTR) embedding marks
