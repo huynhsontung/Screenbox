@@ -21,7 +21,9 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
     IRecipient<PropertyChangedMessage<MusicLibrary>>
 {
-    public ObservableCollection<ObservableAlbumGroup> GroupedAlbums { get; } = [];
+    private readonly BulkObservableCollection<ObservableAlbumGroup> _groupedAlbums = new();
+
+    public ObservableCollection<ObservableAlbumGroup> GroupedAlbums => _groupedAlbums;
 
     [ObservableProperty]
     public partial AlbumSortOrder SortBy { get; set; } = AlbumSortOrder.Title;
@@ -85,16 +87,12 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
         {
             // Only sync when the number of items is low enough
             // Sync on too many items can cause UI hang
-            GroupedAlbums.SyncObservableGroups(groups, (key, items)
+            _groupedAlbums.SyncObservableGroups(groups, (key, items)
                 => items as ObservableAlbumGroup ?? new ObservableAlbumGroup(key, items));
         }
         else
         {
-            GroupedAlbums.Clear();
-            foreach (IGrouping<string, AlbumViewModel> group in groups)
-            {
-                GroupedAlbums.Add(new ObservableAlbumGroup(group));
-            }
+            _groupedAlbums.ReplaceAll(groups.Select(static group => new ObservableAlbumGroup(group)));
         }
 
         // Progressively update when it's still loading
@@ -236,11 +234,7 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
     private void UpdateGrouping()
     {
         var groups = GetCurrentGrouping(_libraryContext, SortBy);
-        GroupedAlbums.Clear();
-        foreach (IGrouping<string, AlbumViewModel> group in groups)
-        {
-            GroupedAlbums.Add(new ObservableAlbumGroup(group));
-        }
+        _groupedAlbums.ReplaceAll(groups.Select(static group => new ObservableAlbumGroup(group)));
     }
 
     [RelayCommand]

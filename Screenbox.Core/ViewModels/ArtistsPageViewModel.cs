@@ -16,7 +16,9 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class ArtistsPageViewModel : BaseMusicContentViewModel,
     IRecipient<PropertyChangedMessage<MusicLibrary>>
 {
-    public ObservableCollection<ObservableArtistGroup> GroupedArtists { get; } = [];
+    private readonly BulkObservableCollection<ObservableArtistGroup> _groupedArtists = new();
+
+    public ObservableCollection<ObservableArtistGroup> GroupedArtists => _groupedArtists;
 
     [ObservableProperty]
     public partial ArtistViewModel? ContextArtist { get; set; }
@@ -92,9 +94,6 @@ public sealed partial class ArtistsPageViewModel : BaseMusicContentViewModel,
 
     private void PopulateGroups()
     {
-        foreach (string key in MediaGroupingHelpers.CharacterGroupLabels)
-        {
-            GroupedArtists.Add(new ObservableArtistGroup(key));
-        }
+        _groupedArtists.ReplaceAll(MediaGroupingHelpers.CharacterGroupLabels.Select(static key => new ObservableArtistGroup(key)));
     }
 }
