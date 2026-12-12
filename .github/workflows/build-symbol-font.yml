@@ -37,7 +37,7 @@ jobs:
               -Path @(
                 (Join-Path $env:ProgramFiles 'FontForgeBuilds'),
                 (Join-Path $env:LocalAppData 'Programs'),
-                (Join-Path $env:LocalAppData 'Microsoft\WinGet\Links'),
+                (Join-Path $env:LocalAppData 'Microsoft\WinGet\Links')
               ) `
               -Filter fontforge.exe `
               -File `
