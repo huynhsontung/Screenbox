@@ -209,7 +209,6 @@
                     <ListView
                         x:Name="SongListView"
                         Padding="{StaticResource ContentPagePadding}"
-                        ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
                         IsItemClickEnabled="True"
                         ItemsSource="{x:Bind ViewModel.Songs, Mode=OneWay}"
                         SelectionMode="None"
