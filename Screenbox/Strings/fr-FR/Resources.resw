@@ -319,7 +319,7 @@
     <value>Genre inconnu</value>
   </data>
   <data name="AllGenres" xml:space="preserve">
-    <value>All genres</value>
+    <value>Tous les genres</value>
   </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Ajouter un dossier</value>
