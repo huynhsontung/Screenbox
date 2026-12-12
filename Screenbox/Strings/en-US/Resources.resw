@@ -1200,14 +1200,15 @@
   <data name="Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
-  <data name="VideoTransform" xml:space="preserve">
-    <value>Rotate &amp; flip</value>
+  <data name="RotateClockwise" xml:space="preserve">
+    <value>Rotate {0}° clockwise</value>
+    <comment>#Format["90"]</comment>
   </data>
   <data name="FlipHorizontal" xml:space="preserve">
-    <value>Flip horizontally</value>
+    <value>Flip horizontal</value>
   </data>
   <data name="FlipVertical" xml:space="preserve">
-    <value>Flip vertically</value>
+    <value>Flip vertical</value>
   </data>
   <data name="Reset" xml:space="preserve">
     <value>Reset</value>
