@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using Screenbox.Core.ViewModels;
 
 namespace Screenbox.Core.Models;
@@ -16,6 +18,8 @@ public sealed class MusicLibrary
         [],
         new AlbumViewModel(),
         new ArtistViewModel());
+
+    private Dictionary<string, MediaViewModel>? _songsByLocation;
 
     public MusicLibrary(
         IReadOnlyList<MediaViewModel> songs,
@@ -39,4 +43,29 @@ public sealed class MusicLibrary
     public IReadOnlyList<string> Genres { get; }
     public AlbumViewModel UnknownAlbum { get; }
     public ArtistViewModel UnknownArtist { get; }
+
+    /// <summary>
+    /// Finds the first song matching <paramref name="location"/> (case-insensitive) in O(1) amortized time.
+    /// </summary>
+    public MediaViewModel? FindSongByLocation(string location)
+    {
+        if (Songs.Count == 0)
+        {
+            return null;
+        }
+
+        Dictionary<string, MediaViewModel> lookup = Volatile.Read(ref _songsByLocation) ?? InitializeLocationLookup();
+        return lookup.TryGetValue(location, out MediaViewModel? media) ? media : null;
+    }
+
+    private Dictionary<string, MediaViewModel> InitializeLocationLookup()
+    {
+        var lookup = new Dictionary<string, MediaViewModel>(Songs.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (MediaViewModel song in Songs)
+        {
+            lookup.TryAdd(song.Location, song);
+        }
+
+        return Interlocked.CompareExchange(ref _songsByLocation, lookup, null) ?? lookup;
+    }
 }
