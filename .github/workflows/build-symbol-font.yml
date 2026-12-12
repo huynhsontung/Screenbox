@@ -20,7 +20,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     permissions:
       contents: read
     steps:
@@ -29,11 +29,30 @@ jobs:
 
       - name: Install FontForge
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes fontforge
+          winget install --id FontForge.FontForge --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+
+          $fontForge = Get-Command fontforge.exe -ErrorAction SilentlyContinue
+          if (-not $fontForge) {
+            $fontForgePath = Get-ChildItem `
+              -Path @(
+                (Join-Path $env:ProgramFiles 'FontForgeBuilds'),
+                (Join-Path $env:LocalAppData 'Programs'),
+                (Join-Path $env:LocalAppData 'Microsoft\WinGet\Links'),
+              ) `
+              -Filter fontforge.exe `
+              -File `
+              -Recurse `
+              -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+
+            if (-not $fontForgePath) {
+              throw 'Could not find FontForge executable.'
+            }
+
+            $fontForgeDirectory = Split-Path -Parent $fontForgePath
+            $fontForgeDirectory >> $env:GITHUB_PATH
+          }
 
       - name: Update font version
-        shell: pwsh
         env:
           FONT_VERSION: ${{ inputs.version }}
         run: |
@@ -45,7 +64,6 @@ jobs:
           }
 
       - name: Generate TrueType fonts
-        shell: pwsh
         run: ./scripts/Generate-Fonts.ps1
 
       - name: Upload Fluent symbol font
