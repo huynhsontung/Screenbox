@@ -1,0 +1,61 @@
+name: Build symbol fonts
+
+on:
+  push:
+    paths:
+      - 'assets/fonts/**'
+      - 'scripts/Generate-Fonts.ps1'
+      - '.github/workflows/build-symbol-font.yml'
+  pull_request:
+    paths:
+      - 'assets/fonts/**'
+      - 'scripts/Generate-Fonts.ps1'
+      - '.github/workflows/build-symbol-font.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Enter a version (e.g., 23.06, default: current year and month)'
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install FontForge
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fontforge
+
+      - name: Update font version
+        shell: pwsh
+        env:
+          FONT_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:FONT_VERSION) {
+            ./scripts/Update-FontVersion.ps1 -Version $env:FONT_VERSION
+          }
+          else {
+            ./scripts/Update-FontVersion.ps1
+          }
+
+      - name: Generate TrueType fonts
+        shell: pwsh
+        run: ./scripts/Generate-Fonts.ps1
+
+      - name: Upload Fluent symbol font
+        uses: actions/upload-artifact@v7
+        with:
+          path: assets/fonts/ScreenboxFluentIcons.ttf
+          archive: false
+
+      - name: Upload MDL2 symbol font
+        uses: actions/upload-artifact@v7
+        with:
+          path: assets/fonts/ScreenboxMDL2Assets.ttf
+          archive: false
