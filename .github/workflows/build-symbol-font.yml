@@ -4,12 +4,12 @@ on:
   push:
     paths:
       - 'assets/fonts/**'
-      - 'scripts/Generate-Fonts.ps1'
+      - 'scripts/Build-FontAssets.ps1'
       - '.github/workflows/build-symbol-font.yml'
   pull_request:
     paths:
       - 'assets/fonts/**'
-      - 'scripts/Generate-Fonts.ps1'
+      - 'scripts/Build-FontAssets.ps1'
       - '.github/workflows/build-symbol-font.yml'
   workflow_dispatch:
     inputs:
@@ -31,9 +31,8 @@ jobs:
         run: |
           winget install --id FontForge.FontForge --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
 
-          $fontForge = Get-Command fontforge.exe -ErrorAction SilentlyContinue
-          if (-not $fontForge) {
-            $fontForgePath = Get-ChildItem `
+          if (-not (Get-Command "fontforge.exe" -ErrorAction SilentlyContinue)) {
+            $fontForgePath = (Get-ChildItem `
               -Path @(
                 (Join-Path $env:ProgramFiles 'FontForgeBuilds'),
                 (Join-Path $env:LocalAppData 'Programs'),
@@ -41,15 +40,11 @@ jobs:
               ) `
               -Filter fontforge.exe `
               -File `
-              -Recurse `
-              -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+              -Recurse |
+              Select-Object -First 1
+            ).DirectoryName
 
-            if (-not $fontForgePath) {
-              throw 'Could not find FontForge executable.'
-            }
-
-            $fontForgeDirectory = Split-Path -Parent $fontForgePath
-            $fontForgeDirectory >> $env:GITHUB_PATH
+            $fontForgePath >> $env:GITHUB_PATH
           }
 
       - name: Update font version
@@ -64,7 +59,7 @@ jobs:
           }
 
       - name: Generate TrueType fonts
-        run: ./scripts/Generate-Fonts.ps1
+        run: ./scripts/Build-FontAssets.ps1
 
       - name: Upload Fluent symbol font
         uses: actions/upload-artifact@v7
