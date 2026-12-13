@@ -12,13 +12,14 @@ namespace Screenbox.Core.Tests.ViewModels;
 [NotInParallel("DefaultMessenger")]
 public sealed class SettingsPageViewModelTests
 {
-    private static (SettingsPageViewModel ViewModel, PlayerSettingsContext PlayerSettings, RecordingFilesService FilesService) CreateViewModel()
+    private static (SettingsPageViewModel ViewModel, PlayerSettingsContext PlayerSettings, RecordingFilesService FilesService) CreateViewModel(bool isXbox = false)
     {
         var storage = new MemorySettingsStorage();
+        var platformInfo = new StubPlatformInfoService(isXbox);
         var playerSettings = new PlayerSettingsContext(storage);
         var librarySettings = new LibrarySettingsContext(storage);
         var playbackSettings = new PlaybackSettingsContext(storage);
-        var generalSettings = new GeneralSettingsContext(storage, new StubPlatformInfoService());
+        var generalSettings = new GeneralSettingsContext(storage, platformInfo);
         var filesService = new RecordingFilesService();
         var vm = new SettingsPageViewModel(
             playerSettings,
@@ -26,6 +27,7 @@ public sealed class SettingsPageViewModelTests
             playbackSettings,
             generalSettings,
             filesService,
+            platformInfo,
             new LibraryContext(),
             new StubLibraryCoordinator(),
             new StubRecentMediaCoordinator(),
@@ -99,6 +101,31 @@ public sealed class SettingsPageViewModelTests
             await Assert.That(filesService.SetFrameCaptureFolderCalls).HasSingleItem();
             await Assert.That(playerSettings.FrameCaptureFolderToken).IsEqualTo("new-capture-token");
             await Assert.That(vm.FrameCaptureFolder).IsSameReferenceAs(folder);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+        }
+    }
+
+    [Test]
+    public async Task FrameCaptureCommands_OnXbox_NoOpWithZeroSystemPickerOrLauncherCalls()
+    {
+        (SettingsPageViewModel vm, PlayerSettingsContext playerSettings, RecordingFilesService filesService) = CreateViewModel(isXbox: true);
+        using var fixture = new TestDirectoryFixture();
+        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(fixture.DirectoryPath);
+        filesService.PickFolderResult = folder;
+        filesService.FrameCaptureFolderResult = folder;
+
+        try
+        {
+            await vm.ChangeFrameCaptureLocationCommand.ExecuteAsync(null);
+            await vm.OpenFrameCaptureFolderCommand.ExecuteAsync(null);
+
+            await Assert.That(filesService.PickFolderCount).IsEqualTo(0);
+            await Assert.That(filesService.OpenFolderCalls).IsEmpty();
+            await Assert.That(filesService.SetFrameCaptureFolderCalls).IsEmpty();
+            await Assert.That(playerSettings.FrameCaptureFolderToken).IsEqualTo(string.Empty);
         }
         finally
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,6 +32,8 @@ public sealed class StubNetworkSourceService : INetworkSourceService
     public Func<Task>? BeforeListSourcesAsync { get; set; }
 
     public List<BrowseTarget> BrowseCalls { get; } = [];
+
+    public List<IReadOnlyCollection<string>?> BrowseExtensionCalls { get; } = [];
 
     public StubNetworkSourceService(IMessenger? messenger = null)
     {
@@ -140,19 +143,60 @@ public sealed class StubNetworkSourceService : INetworkSourceService
         return Task.FromResult<IReadOnlyList<BrowseEntry>>(DiscoveredServers.ToList());
     }
 
-    public Task<NetworkBrowseResult> BrowseAsync(BrowseTarget target, IMediaPlayer? mediaPlayer, CancellationToken cancellationToken = default)
+    public Task<NetworkBrowseResult> BrowseAsync(BrowseTarget target, IMediaPlayer? mediaPlayer, CancellationToken cancellationToken = default) =>
+        BrowseAsync(target, mediaPlayer, allowedExtensions: null, cancellationToken);
+
+    public async Task<NetworkBrowseResult> BrowseAsync(
+        BrowseTarget target,
+        IMediaPlayer? mediaPlayer,
+        IReadOnlyCollection<string>? allowedExtensions,
+        CancellationToken cancellationToken = default)
     {
         BrowseCalls.Add(target);
+        BrowseExtensionCalls.Add(allowedExtensions);
+        NetworkBrowseResult result;
         if (AsyncBrowseHandler is { } asyncBrowse)
         {
-            return asyncBrowse(target, cancellationToken);
+            result = await asyncBrowse(target, cancellationToken);
         }
-
-        if (BrowseHandler is not null)
+        else if (BrowseHandler is not null)
         {
-            return Task.FromResult(BrowseHandler(target));
+            result = BrowseHandler(target);
+        }
+        else
+        {
+            result = NetworkBrowseResult.Success(Array.Empty<BrowseEntry>());
         }
 
-        return Task.FromResult(NetworkBrowseResult.Success(Array.Empty<BrowseEntry>()));
+        if (!result.IsSuccess || allowedExtensions is null)
+        {
+            return result;
+        }
+
+        var allowedSet = new HashSet<string>(
+            allowedExtensions.Select(e => e.StartsWith('.') ? e : "." + e),
+            StringComparer.OrdinalIgnoreCase);
+
+        var filtered = new List<BrowseEntry>(result.Entries.Count);
+        foreach (BrowseEntry entry in result.Entries)
+        {
+            if (entry.IsBrowsable)
+            {
+                filtered.Add(entry);
+                continue;
+            }
+
+            string ext = entry.File is not null
+                ? entry.File.FileType
+                : entry.Uri is not null
+                    ? Path.GetExtension(entry.Uri.AbsolutePath)
+                    : Path.GetExtension(entry.Name);
+            if (!string.IsNullOrEmpty(ext) && allowedSet.Contains(ext))
+            {
+                filtered.Add(entry);
+            }
+        }
+
+        return NetworkBrowseResult.Success(filtered);
     }
 }

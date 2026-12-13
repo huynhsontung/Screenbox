@@ -17,6 +17,8 @@ public sealed class StubNetworkBrowserBackend : INetworkBrowserBackend
 
     public List<(Uri Uri, NetworkProtocol Protocol, string? Username, string? Password, string? SourceId)> BrowseCalls { get; } = [];
 
+    public IReadOnlyCollection<string>? LastAllowedExtensions { get; private set; }
+
     public int DiscoverCallCount { get; private set; }
 
     public Task<IReadOnlyList<BrowseEntry>> DiscoverLanServersAsync(
@@ -36,8 +38,21 @@ public sealed class StubNetworkBrowserBackend : INetworkBrowserBackend
         string? sourceId,
         IMediaPlayer? mediaPlayer,
         TimeSpan timeout,
+        CancellationToken cancellationToken = default) =>
+        BrowseUriAsync(uri, protocol, username, password, sourceId, mediaPlayer, timeout, allowedExtensions: null, cancellationToken);
+
+    public Task<NetworkBrowseResult> BrowseUriAsync(
+        Uri uri,
+        NetworkProtocol protocol,
+        string? username,
+        string? password,
+        string? sourceId,
+        IMediaPlayer? mediaPlayer,
+        TimeSpan timeout,
+        IReadOnlyCollection<string>? allowedExtensions,
         CancellationToken cancellationToken = default)
     {
+        LastAllowedExtensions = allowedExtensions;
         BrowseCalls.Add((uri, protocol, username, password, sourceId));
         if (BrowseHandler is not null)
         {

@@ -20,6 +20,7 @@ public sealed partial class TestSingleSelectTrackList<T> : SingleSelectTrackList
 public sealed partial class TestSubtitleTrackList : SingleSelectTrackList<SubtitleTrack>, ISubtitleTrackList
 {
     public List<(IStorageFile File, bool Select)> AddExternalSubtitleCalls { get; } = [];
+    public List<(Uri Uri, string? DisplayName, bool Select)> AddExternalSubtitleUriCalls { get; } = [];
 
     public void AddTrack(SubtitleTrack track) => TrackList.Add(track);
 
@@ -27,6 +28,17 @@ public sealed partial class TestSubtitleTrackList : SingleSelectTrackList<Subtit
     {
         AddExternalSubtitleCalls.Add((file, select));
         TrackList.Add(new SubtitleTrack(file.Name, file.Name));
+        if (select)
+        {
+            SelectedIndex = TrackList.Count - 1;
+        }
+    }
+
+    public void AddExternalSubtitle(Uri uri, string? displayName = null, bool select = true)
+    {
+        AddExternalSubtitleUriCalls.Add((uri, displayName, select));
+        string label = displayName ?? uri.OriginalString;
+        TrackList.Add(new SubtitleTrack(label, label));
         if (select)
         {
             SelectedIndex = TrackList.Count - 1;

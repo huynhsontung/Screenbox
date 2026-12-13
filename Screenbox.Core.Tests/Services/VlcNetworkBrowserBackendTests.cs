@@ -230,4 +230,52 @@ public sealed class VlcNetworkBrowserBackendTests
                 await Assert.That(result.Entries[0].Uri!.AbsolutePath).IsEqualTo("/dav/valid.mkv");
             });
     }
+
+    [Test]
+    public async Task BrowseUriAsync_HtmlDirectory_ExcludesDataHrefLinkTagCrossPortAndSiblingPaths()
+    {
+        await RunLoopbackServerAsync(
+            (method, _) =>
+            {
+                if (string.Equals(method, "PROPFIND", StringComparison.OrdinalIgnoreCase))
+                {
+                    return (405, "Method Not Allowed", "text/plain", string.Empty);
+                }
+
+                const string html = """
+                    <html>
+                      <head>
+                        <link rel="stylesheet" href="/dav/style.srt" />
+                      </head>
+                      <body>
+                        <a data-href="injected.srt">Injected data-href</a>
+                        <a href="http://127.0.0.1:65432/dav/cross_port.srt">Cross port</a>
+                        <a href="/other_dir/outside.srt">Outside dir</a>
+                        <a href="/dav_sibling/sibling.srt">Sibling prefix</a>
+                        <a title="x href='fake.srt'" data-href="ignored.srt" href="valid.srt">Valid subtitle</a>
+                      </body>
+                    </html>
+                    """;
+                return (200, "OK", "text/html; charset=utf-8", html);
+            },
+            expectedRequests: 2,
+            async baseUri =>
+            {
+                var backend = new VlcNetworkBrowserBackend(NullLogger<VlcNetworkBrowserBackend>.Instance);
+                NetworkBrowseResult result = await backend.BrowseUriAsync(
+                    baseUri,
+                    NetworkProtocol.Http,
+                    null,
+                    null,
+                    "src-html",
+                    mediaPlayer: null,
+                    TimeSpan.FromSeconds(5),
+                    (string[])[".srt"]);
+
+                await Assert.That(result.IsSuccess).IsTrue();
+                await Assert.That(result.Entries).HasSingleItem();
+                await Assert.That(result.Entries[0].Name).IsEqualTo("valid.srt");
+                await Assert.That(result.Entries[0].Uri).IsEqualTo(new Uri(baseUri, "valid.srt"));
+            });
+    }
 }

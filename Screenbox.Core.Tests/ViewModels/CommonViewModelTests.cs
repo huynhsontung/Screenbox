@@ -6,10 +6,12 @@ using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
+using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -21,7 +23,7 @@ namespace Screenbox.Core.Tests.ViewModels;
 [NotInParallel("DefaultMessenger")]
 public sealed class CommonViewModelTests
 {
-    private static (CommonViewModel ViewModel, RecordingFilesService FilesService, RecordingNavigationService NavigationService, StubQueueService QueueService, PlayerSettingsContext PlayerSettings, object DisplayModeRecipient) CreateViewModel()
+    private static (CommonViewModel ViewModel, RecordingFilesService FilesService, RecordingNavigationService NavigationService, StubQueueService QueueService, PlayerSettingsContext PlayerSettings, object DisplayModeRecipient) CreateViewModel(bool isXbox = false)
     {
         object displayModeRecipient = new();
         WeakReferenceMessenger.Default.Register<NavigationViewDisplayModeRequestMessage>(
@@ -29,13 +31,17 @@ public sealed class CommonViewModelTests
             (_, msg) => msg.Reply(NavigationViewDisplayMode.Expanded));
 
         var filesService = new RecordingFilesService();
+        var platformInfo = new StubPlatformInfoService(isXbox);
         var navigationService = new RecordingNavigationService();
         var queueService = new StubQueueService();
         var playerSettings = new PlayerSettingsContext(new MemorySettingsStorage());
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), platformInfo);
+        var pickerService = new InAppPickerService(filesService, platformInfo, generalSettings);
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
         var vm = new CommonViewModel(
             navigationService,
-            filesService,
+            pickerService,
+            mediaFactory,
             playerSettings,
             generalSettings,
             queueService,
@@ -187,10 +193,13 @@ public sealed class CommonViewModelTests
             recipient,
             (_, msg) => msg.Reply(NavigationViewDisplayMode.Expanded));
 
-        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService(isXbox: false));
+        var filesService = new RecordingFilesService();
+        var platformInfo = new StubPlatformInfoService(isXbox: false);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), platformInfo);
         var vm = new CommonViewModel(
             new RecordingNavigationService(),
-            new RecordingFilesService(),
+            new InAppPickerService(filesService, platformInfo, generalSettings),
+            new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext()),
             new PlayerSettingsContext(new MemorySettingsStorage()),
             generalSettings,
             new StubQueueService(),
@@ -273,6 +282,48 @@ public sealed class CommonViewModelTests
             await Assert.That(TenFootLayoutMetrics.GetMainContentGridPadding(false)).IsEqualTo(TenFootLayoutMetrics.DesktopMainContentGridPadding);
             await Assert.That(TenFootLayoutMetrics.GetHeaderNavViewMargin(true, false).Left).IsEqualTo(48);
             await Assert.That(TenFootLayoutMetrics.GetHeaderNavViewMargin(true, true).Left).IsEqualTo(32);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
+
+    [Test]
+    public async Task OpenFilesCommand_OnXbox_UsesInAppPickerWithZeroSystemPickerCallsAndPlaysNetworkEntry()
+    {
+        (CommonViewModel vm, RecordingFilesService filesService, _, _, _, object recipient) = CreateViewModel(isXbox: true);
+        var networkEntry = new BrowseEntry(
+            "Movie.mkv",
+            ".mkv",
+            BrowseEntryKind.MediaFile,
+            NetworkProtocol.Smb,
+            new Uri("smb://nas/movies/Movie.mkv"),
+            null,
+            null,
+            "src1",
+            MediaPlaybackType.Video,
+            IsPlayable: true,
+            IsBrowsable: false);
+
+        List<SetQueueMessage> sentQueues = [];
+        WeakReferenceMessenger.Default.Register<InAppPickerRequestMessage>(
+            recipient,
+            (_, msg) => msg.Reply(InAppPickerResult.FromFiles((StorageFile[])[], (BrowseEntry[])[networkEntry])));
+        WeakReferenceMessenger.Default.Register<SetQueueMessage>(
+            recipient,
+            (_, msg) => sentQueues.Add(msg));
+
+        try
+        {
+            await vm.OpenFilesCommand.ExecuteAsync(null);
+
+            await Assert.That(filesService.PickMultipleFilesCalls).IsEmpty();
+            await Assert.That(sentQueues).HasSingleItem();
+            await Assert.That(sentQueues[0].ShouldPlay).IsTrue();
+            await Assert.That(sentQueues[0].Value.Items).HasSingleItem();
+            await Assert.That(sentQueues[0].Value.Items[0].Media.Name).IsEqualTo("Movie.mkv");
         }
         finally
         {

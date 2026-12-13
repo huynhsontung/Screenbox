@@ -106,6 +106,9 @@ public class ServiceHelpersTests
         await Assert.That(provider.GetRequiredService<ICredentialVaultService>()).IsTypeOf<CredentialVaultService>();
         await Assert.That(provider.GetRequiredService<INetworkBrowserBackend>()).IsTypeOf<VlcNetworkBrowserBackend>();
         await Assert.That(provider.GetRequiredService<INetworkSourceService>()).IsTypeOf<NetworkSourceService>();
+        await Assert.That(provider.GetRequiredService<IInAppPickerService>()).IsTypeOf<InAppPickerService>();
+        await Assert.That(provider.GetRequiredService<InAppMediaPickerViewModel>()).IsNotNull();
+        await Assert.That(provider.GetRequiredService<InAppSavePlaylistViewModel>()).IsNotNull();
         await Assert.That(provider.GetRequiredService<HomePageViewModel>()).IsNotNull();
         await Assert.That(provider.GetRequiredService<NetworkPageViewModel>()).IsNotNull();
         await Assert.That(provider.GetRequiredService<VideosPageViewModel>()).IsNotNull();

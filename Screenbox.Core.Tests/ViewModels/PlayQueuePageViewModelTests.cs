@@ -4,11 +4,13 @@ using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
+using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -18,13 +20,16 @@ namespace Screenbox.Core.Tests.ViewModels;
 [NotInParallel("DefaultMessenger")]
 public sealed class PlayQueuePageViewModelTests
 {
-    private static (PlayQueuePageViewModel ViewModel, RecordingFilesService FilesService, StubPlayQueueCoordinator Coordinator, StubQueueService QueueService) CreateViewModel()
+    private static (PlayQueuePageViewModel ViewModel, RecordingFilesService FilesService, StubPlayQueueCoordinator Coordinator, StubQueueService QueueService) CreateViewModel(bool isXbox = false)
     {
         var filesService = new RecordingFilesService();
+        var platformInfo = new StubPlatformInfoService(isXbox);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), platformInfo);
+        var pickerService = new InAppPickerService(filesService, platformInfo, generalSettings);
         var coordinator = new StubPlayQueueCoordinator();
         var queueService = new StubQueueService();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
-        var vm = new PlayQueuePageViewModel(filesService, coordinator, mediaFactory, queueService);
+        var vm = new PlayQueuePageViewModel(filesService, pickerService, coordinator, mediaFactory, queueService);
         return (vm, filesService, coordinator, queueService);
     }
 
@@ -119,6 +124,45 @@ public sealed class PlayQueuePageViewModelTests
 
             await Assert.That(played).HasSingleItem();
             await Assert.That(played[0].Location).IsEqualTo(uri.OriginalString);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
+
+    [Test]
+    public async Task AddFolderCommand_OnXbox_UsesInAppPickerAndEnqueuesNetworkFolderEntries()
+    {
+        (PlayQueuePageViewModel vm, RecordingFilesService filesService, StubPlayQueueCoordinator coordinator, _) = CreateViewModel(isXbox: true);
+        var networkTarget = BrowseTarget.FromUri(new Uri("smb://nas/music/"), NetworkProtocol.Smb, "music", "src1");
+        var networkEntry = new BrowseEntry(
+            "Song.flac",
+            ".flac",
+            BrowseEntryKind.MediaFile,
+            NetworkProtocol.Smb,
+            new Uri("smb://nas/music/Song.flac"),
+            null,
+            null,
+            "src1",
+            MediaPlaybackType.Music,
+            IsPlayable: true,
+            IsBrowsable: false);
+
+        object recipient = new();
+        WeakReferenceMessenger.Default.Register<InAppPickerRequestMessage>(
+            recipient,
+            (_, msg) => msg.Reply(InAppPickerResult.FromNetworkFolder(networkTarget, (BrowseEntry[])[networkEntry])));
+
+        try
+        {
+            await vm.AddFolderCommand.ExecuteAsync(null);
+
+            await Assert.That(filesService.PickFolderCount).IsEqualTo(0);
+            await Assert.That(coordinator.EnqueuedCalls).HasSingleItem();
+            await Assert.That(coordinator.EnqueuedCalls[0].Items).HasSingleItem();
+            await Assert.That(coordinator.EnqueuedCalls[0].Items[0].Media.Name).IsEqualTo("Song.flac");
         }
         finally
         {

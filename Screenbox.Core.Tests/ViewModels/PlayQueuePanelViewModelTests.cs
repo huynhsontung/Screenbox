@@ -5,9 +5,11 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Factories;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
+using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -17,17 +19,22 @@ namespace Screenbox.Core.Tests.ViewModels;
 [NotInParallel("DefaultMessenger")]
 public sealed class PlayQueuePanelViewModelTests
 {
-    private static (PlayQueuePanelViewModel ViewModel, RecordingFilesService FilesService, StubPlayQueueCoordinator Coordinator, StubQueueService QueueService) CreateViewModel()
+    private static (PlayQueuePanelViewModel ViewModel, RecordingFilesService FilesService, StubPlayQueueCoordinator Coordinator, StubQueueService QueueService) CreateViewModel(bool isXbox = false)
     {
         var filesService = new RecordingFilesService();
+        var platformInfo = new StubPlatformInfoService(isXbox);
+        var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), platformInfo);
+        var pickerService = new InAppPickerService(filesService, platformInfo, generalSettings);
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
         var coordinator = new StubPlayQueueCoordinator();
         var queueService = new StubQueueService();
         var vm = new PlayQueuePanelViewModel(
             new PlayQueueContext(),
             coordinator,
             new SelectionViewModel(),
-            filesService,
-            queueService);
+            pickerService,
+            queueService,
+            mediaFactory);
         return (vm, filesService, coordinator, queueService);
     }
 
@@ -99,6 +106,44 @@ public sealed class PlayQueuePanelViewModelTests
             await Assert.That(notifications[0].Level).IsEqualTo(NotificationLevel.Error);
             await Assert.That(notifications[0].Kind).IsEqualTo(NotificationKind.FileOpenFailed);
             await Assert.That(notifications[0].Message).IsEqualTo("Read error");
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
+
+    [Test]
+    public async Task AddFilesCommand_OnXbox_UsesInAppPickerWithZeroSystemPickersAndEnqueuesNetworkEntries()
+    {
+        (PlayQueuePanelViewModel vm, RecordingFilesService filesService, StubPlayQueueCoordinator coordinator, _) = CreateViewModel(isXbox: true);
+        var networkEntry = new BrowseEntry(
+            "Episode 1.mkv",
+            ".mkv",
+            BrowseEntryKind.MediaFile,
+            NetworkProtocol.Smb,
+            new Uri("smb://nas/series/ep1.mkv"),
+            null,
+            null,
+            "src1",
+            MediaPlaybackType.Video,
+            IsPlayable: true,
+            IsBrowsable: false);
+
+        object recipient = new();
+        WeakReferenceMessenger.Default.Register<InAppPickerRequestMessage>(
+            recipient,
+            (_, msg) => msg.Reply(InAppPickerResult.FromFiles((StorageFile[])[], (BrowseEntry[])[networkEntry])));
+
+        try
+        {
+            await vm.AddFilesCommand.ExecuteAsync(null);
+
+            await Assert.That(filesService.PickMultipleFilesCalls).IsEmpty();
+            await Assert.That(coordinator.EnqueuedCalls).HasSingleItem();
+            await Assert.That(coordinator.EnqueuedCalls[0].Items).HasSingleItem();
+            await Assert.That(coordinator.EnqueuedCalls[0].Items[0].Media.Name).IsEqualTo("Episode 1.mkv");
         }
         finally
         {

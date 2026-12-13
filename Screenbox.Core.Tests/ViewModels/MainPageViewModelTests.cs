@@ -423,11 +423,16 @@ public sealed class MainPageViewModelTests
 
         try
         {
+            var filesService = new RecordingFilesService();
+            var generalSettings = new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService());
+            var pickerService = new InAppPickerService(filesService, new StubPlatformInfoService(), generalSettings);
+            var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
             commonVm = new CommonViewModel(
                 commonNav,
-                new RecordingFilesService(),
+                pickerService,
+                mediaFactory,
                 new PlayerSettingsContext(new MemorySettingsStorage()),
-                new GeneralSettingsContext(new MemorySettingsStorage(), new StubPlatformInfoService()),
+                generalSettings,
                 new StubQueueService(),
                 new PlaylistsContext());
 

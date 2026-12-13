@@ -73,13 +73,14 @@ public sealed class HomePageViewModelTests
         var removableStorage = new StubRemovableStorageService();
         var networkSourceService = new StubNetworkSourceService(messenger);
         progressTracker ??= new StubPlaybackProgressTracker();
+        var inAppPickerService = new InAppPickerService(filesService, platformInfo, generalSettings, messenger);
 
         var vm = new HomePageViewModel(
             recentContext,
             coordinator,
             selection,
             mediaFactory,
-            filesService,
+            inAppPickerService,
             generalSettings,
             queueService,
             playlistsContext,
@@ -747,12 +748,13 @@ public sealed class HomePageViewModelTests
         IMessenger messenger)
     {
         var filesService = new RecordingFilesService();
+        var inAppPickerService = new InAppPickerService(filesService, platformInfo, generalSettings, messenger);
         var vm = new HomePageViewModel(
             recentContext,
             new DummyCoordinator(),
             new SelectionViewModel(),
             new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext()),
-            filesService,
+            inAppPickerService,
             generalSettings,
             new StubQueueService(),
             playlistsContext,
@@ -837,5 +839,44 @@ public sealed class HomePageViewModelTests
     {
         var item = new RecentMediaItemViewModel(media, messenger);
         return new WeakReference<RecentMediaItemViewModel>(item);
+    }
+
+    [Test]
+    public async Task OpenFolderCommand_OnXbox_UsesInAppPickerWithZeroSystemPickersAndPlaysNetworkFolder()
+    {
+        var filesService = new RecordingFilesService();
+        (HomePageViewModel vm, _, _, _, _, _, _, _, StrongReferenceMessenger messenger) = CreateViewModel(
+            coordinator: new StubRecentMediaCoordinator(),
+            filesService: filesService,
+            isXbox: true,
+            useTenFoot: true);
+
+        var networkTarget = BrowseTarget.FromUri(new Uri("smb://nas/movies/"), NetworkProtocol.Smb, "Movies", "src1");
+        var networkEntry = new BrowseEntry(
+            "Film.mkv",
+            ".mkv",
+            BrowseEntryKind.MediaFile,
+            NetworkProtocol.Smb,
+            new Uri("smb://nas/movies/Film.mkv"),
+            null,
+            null,
+            "src1",
+            MediaPlaybackType.Video,
+            IsPlayable: true,
+            IsBrowsable: false);
+
+        SetQueueMessage? sentQueue = null;
+        messenger.Register<InAppPickerRequestMessage>(
+            this,
+            (_, msg) => msg.Reply(InAppPickerResult.FromNetworkFolder(networkTarget, (BrowseEntry[])[networkEntry])));
+        messenger.Register<SetQueueMessage>(this, (_, msg) => sentQueue = msg);
+
+        await vm.OpenFolderCommand.ExecuteAsync(null);
+
+        await Assert.That(filesService.PickFolderCount).IsEqualTo(0);
+        await Assert.That(sentQueue).IsNotNull();
+        await Assert.That(sentQueue!.ShouldPlay).IsTrue();
+        await Assert.That(sentQueue.Value.Items).HasSingleItem();
+        await Assert.That(sentQueue.Value.Items[0].Media.Name).IsEqualTo("Film.mkv");
     }
 }
