@@ -99,7 +99,6 @@ public class ServiceHelpersTests
         services.AddLogging();
         services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
         services.AddSingleton<INavigationService>(new Helpers.RecordingNavigationService());
-        services.AddSingleton<IVlcDialogService, DummyVlcDialogService>();
 
         using ServiceProvider provider = services.BuildServiceProvider();
 

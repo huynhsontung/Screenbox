@@ -51,25 +51,28 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_NonGamepadKeys_AreIgnored()
+    public async Task HandleGamepadKey_NonGamepadKeys_PerformNoActions()
     {
         (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
-        int queueRequestCount = 0;
+        int actionCount = 0;
         object recipient = new();
         WeakReferenceMessenger.Default.Register<QueueRequestMessage>(recipient, (_, msg) =>
         {
-            queueRequestCount++;
             msg.Reply(new QueueSession(CreateDummyMedia()));
         });
+        WeakReferenceMessenger.Default.Register<ChangeTimeRequestMessage>(recipient, (_, _) => actionCount++);
+        WeakReferenceMessenger.Default.Register<ChangeVolumeRequestMessage>(recipient, (_, _) => actionCount++);
+        WeakReferenceMessenger.Default.Register<TogglePlayPauseMessage>(recipient, (_, _) => actionCount++);
+        WeakReferenceMessenger.Default.Register<TogglePlayerVisibilityMessage>(recipient, (_, _) => actionCount++);
 
         try
         {
-            vm.ProcessGamepadKeyDown(VirtualKey.Space);
-            vm.ProcessGamepadKeyDown(VirtualKey.A);
-            vm.ProcessGamepadKeyDown((VirtualKey)194);
-            vm.ProcessGamepadKeyDown((VirtualKey)219);
+            vm.HandleGamepadKey(VirtualKey.Space);
+            vm.HandleGamepadKey(VirtualKey.A);
+            vm.HandleGamepadKey((VirtualKey)194);
+            vm.HandleGamepadKey((VirtualKey)219);
 
-            await Assert.That(queueRequestCount).IsEqualTo(0);
+            await Assert.That(actionCount).IsEqualTo(0);
         }
         finally
         {
@@ -79,7 +82,7 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_EmptyQueue_ReturnsWithoutSendingActions()
+    public async Task HandleGamepadKey_EmptyQueue_ReturnsWithoutSendingActions()
     {
         (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         int actionCount = 0;
@@ -93,10 +96,10 @@ public sealed class MainPageViewModelTests
         try
         {
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Expanded;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadLeftShoulder);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightThumbstickUp);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadX);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            vm.HandleGamepadKey(VirtualKey.GamepadLeftShoulder);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightThumbstickUp);
+            vm.HandleGamepadKey(VirtualKey.GamepadX);
+            vm.HandleGamepadKey(VirtualKey.GamepadView);
 
             await Assert.That(actionCount).IsEqualTo(0);
         }
@@ -108,7 +111,7 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_ShouldersAndHorizontalThumbstick_SeekAndSendOsd()
+    public async Task HandleGamepadKey_ShouldersAndHorizontalThumbstick_SeekAndSendOsd()
     {
         (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         List<ChangeTimeRequestMessage> seekMessages = [];
@@ -126,10 +129,10 @@ public sealed class MainPageViewModelTests
 
         try
         {
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadLeftShoulder);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightThumbstickLeft);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightShoulder);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightThumbstickRight);
+            vm.HandleGamepadKey(VirtualKey.GamepadLeftShoulder);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightThumbstickLeft);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightShoulder);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightThumbstickRight);
 
             await Assert.That(seekMessages.Count).IsEqualTo(4);
             await Assert.That(seekMessages[0].Value).IsEqualTo(TimeSpan.FromSeconds(-10));
@@ -153,7 +156,7 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_Triggers_SeekFourXOnlyWhenPlayerVisible()
+    public async Task HandleGamepadKey_Triggers_SeekFourXOnlyWhenPlayerVisible()
     {
         (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         List<ChangeTimeRequestMessage> seekMessages = [];
@@ -168,13 +171,13 @@ public sealed class MainPageViewModelTests
         try
         {
             vm.PlayerVisible = false;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadLeftTrigger);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightTrigger);
+            vm.HandleGamepadKey(VirtualKey.GamepadLeftTrigger);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightTrigger);
             await Assert.That(seekMessages).IsEmpty();
 
             vm.PlayerVisible = true;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadLeftTrigger);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightTrigger);
+            vm.HandleGamepadKey(VirtualKey.GamepadLeftTrigger);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightTrigger);
 
             await Assert.That(seekMessages.Count).IsEqualTo(2);
             await Assert.That(seekMessages[0].Value).IsEqualTo(TimeSpan.FromSeconds(-40));
@@ -188,7 +191,7 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_VerticalThumbstickAndGamepadX_AdjustVolumeAndTogglePlayback()
+    public async Task HandleGamepadKey_VerticalThumbstickAndGamepadX_AdjustVolumeAndTogglePlayback()
     {
         (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         List<ChangeVolumeRequestMessage> volumeMessages = [];
@@ -208,9 +211,9 @@ public sealed class MainPageViewModelTests
 
         try
         {
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightThumbstickUp);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadRightThumbstickDown);
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadX);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightThumbstickUp);
+            vm.HandleGamepadKey(VirtualKey.GamepadRightThumbstickDown);
+            vm.HandleGamepadKey(VirtualKey.GamepadX);
 
             await Assert.That(volumeMessages.Count).IsEqualTo(2);
             await Assert.That(volumeMessages[0].Value).IsEqualTo(2);
@@ -235,7 +238,7 @@ public sealed class MainPageViewModelTests
     }
 
     [Test]
-    public async Task ProcessGamepadKeyDown_GamepadView_TogglesAcrossAllNavigationViewDisplayModes()
+    public async Task HandleGamepadKey_GamepadView_TogglesAcrossAllNavigationViewDisplayModes()
     {
         (MainPageViewModel vm, _, _, _, _) = CreateViewModel();
         int toggleVisibilityCount = 0;
@@ -247,22 +250,22 @@ public sealed class MainPageViewModelTests
         {
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Expanded;
             vm.PlayerVisible = false;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            vm.HandleGamepadKey(VirtualKey.GamepadView);
             await Assert.That(toggleVisibilityCount).IsEqualTo(1);
 
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Compact;
             vm.PlayerVisible = false;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            vm.HandleGamepadKey(VirtualKey.GamepadView);
             await Assert.That(toggleVisibilityCount).IsEqualTo(2);
 
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Minimal;
             vm.PlayerVisible = false;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            vm.HandleGamepadKey(VirtualKey.GamepadView);
             await Assert.That(toggleVisibilityCount).IsEqualTo(3);
 
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Compact;
             vm.PlayerVisible = true;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            vm.HandleGamepadKey(VirtualKey.GamepadView);
             await Assert.That(toggleVisibilityCount).IsEqualTo(4);
         }
         finally
@@ -292,7 +295,7 @@ public sealed class MainPageViewModelTests
 
             vm.NavigationViewDisplayMode = NavigationViewDisplayMode.Minimal;
             vm.PlayerVisible = false;
-            vm.ProcessGamepadKeyDown(VirtualKey.GamepadView);
+            vm.HandleGamepadKey(VirtualKey.GamepadView);
             await Assert.That(toggleVisibilityCount).IsEqualTo(1);
 
             generalSettings.UseTenFootUi = false;

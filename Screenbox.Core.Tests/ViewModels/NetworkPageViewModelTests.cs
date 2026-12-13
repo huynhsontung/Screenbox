@@ -49,7 +49,7 @@ public sealed class NetworkPageViewModelTests
 
         try
         {
-            vm.Breadcrumbs.Add("Stale");
+            vm.Breadcrumbs = (string[])["Stale"];
             vm.TitleText = "Stale";
             vm.OnNavigatedTo(null);
             await Assert.That(vm.Breadcrumbs).HasSingleItem();
@@ -63,7 +63,7 @@ public sealed class NetworkPageViewModelTests
             await Assert.That(vm.Breadcrumbs).IsEmpty();
             await Assert.That(vm.TitleText).IsEqualTo(string.Empty);
 
-            vm.Breadcrumbs.Add("StaleAgain");
+            vm.Breadcrumbs = (string[])["StaleAgain"];
             vm.TitleText = "StaleAgain";
             vm.OnNavigatedTo(new NavigationMetadata(typeof(NetworkPageViewModel), Array.Empty<StorageFolder>()));
             await Assert.That(vm.Breadcrumbs).IsEmpty();

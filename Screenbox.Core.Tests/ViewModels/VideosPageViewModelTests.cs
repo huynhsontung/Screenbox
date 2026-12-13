@@ -72,7 +72,7 @@ public sealed class VideosPageViewModelTests
     public async Task UpdateVideos_WithPopulatedBreadcrumbs_UpdatesHasVideosSafely()
     {
         (VideosPageViewModel vm, LibraryContext libraryContext, _, _, _) = CreateViewModel();
-        vm.Breadcrumbs.Add("Videos");
+        vm.Breadcrumbs = (string[])["Videos"];
 
         try
         {
@@ -99,7 +99,7 @@ public sealed class VideosPageViewModelTests
     {
         (VideosPageViewModel vm, LibraryContext libraryContext, _, RecordingNavigationService nav, StubRemovableStorageService usb) =
             CreateViewModel(isXbox: true, useTenFoot: true);
-        vm.Breadcrumbs.Add("RemovableDevices");
+        vm.Breadcrumbs = (string[])["RemovableDevices"];
 
         try
         {
