@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
@@ -21,11 +22,17 @@ namespace Screenbox.Core.Services;
 /// <see cref="INetworkBrowserBackend"/> implementation using LibVLC <see cref="MediaDiscoverer"/> / <see cref="Media"/>
 /// for SMB, FTP, UPnP/mDNS, and HTTP, plus AOT-safe <see cref="HttpClient"/> WebDAV <c>PROPFIND</c>.
 /// </summary>
-public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
+public sealed partial class VlcNetworkBrowserBackend : INetworkBrowserBackend
 {
     private static readonly HttpMethod PropfindMethod = new("PROPFIND");
     private static readonly string[] LanDiscoveryServices = ["upnp", "microdns"];
     private readonly ILogger<VlcNetworkBrowserBackend> _logger;
+
+    [GeneratedRegex("""<a\b(?<attrs>(?:"[^"]*"|'[^']*'|[^>"'])*)>""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AnchorTagRegex();
+
+    [GeneratedRegex("""(?<name>[a-zA-Z0-9:-]+)(?:\s*=\s*(?:"(?<val>[^"]*)"|'(?<val>[^']*)'|(?<val>[^\s>]+)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HtmlAttributeRegex();
 
     public VlcNetworkBrowserBackend(ILogger<VlcNetworkBrowserBackend> logger)
     {
@@ -220,6 +227,17 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         return entries;
     }
 
+    public Task<NetworkBrowseResult> BrowseUriAsync(
+        Uri uri,
+        NetworkProtocol protocol,
+        string? username,
+        string? password,
+        string? sourceId,
+        IMediaPlayer? mediaPlayer,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default) =>
+        BrowseUriAsync(uri, protocol, username, password, sourceId, mediaPlayer, timeout, allowedExtensions: null, cancellationToken);
+
     public async Task<NetworkBrowseResult> BrowseUriAsync(
         Uri uri,
         NetworkProtocol protocol,
@@ -228,14 +246,16 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         string? sourceId,
         IMediaPlayer? mediaPlayer,
         TimeSpan timeout,
+        IReadOnlyCollection<string>? allowedExtensions,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(uri);
 
+        HashSet<string>? allowedExtensionSet = NormalizeAllowedExtensions(allowedExtensions);
         Uri sanitizedUri = SanitizeUri(uri);
         if (protocol == NetworkProtocol.WebDav)
         {
-            return await BrowseWebDavAsync(sanitizedUri, protocol, username, password, sourceId, timeout, cancellationToken);
+            return await BrowseWebDavAsync(sanitizedUri, protocol, username, password, sourceId, timeout, allowedExtensionSet, cancellationToken);
         }
 
         LibVLC? libVlc = (mediaPlayer as VlcMediaPlayer)?.LibVlc;
@@ -243,7 +263,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         {
             if (protocol is NetworkProtocol.Http or NetworkProtocol.Https)
             {
-                return await BrowseHttpOrWebDavFallbackAsync(sanitizedUri, protocol, username, password, sourceId, timeout, cancellationToken);
+                return await BrowseHttpOrWebDavFallbackAsync(sanitizedUri, protocol, username, password, sourceId, timeout, allowedExtensionSet, cancellationToken);
             }
 
             return NetworkBrowseResult.Failure(
@@ -278,7 +298,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         {
             if (protocol is NetworkProtocol.Http or NetworkProtocol.Https)
             {
-                return await BrowseHttpOrWebDavFallbackAsync(sanitizedUri, protocol, username, password, sourceId, timeout, cancellationToken);
+                return await BrowseHttpOrWebDavFallbackAsync(sanitizedUri, protocol, username, password, sourceId, timeout, allowedExtensionSet, cancellationToken);
             }
 
             return NetworkBrowseResult.Failure(
@@ -291,7 +311,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         {
             if (protocol is NetworkProtocol.Http or NetworkProtocol.Https)
             {
-                return await BrowseHttpOrWebDavFallbackAsync(sanitizedUri, protocol, username, password, sourceId, timeout, cancellationToken);
+                return await BrowseHttpOrWebDavFallbackAsync(sanitizedUri, protocol, username, password, sourceId, timeout, allowedExtensionSet, cancellationToken);
             }
 
             return NetworkBrowseResult.Success(Array.Empty<BrowseEntry>());
@@ -324,7 +344,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
                     name = GetFallbackEntryName(cleanChildUri);
                 }
 
-                BrowseEntry? entry = CreateEntryFromVlcItem(name, cleanChildUri, child.Type, protocol, sourceId);
+                BrowseEntry? entry = CreateEntryFromVlcItem(name, cleanChildUri, child.Type, protocol, sourceId, allowedExtensionSet);
                 if (entry is not null)
                 {
                     entries.Add(entry);
@@ -371,7 +391,8 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         Uri uri,
         MediaType mediaType,
         NetworkProtocol protocol,
-        string? sourceId)
+        string? sourceId,
+        HashSet<string>? allowedExtensionSet)
     {
         if (mediaType == MediaType.Directory)
         {
@@ -387,6 +408,29 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
                 MediaPlaybackType.Unknown,
                 IsPlayable: false,
                 IsBrowsable: true);
+        }
+
+        string extension = Path.GetExtension(uri.AbsolutePath);
+        if (allowedExtensionSet is not null)
+        {
+            if (string.IsNullOrEmpty(extension) || !allowedExtensionSet.Contains(extension))
+            {
+                return null;
+            }
+
+            MediaPlaybackType filteredType = FilesHelpers.GetMediaTypeForExtension(extension);
+            return new BrowseEntry(
+                name,
+                extension,
+                filteredType == MediaPlaybackType.Playlist ? BrowseEntryKind.Playlist : BrowseEntryKind.MediaFile,
+                protocol,
+                uri,
+                null,
+                null,
+                sourceId,
+                filteredType,
+                IsPlayable: true,
+                IsBrowsable: false);
         }
 
         if (mediaType == MediaType.Playlist)
@@ -421,7 +465,6 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
                 IsBrowsable: false);
         }
 
-        string extension = Path.GetExtension(uri.AbsolutePath);
         MediaPlaybackType playbackType = FilesHelpers.GetMediaTypeForExtension(extension);
         if (!string.IsNullOrEmpty(extension) && playbackType == MediaPlaybackType.Unknown)
         {
@@ -449,15 +492,16 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         string? password,
         string? sourceId,
         TimeSpan timeout,
+        HashSet<string>? allowedExtensionSet,
         CancellationToken cancellationToken)
     {
-        NetworkBrowseResult webDavResult = await BrowseWebDavAsync(uri, protocol, username, password, sourceId, timeout, cancellationToken);
+        NetworkBrowseResult webDavResult = await BrowseWebDavAsync(uri, protocol, username, password, sourceId, timeout, allowedExtensionSet, cancellationToken);
         if (webDavResult.IsSuccess || webDavResult.ErrorKind == NetworkBrowseErrorKind.AuthenticationFailed)
         {
             return webDavResult;
         }
 
-        return await BrowseHtmlDirectoryAsync(uri, protocol, username, password, sourceId, timeout, cancellationToken);
+        return await BrowseHtmlDirectoryAsync(uri, protocol, username, password, sourceId, timeout, allowedExtensionSet, cancellationToken);
     }
 
     private async Task<NetworkBrowseResult> BrowseWebDavAsync(
@@ -467,6 +511,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         string? password,
         string? sourceId,
         TimeSpan timeout,
+        HashSet<string>? allowedExtensionSet,
         CancellationToken cancellationToken)
     {
         using HttpClient client = CreateHttpClient(username, password, timeout);
@@ -504,7 +549,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
             }
 
             string xml = await response.Content.ReadAsStringAsync(cancellationToken);
-            IReadOnlyList<BrowseEntry> entries = ParseWebDavMultiStatus(xml, uri, protocol, sourceId);
+            IReadOnlyList<BrowseEntry> entries = ParseWebDavMultiStatus(xml, uri, protocol, sourceId, allowedExtensionSet);
             return NetworkBrowseResult.Success(entries);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -531,6 +576,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         string? password,
         string? sourceId,
         TimeSpan timeout,
+        HashSet<string>? allowedExtensionSet,
         CancellationToken cancellationToken)
     {
         using HttpClient client = CreateHttpClient(username, password, timeout);
@@ -559,7 +605,7 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
             }
 
             string html = await response.Content.ReadAsStringAsync(cancellationToken);
-            IReadOnlyList<BrowseEntry> entries = ParseHtmlLinks(html, uri, protocol, sourceId);
+            IReadOnlyList<BrowseEntry> entries = ParseHtmlLinks(html, uri, protocol, sourceId, allowedExtensionSet);
             return NetworkBrowseResult.Success(entries);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -605,7 +651,8 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         string xml,
         Uri baseUri,
         NetworkProtocol protocol,
-        string? sourceId)
+        string? sourceId,
+        HashSet<string>? allowedExtensionSet)
     {
         if (string.IsNullOrWhiteSpace(xml))
         {
@@ -673,14 +720,21 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
             {
                 string ext = Path.GetExtension(sanitized.AbsolutePath);
                 MediaPlaybackType playbackType = FilesHelpers.GetMediaTypeForExtension(ext);
-                if (!string.IsNullOrEmpty(ext) && playbackType == MediaPlaybackType.Unknown)
+                if (allowedExtensionSet is not null)
+                {
+                    if (string.IsNullOrEmpty(ext) || !allowedExtensionSet.Contains(ext))
+                    {
+                        continue;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(ext) && playbackType == MediaPlaybackType.Unknown)
                 {
                     continue;
                 }
 
                 entries.Add(new BrowseEntry(
                     name,
-                    null,
+                    allowedExtensionSet is not null ? ext : null,
                     playbackType == MediaPlaybackType.Playlist ? BrowseEntryKind.Playlist : BrowseEntryKind.MediaFile,
                     protocol,
                     sanitized,
@@ -700,50 +754,37 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         string html,
         Uri baseUri,
         NetworkProtocol protocol,
-        string? sourceId)
+        string? sourceId,
+        HashSet<string>? allowedExtensionSet)
     {
         var entries = new List<BrowseEntry>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string basePath = NormalizePath(baseUri.AbsolutePath);
+        string basePrefix = basePath == "/" ? "/" : basePath + "/";
 
-        int index = 0;
-        while (index < html.Length)
+        foreach (Match tagMatch in AnchorTagRegex().Matches(html))
         {
-            int hrefPos = html.IndexOf("href=", index, StringComparison.OrdinalIgnoreCase);
-            if (hrefPos < 0)
+            string? rawAttrHref = null;
+            foreach (Match attrMatch in HtmlAttributeRegex().Matches(tagMatch.Groups["attrs"].Value))
             {
-                break;
+                if (string.Equals(attrMatch.Groups["name"].Value, "href", StringComparison.OrdinalIgnoreCase))
+                {
+                    Group valGroup = attrMatch.Groups["val"];
+                    if (valGroup.Success)
+                    {
+                        rawAttrHref = valGroup.Value;
+                    }
+
+                    break;
+                }
             }
 
-            int quoteStart = hrefPos + 5;
-            if (quoteStart >= html.Length)
+            if (string.IsNullOrEmpty(rawAttrHref))
             {
-                break;
-            }
-
-            char quote = html[quoteStart];
-            int valueStart;
-            int valueEnd;
-            if (quote is '"' or '\'')
-            {
-                valueStart = quoteStart + 1;
-                valueEnd = html.IndexOf(quote, valueStart);
-            }
-            else
-            {
-                valueStart = quoteStart;
-                valueEnd = html.IndexOfAny([' ', '>', '\t', '\r', '\n'], valueStart);
-            }
-
-            if (valueEnd <= valueStart)
-            {
-                index = quoteStart + 1;
                 continue;
             }
 
-            string rawHref = WebUtility.HtmlDecode(html[valueStart..valueEnd]).Trim();
-            index = valueEnd + 1;
-
+            string rawHref = WebUtility.HtmlDecode(rawAttrHref).Trim();
             if (string.IsNullOrWhiteSpace(rawHref) ||
                 rawHref.StartsWith('#') ||
                 rawHref.StartsWith('?') ||
@@ -754,14 +795,16 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
 
             if (!Uri.TryCreate(baseUri, rawHref, out Uri? childUri) ||
                 !string.Equals(childUri.Scheme, baseUri.Scheme, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(childUri.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(childUri.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase) ||
+                childUri.Port != baseUri.Port)
             {
                 continue;
             }
 
             Uri sanitized = SanitizeUri(childUri);
             string normalizedChildPath = NormalizePath(sanitized.AbsolutePath);
-            if (normalizedChildPath.Length <= basePath.Length ||
+            if (!normalizedChildPath.StartsWith(basePrefix, StringComparison.OrdinalIgnoreCase) ||
+                normalizedChildPath.Length <= basePrefix.Length ||
                 !seen.Add(sanitized.AbsoluteUri))
             {
                 continue;
@@ -788,14 +831,21 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
             {
                 string ext = Path.GetExtension(sanitized.AbsolutePath);
                 MediaPlaybackType playbackType = FilesHelpers.GetMediaTypeForExtension(ext);
-                if (playbackType == MediaPlaybackType.Unknown)
+                if (allowedExtensionSet is not null)
+                {
+                    if (string.IsNullOrEmpty(ext) || !allowedExtensionSet.Contains(ext))
+                    {
+                        continue;
+                    }
+                }
+                else if (playbackType == MediaPlaybackType.Unknown)
                 {
                     continue;
                 }
 
                 entries.Add(new BrowseEntry(
                     name,
-                    null,
+                    allowedExtensionSet is not null ? ext : null,
                     playbackType == MediaPlaybackType.Playlist ? BrowseEntryKind.Playlist : BrowseEntryKind.MediaFile,
                     protocol,
                     sanitized,
@@ -809,6 +859,28 @@ public sealed class VlcNetworkBrowserBackend : INetworkBrowserBackend
         }
 
         return entries;
+    }
+
+    private static HashSet<string>? NormalizeAllowedExtensions(IReadOnlyCollection<string>? allowedExtensions)
+    {
+        if (allowedExtensions is null)
+        {
+            return null;
+        }
+
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string rawExt in allowedExtensions)
+        {
+            if (string.IsNullOrWhiteSpace(rawExt))
+            {
+                continue;
+            }
+
+            string trimmed = rawExt.Trim();
+            set.Add(trimmed.StartsWith('.') ? trimmed : "." + trimmed);
+        }
+
+        return set;
     }
 
     private static string? FindFirstDescendantValue(XElement parent, string localName)

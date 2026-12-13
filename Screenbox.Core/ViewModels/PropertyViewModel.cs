@@ -176,6 +176,8 @@ public sealed partial class PropertyViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanNavigateToFile))]
     private void OpenFileLocation()
     {
+        if (SystemInformation.IsXbox) return;
+
         if (_mediaFile != null)
             _filesService.OpenFileLocationAsync(_mediaFile);
         else if (!string.IsNullOrEmpty(_mediaFilePath))

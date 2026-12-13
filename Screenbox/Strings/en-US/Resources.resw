@@ -1399,5 +1399,77 @@
   <data name="Save" xml:space="preserve">
     <value>Save</value>
   </data>
+  <data name="InAppPickerSelectFilesTitle" xml:space="preserve">
+    <value>Select media files</value>
+  </data>
+  <data name="InAppPickerSelectFolderTitle" xml:space="preserve">
+    <value>Select a folder</value>
+  </data>
+  <data name="InAppPickerSelectSubtitleTitle" xml:space="preserve">
+    <value>Select subtitle file</value>
+  </data>
+  <data name="InAppPickerImportPlaylistTitle" xml:space="preserve">
+    <value>Import playlist</value>
+  </data>
+  <data name="InAppPickerExportPlaylistTitle" xml:space="preserve">
+    <value>Export playlist</value>
+  </data>
+  <data name="InAppPickerSourceUsb" xml:space="preserve">
+    <value>USB Drives</value>
+  </data>
+  <data name="InAppPickerSourceNetwork" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="InAppPickerSourceLibrary" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="InAppPickerUpFolder" xml:space="preserve">
+    <value>Up one folder</value>
+  </data>
+  <data name="InAppPickerSelectCurrentFolder" xml:space="preserve">
+    <value>Select current folder</value>
+  </data>
+  <data name="InAppPickerNoSources" xml:space="preserve">
+    <value>No items found in this location.</value>
+  </data>
+  <data name="InAppPickerFilterSubtitles" xml:space="preserve">
+    <value>Subtitles (.srt, .vtt, .ass, .idx, .sub)</value>
+  </data>
+  <data name="InAppPickerFilterPlaylists" xml:space="preserve">
+    <value>Playlists (.m3u8, .m3u)</value>
+  </data>
+  <data name="InAppPickerFilterAllSupported" xml:space="preserve">
+    <value>All supported media</value>
+  </data>
+  <data name="InAppPickerGamepadLegend" xml:space="preserve">
+    <value>[LB/RB] Source · [A] Open/Select · [X] Toggle/Folder · [B] Back</value>
+  </data>
+  <data name="InAppSavePlaylistFileNameHeader" xml:space="preserve">
+    <value>Playlist file name</value>
+  </data>
+  <data name="InAppSavePlaylistFileNamePlaceholder" xml:space="preserve">
+    <value>Enter playlist name</value>
+  </data>
+  <data name="InAppSavePlaylistDestinationHeader" xml:space="preserve">
+    <value>Destination folder</value>
+  </data>
+  <data name="InAppSavePlaylistNoTargets" xml:space="preserve">
+    <value>No writable USB or library folders available.</value>
+  </data>
+  <data name="InAppSavePlaylistEmptyFileNameError" xml:space="preserve">
+    <value>Enter a file name for the playlist.</value>
+  </data>
+  <data name="InAppSavePlaylistInvalidFileNameError" xml:space="preserve">
+    <value>The file name contains invalid characters or a reserved name.</value>
+  </data>
+  <data name="InAppSavePlaylistNoTargetFolderError" xml:space="preserve">
+    <value>Select a destination folder.</value>
+  </data>
+  <data name="InAppSavePlaylistReadOnlyError" xml:space="preserve">
+    <value>Cannot write to the selected folder or file (read-only or access denied).</value>
+  </data>
+  <data name="InAppSavePlaylistOverwriteWarning" xml:space="preserve">
+    <value>A file with this name already exists and will be replaced.</value>
+  </data>
 </root>
 

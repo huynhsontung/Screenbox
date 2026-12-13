@@ -70,7 +70,7 @@ internal sealed partial class OpenWithCommand : IRelayCommand<MediaViewModel>
 
     private async Task OpenWithAsync(MediaViewModel? parameter)
     {
-        if (parameter == null)
+        if (DeviceInfoHelper.IsXbox || parameter == null)
             return;
 
         StorageFile? file = null;

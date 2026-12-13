@@ -179,9 +179,16 @@ public sealed class NetworkSourceService : INetworkSourceService
         return results;
     }
 
+    public Task<NetworkBrowseResult> BrowseAsync(
+        BrowseTarget target,
+        IMediaPlayer? mediaPlayer,
+        CancellationToken cancellationToken = default) =>
+        BrowseAsync(target, mediaPlayer, allowedExtensions: null, cancellationToken);
+
     public async Task<NetworkBrowseResult> BrowseAsync(
         BrowseTarget target,
         IMediaPlayer? mediaPlayer,
+        IReadOnlyCollection<string>? allowedExtensions,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -189,7 +196,7 @@ public sealed class NetworkSourceService : INetworkSourceService
 
         if (target.Folder is not null)
         {
-            return await BrowseStorageFolderAsync(target.Folder, target.Protocol, cancellationToken);
+            return await BrowseStorageFolderAsync(target.Folder, target.Protocol, allowedExtensions, cancellationToken);
         }
 
         NetworkSource? savedSource = null;
@@ -225,6 +232,7 @@ public sealed class NetworkSourceService : INetworkSourceService
             target.SourceId,
             mediaPlayer,
             DefaultBrowseTimeout,
+            allowedExtensions,
             cancellationToken);
 
         if (result.IsSuccess && savedSource is not null)
@@ -239,10 +247,12 @@ public sealed class NetworkSourceService : INetworkSourceService
     private async Task<NetworkBrowseResult> BrowseStorageFolderAsync(
         StorageFolder folder,
         NetworkProtocol protocol,
+        IReadOnlyCollection<string>? allowedExtensions,
         CancellationToken cancellationToken)
     {
         try
         {
+            HashSet<string>? allowedSet = NormalizeAllowedExtensions(allowedExtensions);
             IReadOnlyList<StorageFolder> subFolders = await folder.GetFoldersAsync().AsTask(cancellationToken);
             IReadOnlyList<StorageFile> files = await folder.GetFilesAsync().AsTask(cancellationToken);
 
@@ -266,7 +276,15 @@ public sealed class NetworkSourceService : INetworkSourceService
 
             foreach (StorageFile file in files)
             {
-                if (!file.IsSupported())
+                if (allowedSet is not null)
+                {
+                    string ext = NormalizeExtension(file.FileType);
+                    if (string.IsNullOrEmpty(ext) || !allowedSet.Contains(ext))
+                    {
+                        continue;
+                    }
+                }
+                else if (!file.IsSupported())
                 {
                     continue;
                 }
@@ -302,6 +320,37 @@ public sealed class NetworkSourceService : INetworkSourceService
             _logger.LogWarning(ex, "Failed browsing network folder '{FolderName}'.", folder.Name);
             return NetworkBrowseResult.Failure(NetworkBrowseErrorKind.Unreachable, ex.Message);
         }
+    }
+
+    private static HashSet<string>? NormalizeAllowedExtensions(IReadOnlyCollection<string>? allowedExtensions)
+    {
+        if (allowedExtensions is null)
+        {
+            return null;
+        }
+
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string rawExt in allowedExtensions)
+        {
+            string normalized = NormalizeExtension(rawExt);
+            if (!string.IsNullOrEmpty(normalized))
+            {
+                set.Add(normalized);
+            }
+        }
+
+        return set;
+    }
+
+    private static string NormalizeExtension(string? extension)
+    {
+        if (string.IsNullOrWhiteSpace(extension))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = extension.Trim();
+        return trimmed.StartsWith('.') ? trimmed : "." + trimmed;
     }
 
     private static NetworkSource ValidateAndNormalize(NetworkSourceInput input, IReadOnlyList<NetworkSource> existing)

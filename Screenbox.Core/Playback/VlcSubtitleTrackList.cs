@@ -1,6 +1,7 @@
 using Screenbox.Core.Helpers;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using LibVLCSharp.Shared;
 using Windows.Storage;
@@ -14,16 +15,29 @@ public sealed partial class VlcSubtitleTrackList : SingleSelectTrackList<Subtitl
 
     internal VlcMediaPlayer? Player { get; set; }
 
-    private class LazySubtitleTrack
+    private sealed class LazySubtitleTrack
     {
         public SubtitleTrack Track { get; }
 
-        public StorageFile File { get; }
+        public StorageFile? File { get; }
+
+        public Uri? Uri { get; }
 
         public LazySubtitleTrack(StorageFile file)
         {
             File = file;
             Track = new SubtitleTrack("-1", file.Name);
+        }
+
+        public LazySubtitleTrack(Uri uri, string? displayName = null)
+        {
+            Uri = uri;
+            string label = !string.IsNullOrWhiteSpace(displayName)
+                ? displayName
+                : Path.GetFileName(uri.AbsolutePath) is { Length: > 0 } fileName
+                    ? Uri.UnescapeDataString(fileName)
+                    : uri.OriginalString;
+            Track = new SubtitleTrack("-1", label);
         }
     }
 
@@ -87,7 +101,14 @@ public sealed partial class VlcSubtitleTrackList : SingleSelectTrackList<Subtitl
             if (Player != null && (trackSpu == -1 || Player.VlcPlayer.SpuCount < trackSpu))
             {
                 selectedTrack.Id = "-1";
-                Player.AddSubtitle(lazyTrack.File, true);
+                if (lazyTrack.File is not null)
+                {
+                    Player.AddSubtitle(lazyTrack.File, true);
+                }
+                else if (lazyTrack.Uri is not null)
+                {
+                    Player.AddSubtitle(lazyTrack.Uri, true);
+                }
             }
         }
     }
@@ -101,12 +122,50 @@ public sealed partial class VlcSubtitleTrackList : SingleSelectTrackList<Subtitl
         }
     }
 
+    public void AddExternalSubtitle(Uri uri, string? displayName = null, bool select = true)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (!uri.IsAbsoluteUri)
+        {
+            return;
+        }
+
+        string targetUri = uri.AbsoluteUri;
+        LazySubtitleTrack? existing = _pendingSubtitleTracks.FirstOrDefault(x =>
+            x.Uri is not null &&
+            string.Equals(x.Uri.AbsoluteUri, targetUri, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            if (select)
+            {
+                int existingIndex = TrackList.FindIndex(t => ReferenceEquals(t, existing.Track));
+                if (existingIndex >= 0)
+                {
+                    SelectedIndex = existingIndex;
+                }
+            }
+
+            return;
+        }
+
+        var lazySub = new LazySubtitleTrack(uri, displayName);
+        _pendingSubtitleTracks.Add(lazySub);
+        TrackList.Add(lazySub.Track);
+
+        if (select)
+        {
+            SelectedIndex = TrackList.Count - 1;
+        }
+    }
+
     private void AddExternalSubtitleInternal(StorageFile file, bool select)
     {
         string filePath = file.Path;
 
         // Check if the subtitle track already exists in the pending list
         var existing = _pendingSubtitleTracks.FirstOrDefault(x =>
+            x.File is not null &&
             !string.IsNullOrEmpty(filePath) &&
             string.Equals(x.File.Path, filePath, StringComparison.OrdinalIgnoreCase));
 

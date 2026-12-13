@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
+using Screenbox.Helpers;
 using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -84,17 +85,17 @@ public sealed partial class NotificationView : UserControl, IRecipient<TenFootMo
     {
         return kind switch
         {
-            NotificationKind.MusicLibraryAccessDenied => new HyperlinkButton
+            NotificationKind.MusicLibraryAccessDenied when !DeviceInfoHelper.IsXbox => new HyperlinkButton
             {
                 Content = CreateContentWithTrailingIcon(Strings.Resources.OpenPrivacySettingsButtonText),
                 NavigateUri = new Uri("ms-settings:privacy-musiclibrary"),
             },
-            NotificationKind.PicturesLibraryAccessDenied => new HyperlinkButton
+            NotificationKind.PicturesLibraryAccessDenied when !DeviceInfoHelper.IsXbox => new HyperlinkButton
             {
                 Content = CreateContentWithTrailingIcon(Strings.Resources.OpenPrivacySettingsButtonText),
                 NavigateUri = new Uri("ms-settings:privacy-pictures"),
             },
-            NotificationKind.VideosLibraryAccessDenied => new HyperlinkButton
+            NotificationKind.VideosLibraryAccessDenied when !DeviceInfoHelper.IsXbox => new HyperlinkButton
             {
                 Content = CreateContentWithTrailingIcon(Strings.Resources.OpenPrivacySettingsButtonText),
                 NavigateUri = new Uri("ms-settings:privacy-videos"),

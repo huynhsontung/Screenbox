@@ -69,6 +69,8 @@ public sealed partial class SettingsPage : Page
 
     private async void ManageSystemIndexingCard_Click(object sender, Windows.UI.Xaml.RoutedEventArgs e)
     {
+        if (DeviceInfoHelper.IsXbox) return;
+
         await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:search"));
     }
 

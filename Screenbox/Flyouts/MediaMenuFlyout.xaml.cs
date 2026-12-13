@@ -202,6 +202,11 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
                 OpenInFileExplorerItem.Visibility = Visibility.Visible;
                 OpenInFileExplorerItemKeyboardAccelerator.IsEnabled = true;
             }
+            else
+            {
+                OpenInFileExplorerItem.Visibility = Visibility.Collapsed;
+                OpenInFileExplorerItemKeyboardAccelerator.IsEnabled = false;
+            }
 
             // ShowProperties MenuFlyoutItem
             PropertiesItem.Text = Strings.Resources.Properties;

@@ -108,7 +108,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     private readonly RecentContext _recentContext;
     private readonly IRecentMediaCoordinator _recentMediaCoordinator;
     private readonly MediaViewModelFactory _mediaFactory;
-    private readonly IFilesService _filesService;
+    private readonly IInAppPickerService _inAppPickerService;
     private readonly GeneralSettingsContext _generalSettings;
     private readonly IQueueService _queueService;
     private readonly PlaylistsContext _playlistsContext;
@@ -130,7 +130,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         IRecentMediaCoordinator recentMediaCoordinator,
         SelectionViewModel selection,
         MediaViewModelFactory mediaFactory,
-        IFilesService filesService,
+        IInAppPickerService inAppPickerService,
         GeneralSettingsContext generalSettings,
         IQueueService queueService,
         PlaylistsContext playlistsContext,
@@ -146,7 +146,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         _recentContext = recentContext;
         _recentMediaCoordinator = recentMediaCoordinator;
         _mediaFactory = mediaFactory;
-        _filesService = filesService;
+        _inAppPickerService = inAppPickerService;
         _generalSettings = generalSettings;
         _queueService = queueService;
         _playlistsContext = playlistsContext;
@@ -610,9 +610,56 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     [RelayCommand]
     private async Task OpenFolderAsync()
     {
-        StorageFolder? folder = await _filesService.PickFolderAsync();
-        if (folder == null) return;
-        await Messenger.PlayFilesAsync(new IStorageItem[] { folder }, _queueService, _generalSettings.EnqueueAllFilesInFolder);
+        try
+        {
+            InAppPickerResult? result = await _inAppPickerService.PickFolderAsync();
+            if (result is null) return;
+
+            if (result.Folder is { } folder)
+            {
+                await Messenger.PlayFilesAsync(new IStorageItem[] { folder }, _queueService, _generalSettings.EnqueueAllFilesInFolder);
+                return;
+            }
+
+            if (result.NetworkEntries.Count > 0)
+            {
+                var items = new List<MediaViewModel>(result.NetworkEntries.Count);
+                foreach (BrowseEntry entry in result.NetworkEntries)
+                {
+                    if (!entry.IsPlayable)
+                    {
+                        continue;
+                    }
+
+                    if (entry.File is not null)
+                    {
+                        items.Add(_mediaFactory.GetOrCreate(entry.File));
+                    }
+                    else if (entry.Uri is not null)
+                    {
+                        MediaViewModel vm = _mediaFactory.GetOrCreate(entry.Uri);
+                        if (!string.IsNullOrWhiteSpace(entry.Name))
+                        {
+                            vm.Name = entry.Name;
+                        }
+
+                        items.Add(vm);
+                    }
+                }
+
+                if (items.Count > 0)
+                {
+                    QueueOrigin? origin = result.NetworkFolder is { } nf
+                        ? QueueOrigin.ForMediaCollection(nf.Title, nf.Uri?.OriginalString ?? string.Empty)
+                        : null;
+                    Messenger.Send(new SetQueueMessage(new QueueSession(0, items, origin: origin), shouldPlay: true));
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.FileOpenFailed, message: e.Message));
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]

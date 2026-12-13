@@ -44,6 +44,8 @@ public static class ServiceHelpers
         services.AddTransient<PlaylistViewModel>();
         services.AddTransient<PlaylistsPageViewModel>();
         services.AddTransient<SelectionViewModel>();
+        services.AddTransient<InAppMediaPickerViewModel>();
+        services.AddTransient<InAppSavePlaylistViewModel>();
         services.AddSingleton<CommonViewModel>();   // Shared between many pages
         services.AddSingleton<GamepadHintsViewModel>();
         services.AddSingleton<PlaybackSessionViewModel>(); // Playback customization settings; Avoid thread lock
@@ -99,5 +101,6 @@ public static class ServiceHelpers
         services.AddSingleton<ICredentialVaultService, CredentialVaultService>();
         services.AddSingleton<INetworkBrowserBackend, VlcNetworkBrowserBackend>();
         services.AddSingleton<INetworkSourceService, NetworkSourceService>();
+        services.AddSingleton<IInAppPickerService, InAppPickerService>();
     }
 }

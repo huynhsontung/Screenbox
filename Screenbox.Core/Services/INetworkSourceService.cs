@@ -46,4 +46,14 @@ public interface INetworkSourceService
     /// Browses a folder, saved network source, or URI target.
     /// </summary>
     Task<NetworkBrowseResult> BrowseAsync(BrowseTarget target, IMediaPlayer? mediaPlayer, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Browses a folder, saved network source, or URI target, optionally filtering files to <paramref name="allowedExtensions"/>
+    /// (or default supported media when null).
+    /// </summary>
+    Task<NetworkBrowseResult> BrowseAsync(
+        BrowseTarget target,
+        IMediaPlayer? mediaPlayer,
+        IReadOnlyCollection<string>? allowedExtensions,
+        CancellationToken cancellationToken = default);
 }

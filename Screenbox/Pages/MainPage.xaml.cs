@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
@@ -11,6 +14,7 @@ using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
+using Screenbox.Dialogs;
 using Screenbox.Helpers;
 using Screenbox.UI.Input;
 using Windows.ApplicationModel.DataTransfer;
@@ -36,7 +40,12 @@ using NavigationViewPaneDisplayMode = Microsoft.UI.Xaml.Controls.NavigationViewP
 
 namespace Screenbox.Pages;
 
-public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootModeChangedMessage>, IRecipient<BackNavigationStateChangedMessage>
+public sealed partial class MainPage : Page,
+    IContentFrame,
+    IRecipient<TenFootModeChangedMessage>,
+    IRecipient<BackNavigationStateChangedMessage>,
+    IRecipient<InAppPickerRequestMessage>,
+    IRecipient<InAppSavePlaylistRequestMessage>
 {
     public Type ContentSourcePageType => ContentFrame.SourcePageType;
 
@@ -56,6 +65,7 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
     private readonly KeyEventHandler _previewKeyDownHandler;
     private readonly PointerEventHandler _pointerPressedHandler;
     private readonly PointerEventHandler _pointerMovedHandler;
+    private readonly SemaphoreSlim _pickerDialogGate = new(1, 1);
     private Point? _lastPointerPosition;
     private Frame? _attachedInnerFrame;
 
@@ -68,8 +78,7 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
         UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
         ActualThemeChanged += (_, _) => UpdateTenFootShellSurfaces(Common.IsTenFootEnabled);
         Unloaded += MainPage_Unloaded;
-        WeakReferenceMessenger.Default.Register<TenFootModeChangedMessage>(this);
-        WeakReferenceMessenger.Default.Register<BackNavigationStateChangedMessage>(this);
+        EnsureMessengerRegistered();
 
         _pages = new Dictionary<string, Type>
         {
@@ -103,6 +112,94 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
     public void Receive(BackNavigationStateChangedMessage message)
     {
         UpdateCanGoBack();
+    }
+
+    public void Receive(InAppPickerRequestMessage message)
+    {
+        message.Reply(_dispatcherQueue.EnqueueAsync(() =>
+            ShowPickerDialogAsync(() => InAppMediaPickerDialog.ShowAsync(message.Request, message.CancellationToken))));
+    }
+
+    public void Receive(InAppSavePlaylistRequestMessage message)
+    {
+        message.Reply(_dispatcherQueue.EnqueueAsync(() =>
+            ShowPickerDialogAsync(() => InAppSavePlaylistDialog.ShowAsync(message.Request, message.CancellationToken))));
+    }
+
+    private void EnsureMessengerRegistered()
+    {
+        if (!WeakReferenceMessenger.Default.IsRegistered<TenFootModeChangedMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register<TenFootModeChangedMessage>(this);
+        }
+
+        if (!WeakReferenceMessenger.Default.IsRegistered<BackNavigationStateChangedMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register<BackNavigationStateChangedMessage>(this);
+        }
+
+        if (!WeakReferenceMessenger.Default.IsRegistered<InAppPickerRequestMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register<InAppPickerRequestMessage>(this);
+        }
+
+        if (!WeakReferenceMessenger.Default.IsRegistered<InAppSavePlaylistRequestMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register<InAppSavePlaylistRequestMessage>(this);
+        }
+    }
+
+    private async Task<InAppPickerResult?> ShowPickerDialogAsync(Func<Task<InAppPickerResult?>> showDialogAsync)
+    {
+        if (!await _pickerDialogGate.WaitAsync(0))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (HasOpenContentDialog())
+            {
+                _logger.LogWarning("Skipping in-app picker dialog because another ContentDialog is already open.");
+                return null;
+            }
+
+            return await showDialogAsync();
+        }
+        catch (COMException ex) when (ex.HResult == unchecked((int)0x80000019))
+        {
+            _logger.LogWarning(ex, "Skipped in-app picker dialog because a ContentDialog is already open.");
+            return null;
+        }
+        finally
+        {
+            _pickerDialogGate.Release();
+        }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ContentDialog))]
+    private bool HasOpenContentDialog()
+    {
+        IReadOnlyList<Windows.UI.Xaml.Controls.Primitives.Popup> openPopups = XamlRoot is not null
+            ? VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)
+            : Window.Current is not null
+                ? VisualTreeHelper.GetOpenPopups(Window.Current)
+                : Array.Empty<Windows.UI.Xaml.Controls.Primitives.Popup>();
+
+        foreach (Windows.UI.Xaml.Controls.Primitives.Popup popup in openPopups)
+        {
+            if (!popup.IsOpen || popup.Child is null)
+            {
+                continue;
+            }
+
+            if (popup.Child is ContentDialog || popup.Child.FindDescendant<ContentDialog>() is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool IsNavViewGamepadEnabled(bool playerVisible) => !playerVisible;
@@ -225,6 +322,7 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
 
     private void MainPage_Loaded(object sender, RoutedEventArgs e)
     {
+        EnsureMessengerRegistered();
         Window.Current.Dispatcher.AcceleratorKeyActivated += CoreDispatcher_AcceleratorKeyActivated;
         SystemNavigationManager.GetForCurrentView().BackRequested += System_BackRequested;
         Window.Current.CoreWindow.PointerPressed += CoreWindow_PointerPressed;
@@ -279,6 +377,7 @@ public sealed partial class MainPage : Page, IContentFrame, IRecipient<TenFootMo
 
     private void MainPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
         DetachInnerFrame();
         RemoveHandler(PreviewKeyDownEvent, _previewKeyDownHandler);
         RemoveHandler(PointerPressedEvent, _pointerPressedHandler);

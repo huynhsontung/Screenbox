@@ -33,4 +33,19 @@ public interface INetworkBrowserBackend
         IMediaPlayer? mediaPlayer,
         TimeSpan timeout,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Browses a network directory or share at <paramref name="uri"/> and returns unified <see cref="BrowseEntry"/> results
+    /// optionally filtered to <paramref name="allowedExtensions"/> (or default supported media when null).
+    /// </summary>
+    Task<NetworkBrowseResult> BrowseUriAsync(
+        Uri uri,
+        NetworkProtocol protocol,
+        string? username,
+        string? password,
+        string? sourceId,
+        IMediaPlayer? mediaPlayer,
+        TimeSpan timeout,
+        IReadOnlyCollection<string>? allowedExtensions,
+        CancellationToken cancellationToken = default);
 }

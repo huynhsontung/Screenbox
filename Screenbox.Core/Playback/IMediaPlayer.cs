@@ -54,6 +54,7 @@ public interface IMediaPlayer
     void StepForwardOneFrame();
     void StepBackwardOneFrame();
     void AddSubtitle(IStorageFile file, bool select = true);
+    void AddSubtitle(Uri uri, bool select = true);
     bool NextChapter();
     bool PreviousChapter();
     bool TryTakeSnapshot(string destinationFolderPath, uint width = 0, uint height = 0);

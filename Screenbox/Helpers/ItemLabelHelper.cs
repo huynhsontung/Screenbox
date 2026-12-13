@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Screenbox.Core;
 using Screenbox.Core.Enums;
@@ -338,4 +339,83 @@ public static class ItemLabelHelper
 
     public static string GetNetworkErrorMessage(string? errorMessage) =>
         string.IsNullOrWhiteSpace(errorMessage) ? Strings.Resources.NetworkUnreachableError : errorMessage;
+
+    public static string GetPickerTitle(InAppPickerMode mode) => mode switch
+    {
+        InAppPickerMode.OpenFolder => Strings.Resources.InAppPickerSelectFolderTitle,
+        InAppPickerMode.PickSubtitle => Strings.Resources.InAppPickerSelectSubtitleTitle,
+        InAppPickerMode.ImportPlaylist => Strings.Resources.InAppPickerImportPlaylistTitle,
+        InAppPickerMode.ExportPlaylist => Strings.Resources.InAppPickerExportPlaylistTitle,
+        _ => Strings.Resources.InAppPickerSelectFilesTitle
+    };
+
+    public static string GetPickerPrimaryButtonText(InAppPickerMode mode) => mode switch
+    {
+        InAppPickerMode.OpenFolder => Strings.Resources.InAppPickerSelectCurrentFolder,
+        _ => Strings.Resources.Open
+    };
+
+    public static string GetPickerFilterLabel(InAppPickerMode mode) => mode switch
+    {
+        InAppPickerMode.PickSubtitle => Strings.Resources.InAppPickerFilterSubtitles,
+        InAppPickerMode.ImportPlaylist => Strings.Resources.InAppPickerFilterPlaylists,
+        InAppPickerMode.OpenFolder => Strings.Resources.Folder,
+        _ => Strings.Resources.InAppPickerFilterAllSupported
+    };
+
+    public static string GetPickerEntryName(string name, InAppPickerLibraryCategory libraryCategory) => libraryCategory switch
+    {
+        InAppPickerLibraryCategory.Videos => Strings.Resources.Videos,
+        InAppPickerLibraryCategory.Music => Strings.Resources.Music,
+        _ => name
+    };
+
+    public static IReadOnlyList<string> GetPickerBreadcrumbs(
+        IReadOnlyList<string> breadcrumbs,
+        IReadOnlyList<InAppPickerLibraryCategory> categories)
+    {
+        if (breadcrumbs.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var localized = new string[breadcrumbs.Count];
+        for (int i = 0; i < breadcrumbs.Count; i++)
+        {
+            InAppPickerLibraryCategory category = i < categories.Count
+                ? categories[i]
+                : InAppPickerLibraryCategory.None;
+            localized[i] = GetPickerEntryName(breadcrumbs[i], category);
+        }
+
+        return localized;
+    }
+
+    public static string GetPickerEntryGlyph(BrowseEntryKind kind) => kind switch
+    {
+        BrowseEntryKind.Folder => "\uE8B7",
+        BrowseEntryKind.Server => "\uE968",
+        BrowseEntryKind.Playlist => "\uE8FD",
+        _ => "\uE8D2"
+    };
+
+    public static string GetPickerSelectionGlyph(bool isSelected) =>
+        isSelected ? "\uE73A" : "\uE739";
+
+    public static double GetPickerEntryOpacity(bool isEnabled) =>
+        isEnabled ? 1.0 : 0.45;
+
+    public static string FormatItemsSelectedCount(int count) =>
+        Strings.Resources.ItemsSelected(count);
+
+    public static string GetSavePlaylistErrorMessage(SavePlaylistErrorKind kind, string? fallbackMessage) => kind switch
+    {
+        SavePlaylistErrorKind.EmptyFileName => Strings.Resources.InAppSavePlaylistEmptyFileNameError,
+        SavePlaylistErrorKind.InvalidFileName => Strings.Resources.InAppSavePlaylistInvalidFileNameError,
+        SavePlaylistErrorKind.NoTargetFolder => Strings.Resources.InAppSavePlaylistNoTargetFolderError,
+        SavePlaylistErrorKind.ReadOnlyOrAccessDenied => Strings.Resources.InAppSavePlaylistReadOnlyError,
+        SavePlaylistErrorKind.IoFailure when !string.IsNullOrWhiteSpace(fallbackMessage) => fallbackMessage,
+        SavePlaylistErrorKind.IoFailure => Strings.Resources.InAppSavePlaylistReadOnlyError,
+        _ => string.Empty
+    };
 }

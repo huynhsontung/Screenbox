@@ -503,6 +503,13 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         VlcPlayer.AddSlave(MediaSlaveType.Subtitle, mrl, select);
     }
 
+    public void AddSubtitle(Uri uri, bool select = true)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (_playbackItem == null || !uri.IsAbsoluteUri) return;
+        VlcPlayer.AddSlave(MediaSlaveType.Subtitle, uri.AbsoluteUri, select);
+    }
+
     public void Close()
     {
         VlcPlayer.Dispose();
