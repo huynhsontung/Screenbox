@@ -26,13 +26,13 @@ When font definitions in `assets/fonts/` are modified or new glyph icons are add
 
 1. **Run the Font Generation Script**:
    ```pwsh
-   pwsh ./scripts/Generate-Fonts.ps1 -Publish
+   pwsh ./scripts/Build-FontAssets.ps1
    ```
 2. **Generated Output Location**:
-   - `Screenbox/Assets/Fonts/ScreenboxFluentIcons.ttf`
-   - `Screenbox/Assets/Fonts/ScreenboxMDL2Assets.ttf`
+   - `assets/fonts/ScreenboxFluentIcons.ttf`
+   - `assets/fonts/ScreenboxMDL2Assets.ttf`
 3. **Verification**:
-   - Verify generated `.ttf` files under `Screenbox/Assets/Fonts/`.
+   - Verify generated `.ttf` files under `assets/fonts/`.
    - Ensure the new glyphs match the character codes referenced in XAML or code (e.g., `GlyphConverter.cs`, `Icon.xaml`).
 
 ---

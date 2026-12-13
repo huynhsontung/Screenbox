@@ -4,25 +4,36 @@ This folder holds the custom icons, in the [Unified Font Object](https://github.
 
 ## Building the fonts
 
-This guide provides steps to set up your development environment and build the icon font.
+### Prerequisites
 
-### Building in FontForge GUI
+Install FontForge:
 
-1. Install FontForge
-   
+```powershell
+winget install --id FontForge.FontForge --exact --source winget
+```
+
+Choose one of the following workflows to build the fonts.
+
+### FontForge GUI
+
+1. Start FontForge and open the font folder (`.ufo`) through the **Open** dialog.
+2. Select `File` > `Generate Fonts... (Ctrl+Shift+G)`.
+3. Select **TrueType** from the dropdown list.
+4. In the **Options** dialog, clear all options except **TrueType Hints**.
+5. Clear **Validate Before Saving**.
+6. Select **Generate**.
+
+### FontForge CLI
+
+1. Open a terminal and navigate to the repository root folder.
+2. Run:
+
    ```powershell
-   winget install --id FontForge.FontForge --exact --source winget
+   ./scripts/Build-FontAssets.ps1
    ```
 
-2. Start FontForge and, from the **Open** Dialog, select the font folder (.ufo)
+The generated font files are written to the `assets/fonts` folder.
 
-3. Select `File` > `Generate Fonts... (Ctrl+Shift+G)`
+### License
 
-4. Pick **TrueType** from the dropdown list
-
-5. Uncheck all options in the `Options` dialog, except for **TrueType Hints**
-
-6. Uncheck the **Validate Before Saving** option
-
-7. Press `Generate`
-
+The font is licensed under the [SIL Open Font License, Version 1.1](OFL.txt).
