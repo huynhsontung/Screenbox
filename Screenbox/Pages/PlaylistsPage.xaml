@@ -180,7 +180,7 @@
             x:Name="PlaylistsGridView"
             Grid.Row="2"
             Margin="{StaticResource TopMediumMargin}"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ListViewExtensions.Command="{x:Bind Common.OpenPlaylistCommand}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
@@ -263,7 +263,7 @@
                         <Setter Target="SubHeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="SubHeaderMultiSelectButton.(ToolTipService.ToolTip)" Value="{x:Bind strings:Resources.Multiselect}" />
                         <Setter Target="SubHeaderMultiSelectButtonText.Visibility" Value="Collapsed" />
-                        <Setter Target="PlaylistsGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="PlaylistsGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="NoPlaylistsViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="NoPlaylistsPanelIcon.Margin" Value="0,0,0,0" />
                         <Setter Target="NoPlaylistsPanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
