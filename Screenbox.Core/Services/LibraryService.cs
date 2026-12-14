@@ -10,6 +10,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -538,6 +539,7 @@ public sealed class LibraryService : ILibraryService
                 song.Album = albumFactory.SongsToAlbums[song];
                 song.Artists = artistFactory.SongsToArtists[song].ToArray();
                 song.Album.UpdateProperties();
+                (song.Source as IFileMediaSource)?.ReleaseStorageFile();
                 target.Add(song);
             }
 
@@ -570,6 +572,7 @@ public sealed class LibraryService : ILibraryService
                 MediaViewModel video = _mediaFactory.Create(file);
                 video.IsFromLibrary = true;
                 await video.LoadDetailsAsync(_sourceMetadataService, cancellationToken);
+                (video.Source as IFileMediaSource)?.ReleaseStorageFile();
                 target.Add(video);
             }
 

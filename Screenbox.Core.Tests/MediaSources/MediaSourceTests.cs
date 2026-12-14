@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Services;
+using Windows.Storage;
 
 namespace Screenbox.Core.Tests.MediaSources;
 
@@ -145,5 +147,157 @@ public class MediaSourceTests
                 File.Delete(tempFile);
             }
         }
+    }
+
+    [Test]
+    public async Task FileMediaSource_FromStorageFile_StaysPinnedAcrossGC()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            FileMediaSource source = await CreateFromStorageFileAsync(tempFile);
+
+            ForceFullGC();
+
+            await Assert.That(source.StorageFile).IsNotNull();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_ReleaseStorageFile_AllowsGarbageCollection()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            FileMediaSource source = await CreateAndReleaseFromStorageFileAsync(tempFile);
+
+            ForceFullGC();
+
+            await Assert.That(source.StorageFile).IsNull();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_FromPath_UpdateStorageFile_UsesWeakReference()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile);
+            await UpdateWithStorageFileAsync(source, tempFile);
+
+            ForceFullGC();
+
+            await Assert.That(source.StorageFile).IsNull();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_WithToken_UpdateStorageFile_AndRelease_StaysPinned()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile, token: "mru-token");
+            await UpdateWithStorageFileAsync(source, tempFile);
+            source.ReleaseStorageFile();
+
+            ForceFullGC();
+
+            await Assert.That(source.StorageFile).IsNotNull();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_SettingTokenPromotesWeakStorageFileToPinned()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile);
+            await UpdateWithStorageFileAndAssignTokenAsync(source, tempFile, "mru-token");
+
+            ForceFullGC();
+
+            await Assert.That(source.StorageFile).IsNotNull();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<FileMediaSource> CreateFromStorageFileAsync(string path)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        return new FileMediaSource(file);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<FileMediaSource> CreateAndReleaseFromStorageFileAsync(string path)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        var source = new FileMediaSource(file);
+        source.ReleaseStorageFile();
+        return source;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task UpdateWithStorageFileAsync(FileMediaSource source, string path)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        source.UpdateStorageFile(file);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task UpdateWithStorageFileAndAssignTokenAsync(FileMediaSource source, string path, string token)
+    {
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        source.UpdateStorageFile(file);
+        source.Token = token;
+    }
+
+    private static void ForceFullGC()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 }

@@ -32,4 +32,11 @@ public interface IFileMediaSource : IMediaSource
     /// Updates the cached <see cref="Windows.Storage.StorageFile"/> instance.
     /// </summary>
     void UpdateStorageFile(StorageFile file);
+
+    /// <summary>
+    /// Releases any strong reference to the cached <see cref="Windows.Storage.StorageFile"/>
+    /// when the file can be re-resolved from its <see cref="Path"/>, allowing the WinRT proxy
+    /// to be garbage-collected while keeping a weak reference for short-term reuse.
+    /// </summary>
+    void ReleaseStorageFile();
 }
