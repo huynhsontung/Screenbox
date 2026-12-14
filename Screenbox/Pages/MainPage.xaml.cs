@@ -386,7 +386,7 @@ public sealed partial class MainPage : Page,
 
     private void MainPage_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if ((int)e.OriginalKey is >= 195 and <= 218)
+        if (XboxHelper.IsGamepadNavigationInput(e.OriginalKey))
         {
             HintsViewModel.NotifyGamepadInput();
         }

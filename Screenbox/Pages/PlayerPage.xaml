@@ -98,6 +98,7 @@
 
     <Grid
         x:Name="LayoutRoot"
+        GettingFocus="LayoutRoot_OnGettingFocus"
         KeyboardAcceleratorPlacementMode="Hidden"
         PointerMoved="{x:Bind ViewModel.OnPointerMoved}"
         PreviewKeyDown="LayoutRoot_OnPreviewKeyDown"
@@ -111,6 +112,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -197,6 +199,8 @@
             Grid.Column="1"
             Margin="16,0,10,0"
             Padding="0"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Left"
             AutomationProperties.Name="{x:Bind ViewModel.Media.Name, Mode=OneWay, FallbackValue={}}"
             BorderThickness="0"
             Command="{x:Bind ViewModel.RestorePlayerCommand}"
@@ -213,12 +217,14 @@
                     HorizontalAlignment="Left"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
                     Text="{x:Bind ViewModel.Media.Name, Mode=OneWay, FallbackValue={}}"
+                    TextTrimming="CharacterEllipsis"
                     TextWrapping="NoWrap" />
 
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource BodyTextBlockStyle}"
                     Text="{x:Bind ViewModel.Media.AltCaption, Mode=OneWay, FallbackValue={}}"
+                    TextTrimming="CharacterEllipsis"
                     TextWrapping="NoWrap"
                     Visibility="{x:Bind ViewModel.Media.AltCaption, Mode=OneWay, Converter={StaticResource StringVisibilityConverter}, FallbackValue=Collapsed}" />
             </StackPanel>
@@ -227,7 +233,7 @@
         <Grid
             x:Name="BackgroundElement"
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="4"
             Grid.Column="0"
             IsHitTestVisible="False"
             SizeChanged="BackgroundElementOnSizeChanged">
@@ -276,7 +282,7 @@
         <controls:LivelyWebWallpaperPlayer
             x:Name="LivelyWallpaperPlayer"
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="4"
             Grid.Column="0"
             x:Load="False"
             Visibility="Collapsed" />
@@ -284,7 +290,7 @@
         <controls:PlayerElement
             x:Name="VideoView"
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="4"
             Grid.Column="0"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
@@ -292,6 +298,7 @@
             ButtonMargin="0,52,0,84"
             Click="VideoView_OnClick"
             ContextFlyout="{x:Bind PlayerControls.PlayerContextMenu}"
+            ContextRequested="VideoView_OnContextRequested"
             DoubleTapped="VideoView_OnDoubleTapped"
             ManipulationCompleted="VideoView_OnManipulationCompleted" />
 
@@ -346,7 +353,7 @@
         <Button
             x:Name="RestorePlayerButton"
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="4"
             Grid.Column="0"
             Padding="8"
             HorizontalAlignment="Stretch"
@@ -427,7 +434,7 @@
         <Border
             x:Name="StatusBadgeBorder"
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="4"
             Grid.Column="0"
             Width="64"
             Height="64"
@@ -467,7 +474,7 @@
 
         <muxc:ProgressRing
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="4"
             Grid.Column="0"
             Width="64"
             Height="64"
@@ -487,6 +494,7 @@
         <Border
             x:Name="PlayerControlsBackground"
             Grid.Row="2"
+            Grid.RowSpan="2"
             Grid.Column="0"
             Background="{ThemeResource PlayerControlsBackgroundBrush}"
             Tapped="PlayerControlsBackground_OnTapped" />
@@ -495,7 +503,26 @@
             x:Name="PlayerControls"
             Grid.Row="2"
             Grid.Column="0"
-            Padding="6,20,6,12" />
+            Padding="6,20,6,12"
+            IsQuickOptionsOpen="{x:Bind ViewModel.IsQuickOptionsOpen, Mode=OneWay}" />
+
+        <controls:GamepadHintsBar
+            x:Name="PlayerOsdHintsBar"
+            Grid.Row="3"
+            Grid.Column="0"
+            Margin="32,0,32,20"
+            Canvas.ZIndex="8"
+            Hints="{x:Bind HintsViewModel.Hints, Mode=OneWay}"
+            IsOsdHidden="{x:Bind IsPlayerOsdHintsHidden(ViewModel.ControlsHidden, ViewModel.IsQuickOptionsOpen, HintsViewModel.IsModalDialogOpen), Mode=OneWay}"
+            Visibility="{x:Bind IsPlayerOsdHintsHostVisible(HintsViewModel.ShouldShowHints, ViewModel.IsPlayerVisibilityVisible, ViewModel.ViewMode), Mode=OneWay}" />
+
+        <controls:PlayerQuickOptionsDrawer
+            x:Name="QuickOptionsDrawer"
+            Grid.Row="0"
+            Grid.RowSpan="4"
+            Grid.Column="0"
+            Canvas.ZIndex="6"
+            Visibility="Collapsed" />
 
         <sbuc:TitleBar
             x:Name="PlayerTitleBar"
@@ -525,7 +552,7 @@
                     Command="{x:Bind ViewModel.GoBackCommand}"
                     Style="{StaticResource SubtleButtonStyle}">
                     <Button.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="I" />
+                        <KeyboardAccelerator Key="I" IsEnabled="{x:Bind IsNotQuickOptionsOpen(ViewModel.IsQuickOptionsOpen), Mode=OneWay}" />
                     </Button.KeyboardAccelerators>
                     <muxc:AnimatedIcon
                         x:Name="MinimizePlayerButtonIcon"
@@ -563,7 +590,8 @@
                             helpers:FocusRetentionHelper.IsEnabled="True"
                             Opened="PlayQueueFlyout_OnOpened"
                             Opening="PlayQueueFlyout_OnOpening"
-                            Placement="BottomEdgeAlignedLeft">
+                            Placement="BottomEdgeAlignedLeft"
+                            ShouldConstrainToRootBounds="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}">
                             <Flyout.FlyoutPresenterStyle>
                                 <Style BasedOn="{StaticResource DefaultFlyoutPresenterStyle}" TargetType="FlyoutPresenter">
                                     <!--  Remove side and bottom padding, allowing the content to set these values  -->
@@ -577,7 +605,7 @@
                                 x:Name="PlayQueue"
                                 Width="432"
                                 MinHeight="200"
-                                MaxHeight="500"
+                                MaxHeight="{x:Bind GetPlayQueueMaxHeight(Common.IsTenFootEnabled), Mode=OneWay}"
                                 Padding="12,0"
                                 x:Load="False"
                                 IsAccessKeyScope="True"
@@ -596,6 +624,7 @@
                         x:Name="TitleBarTitleTextBlock"
                         Style="{StaticResource SubtitleTextBlockStyle}"
                         Text="{x:Bind ViewModel.Media.Name, Mode=OneWay, FallbackValue={}}"
+                        TextTrimming="CharacterEllipsis"
                         TextWrapping="NoWrap" />
                     <TextBlock
                         x:Name="TitleBarSubtitleTextBlock"
@@ -928,7 +957,7 @@
                         <Setter Target="VideoView.CornerRadius" Value="{StaticResource ControlCornerRadius}" />
                         <Setter Target="VideoView.IsEnabled" Value="False" />
                         <Setter Target="AlbumArtPanel.(Grid.Row)" Value="0" />
-                        <Setter Target="AlbumArtPanel.(Grid.RowSpan)" Value="3" />
+                        <Setter Target="AlbumArtPanel.(Grid.RowSpan)" Value="4" />
                         <Setter Target="AlbumArtPanel.Margin" Value="0" />
                         <Setter Target="AlbumArtGlyph.FontSize" Value="32" />
                         <Setter Target="AlbumArt.BorderThickness" Value="0" />
@@ -964,7 +993,7 @@
                         <Setter Target="BackgroundElement.Opacity" Value="0" />
                         <Setter Target="VideoView.IsEnabled" Value="False" />
                         <Setter Target="AlbumArtPanel.(Grid.Row)" Value="0" />
-                        <Setter Target="AlbumArtPanel.(Grid.RowSpan)" Value="3" />
+                        <Setter Target="AlbumArtPanel.(Grid.RowSpan)" Value="4" />
                         <Setter Target="AlbumArtPanel.Margin" Value="0" />
                         <Setter Target="AlbumArtPanel.Opacity" Value="0" />
                         <Setter Target="StatusMessage.Visibility" Value="Collapsed" />
@@ -1034,6 +1063,16 @@
                 <VisualState x:Name="HiddenNormalMargin">
                     <VisualState.Setters>
                         <Setter Target="LayoutRoot.Margin" Value="12,0,12,-1" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TenFootNormalMargin">
+                    <VisualState.Setters>
+                        <Setter Target="LayoutRoot.Margin" Value="48,0,48,10" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="HiddenTenFootMargin">
+                    <VisualState.Setters>
+                        <Setter Target="LayoutRoot.Margin" Value="48,0,48,-1" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

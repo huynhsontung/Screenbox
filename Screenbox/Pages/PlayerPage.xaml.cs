@@ -10,8 +10,11 @@ using Screenbox.Controls;
 using Screenbox.Converters;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Screenbox.Services;
+using Screenbox.UI.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.System;
@@ -39,10 +42,13 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     internal CommonViewModel Common { get; }
 
+    internal GamepadHintsViewModel HintsViewModel { get; }
+
     private static readonly bool _isArabicLanguage = CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "ar";
 
     private readonly DispatcherQueueTimer _delayFlyoutOpenTimer;
     private readonly AccessibilitySettings _accessibilitySettings = new();
+    private readonly IPlayerFocusService _playerFocusService;
     private SolidColorBrush? _transparentBrush;
     private CancellationTokenSource? _animationCancellationTokenSource;
     private bool _startup;
@@ -50,9 +56,20 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
     public PlayerPage()
     {
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
+        HintsViewModel = Ioc.Default.GetRequiredService<GamepadHintsViewModel>();
+        _playerFocusService = Ioc.Default.GetRequiredService<IPlayerFocusService>();
         this.InitializeComponent();
+        PlayerFocusService.SetIsHiddenFocusTarget(HiddenButton, true);
         DataContext = Ioc.Default.GetRequiredService<PlayerPageViewModel>();
         _delayFlyoutOpenTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+
+        QuickOptionsDrawer.Initialize(
+            PlayerControls.TrackPickerViewModel,
+            PlayerControls.SeekBarViewModel,
+            PlayerControls.ViewModel);
+        PlayerControls.QuickOptionsRequested += PlayerControls_OnQuickOptionsRequested;
+        QuickOptionsDrawer.CloseRequested += QuickOptionsDrawer_OnCloseRequested;
+        Unloaded += OnUnloaded;
 
         RegisterSeekBarPointerHandlers();
         UpdatePreviewType();
@@ -66,6 +83,7 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
     public void Receive(TenFootModeChangedMessage message)
     {
         UpdateBackgroundAcrylicOpacity(ActualTheme);
+        UpdateMiniPlayerMargin();
         UpdateTenFootSurfaces();
     }
 
@@ -95,7 +113,61 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
             return;
         }
 
-        bool shouldHideControls = ViewModel is { ControlsHidden: false, ViewMode: WindowViewMode.Default };
+        if (ViewModel.IsQuickOptionsOpen)
+        {
+            if (!HasOpenModalPopup())
+            {
+                switch (e.Key)
+                {
+                    case VirtualKey.GamepadB:
+                    case VirtualKey.Escape:
+                    case VirtualKey.GamepadMenu:
+                        CloseQuickOptions();
+                        e.Handled = true;
+                        return;
+                    case VirtualKey.GamepadX:
+                    case VirtualKey.GamepadY:
+                    case VirtualKey.GamepadView:
+                    case VirtualKey.GamepadRightThumbstickLeft:
+                    case VirtualKey.GamepadRightThumbstickRight:
+                    case VirtualKey.GamepadRightThumbstickUp:
+                    case VirtualKey.GamepadRightThumbstickDown:
+                        e.Handled = true;
+                        return;
+                }
+
+                if (e.OriginalKey is VirtualKey.GamepadX
+                    or VirtualKey.GamepadY
+                    or VirtualKey.GamepadView
+                    or VirtualKey.GamepadRightThumbstickLeft
+                    or VirtualKey.GamepadRightThumbstickRight
+                    or VirtualKey.GamepadRightThumbstickUp
+                    or VirtualKey.GamepadRightThumbstickDown)
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                if (XboxHelper.IsGamepadPageNavigationDirection(e.OriginalKey))
+                {
+                    FocusNavigationDirection direction = XboxHelper.GetPageNavigationDirection(e.OriginalKey);
+                    if (direction == FocusNavigationDirection.Left)
+                    {
+                        QuickOptionsDrawer.SelectPreviousSection();
+                    }
+                    else if (direction == FocusNavigationDirection.Right)
+                    {
+                        QuickOptionsDrawer.SelectNextSection();
+                    }
+
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            base.OnKeyDown(e);
+            return;
+        }
 
         switch (e.Key)
         {
@@ -103,13 +175,50 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
                 ViewModel.ControlsHidden = false;
                 PlayQueueFlyout.ShowAt(PlayQueueButton,
                     new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.BottomEdgeAlignedLeft) });
+                e.Handled = true;
                 break;
             case VirtualKey.GamepadMenu:
-                VideoView.ContextFlyout.ShowAt(PlayerControls,
-                    new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
+                ViewModel.ControlsHidden = false;
+                if (Common.IsTenFootEnabled)
+                {
+                    OpenQuickOptions();
+                }
+                else
+                {
+                    VideoView.ContextFlyout.ShowAt(PlayerControls,
+                        new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
+                }
+
+                e.Handled = true;
                 break;
-            case VirtualKey.GamepadB when shouldHideControls:
-                ViewModel.TryHideControls(true);
+            case VirtualKey.GamepadB:
+                if (ViewModel.ViewMode != WindowViewMode.Default)
+                {
+                    ViewModel.GoBack();
+                    e.Handled = true;
+                }
+                else if (!ViewModel.ControlsHidden)
+                {
+                    if (!ViewModel.AudioOnly && ViewModel.TryHideControls(skipFocusCheck: true, userInitiated: true))
+                    {
+                        e.Handled = true;
+                    }
+                    else if (ViewModel.AudioOnly)
+                    {
+                        ViewModel.GoBack();
+                        e.Handled = true;
+                    }
+                    else
+                    {
+                        base.OnKeyDown(e);
+                    }
+                }
+                else
+                {
+                    ViewModel.GoBack();
+                    e.Handled = true;
+                }
+
                 break;
             default:
                 base.OnKeyDown(e);
@@ -130,13 +239,18 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (LayoutRoot.Transitions.Count != 0) return;
-        PaneThemeTransition transition = new()
-        {
-            Edge = EdgeTransitionLocation.Bottom
-        };
+        _playerFocusService.InputPaneVisibilityChanged -= PlayerFocusService_OnInputPaneVisibilityChanged;
+        _playerFocusService.InputPaneVisibilityChanged += PlayerFocusService_OnInputPaneVisibilityChanged;
 
-        LayoutRoot.Transitions.Add(transition);
+        if (LayoutRoot.Transitions.Count == 0)
+        {
+            PaneThemeTransition transition = new()
+            {
+                Edge = EdgeTransitionLocation.Bottom
+            };
+
+            LayoutRoot.Transitions.Add(transition);
+        }
 
         if (ViewModel.PlayerVisibility == PlayerVisibilityState.Visible)
         {
@@ -144,6 +258,46 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
             // Focus can fail if player is file activated
             // Controls are disabled by default until playback is ready
             PlayerControls.FocusFirstButton();
+        }
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _playerFocusService.InputPaneVisibilityChanged -= PlayerFocusService_OnInputPaneVisibilityChanged;
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+    }
+
+    private void PlayerFocusService_OnInputPaneVisibilityChanged(object? sender, bool isOpen)
+    {
+        if (isOpen || ViewModel.PlayerVisibility != PlayerVisibilityState.Visible)
+        {
+            return;
+        }
+
+        DispatcherQueue.GetForCurrentThread().TryEnqueue(DispatcherQueuePriority.Low, RestoreFocusAfterInputPane);
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(Control))]
+    private void RestoreFocusAfterInputPane()
+    {
+        if (ViewModel.PlayerVisibility != PlayerVisibilityState.Visible ||
+            FocusManager.GetFocusedElement() is Control { IsLoaded: true, Visibility: Visibility.Visible } ||
+            HasOpenModalPopup())
+        {
+            return;
+        }
+
+        if (ViewModel.IsQuickOptionsOpen)
+        {
+            QuickOptionsDrawer.FocusFirstElement();
+        }
+        else if (!ViewModel.ControlsHidden)
+        {
+            PlayerControls.FocusFirstButton();
+        }
+        else
+        {
+            HiddenButton.Focus(FocusState.Programmatic);
         }
     }
 
@@ -378,6 +532,13 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
         {
             VisualStateManager.GoToState(this, "NoMargin", false);
         }
+        else if (Common.IsTenFootEnabled)
+        {
+            VisualStateManager.GoToState(
+                this,
+                ViewModel.PlayerVisibility == PlayerVisibilityState.Hidden ? "HiddenTenFootMargin" : "TenFootNormalMargin",
+                false);
+        }
         else
         {
             switch (ViewModel.NavigationViewDisplayMode)
@@ -455,7 +616,7 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
             : ViewModel.ViewMode switch
             {
                 WindowViewMode.Compact => new Thickness(0, 4, 0, 0),
-                _ when Common.IsTenFootEnabled => new Thickness(32, 20, 32, 24),
+                _ when Common.IsTenFootEnabled => new Thickness(32, 16, 32, 12),
                 WindowViewMode.FullScreen => new Thickness(20),
                 _ => new Thickness(6, 20, 6, 12)
             };
@@ -472,10 +633,31 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
             {
                 LayoutRoot.Background = backgroundBrush;
             }
+
+            if (Common.IsTenFootEnabled)
+            {
+                if (ResolveThemeBrush(Application.Current.Resources, "TvCardBorderBrush", effectiveTheme, isHighContrast) is { } tvBorderBrush)
+                {
+                    LayoutRoot.BorderBrush = tvBorderBrush;
+                }
+            }
+            else
+            {
+                string borderKey = ViewModel.PlayerVisibility == PlayerVisibilityState.Minimal
+                    ? "MiniPlayerRevealBorderBrush"
+                    : "ControlElevationBorderBrush";
+                Brush? desktopBorderBrush = ResolveThemeBrush(Resources, borderKey, effectiveTheme, isHighContrast) ??
+                                            ResolveThemeBrush(Application.Current.Resources, borderKey, effectiveTheme, isHighContrast);
+                if (desktopBorderBrush is not null)
+                {
+                    LayoutRoot.BorderBrush = desktopBorderBrush;
+                }
+            }
         }
         else
         {
             LayoutRoot.ClearValue(Panel.BackgroundProperty);
+            LayoutRoot.ClearValue(Grid.BorderBrushProperty);
         }
 
         bool isAudioOnlyWithoutVisualizer = ViewModel.AudioOnly &&
@@ -583,6 +765,151 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
         }
     }
 
+    private void VideoView_OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (!Common.IsTenFootEnabled || ViewModel.PlayerVisibility != PlayerVisibilityState.Visible)
+        {
+            return;
+        }
+
+        OpenQuickOptions();
+        args.Handled = true;
+    }
+
+    private void PlayerControls_OnQuickOptionsRequested(object? sender, EventArgs e)
+    {
+        OpenQuickOptions();
+    }
+
+    private void QuickOptionsDrawer_OnCloseRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.PlayerVisibility == PlayerVisibilityState.Visible)
+        {
+            PlayerControls.FocusMoreButton();
+        }
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(Control))]
+    private void OpenQuickOptions(QuickOptionsSection? section = null)
+    {
+        if (ViewModel.PlayerVisibility != PlayerVisibilityState.Visible)
+        {
+            return;
+        }
+
+        ViewModel.ControlsHidden = false;
+        Control? trigger = (FocusManager.GetFocusedElement() as Control) ?? PlayerControls;
+        QuickOptionsDrawer.Open(trigger, section);
+    }
+
+    private void CloseQuickOptions()
+    {
+        QuickOptionsDrawer.Close(restoreFocus: true);
+    }
+
+    private bool HasOpenModalPopup()
+    {
+        return _playerFocusService.HasBlockingPopupOrEngagedSlider;
+    }
+
+    private bool IsNotQuickOptionsOpen(bool isQuickOptionsOpen)
+    {
+        return !isQuickOptionsOpen;
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(DependencyObject))]
+    private void LayoutRoot_OnGettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (!ViewModel.IsQuickOptionsOpen || HasOpenModalPopup())
+        {
+            return;
+        }
+
+        if (args.NewFocusedElement is not DependencyObject newElement ||
+            IsDescendantOf(newElement, QuickOptionsDrawer) ||
+            IsInsidePopupOrDialog(newElement))
+        {
+            return;
+        }
+
+        if (args.OldFocusedElement is DependencyObject oldElement &&
+            IsDescendantOf(oldElement, QuickOptionsDrawer))
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        Control target = QuickOptionsDrawer.GetInitialFocusTarget();
+        if (!args.TrySetNewFocusedElement(target))
+        {
+            args.Cancel = true;
+            QuickOptionsDrawer.FocusFirstElement();
+        }
+    }
+
+    private static bool IsDescendantOf(DependencyObject element, DependencyObject ancestor)
+    {
+        DependencyObject? current = element;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(ContentDialog))]
+    [DynamicWindowsRuntimeCast(typeof(Popup))]
+    private static bool IsInsidePopupOrDialog(DependencyObject element)
+    {
+        DependencyObject? current = element;
+        while (current is not null)
+        {
+            if (current is Popup or ContentDialog)
+            {
+                return true;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        Window? currentWindow = Window.Current;
+        if (currentWindow is not null)
+        {
+            foreach (Popup popup in VisualTreeHelper.GetOpenPopups(currentWindow))
+            {
+                if (popup.IsOpen && popup.Child is not null && IsDescendantOf(element, popup.Child))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsPlayerOsdHintsHidden(bool controlsHidden, bool isQuickOptionsOpen, bool isModalDialogOpen)
+    {
+        return controlsHidden && !isQuickOptionsOpen && !isModalDialogOpen;
+    }
+
+    private Visibility IsPlayerOsdHintsHostVisible(bool shouldShowHints, bool isPlayerVisible, WindowViewMode viewMode)
+    {
+        return shouldShowHints && isPlayerVisible && viewMode != WindowViewMode.Compact
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private double GetPlayQueueMaxHeight(bool isTenFootEnabled)
+    {
+        return isTenFootEnabled ? 380 : 500;
+    }
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
         e.Handled = true;
@@ -598,7 +925,24 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void LayoutRoot_OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.OriginalKey is VirtualKey.Space or VirtualKey.GamepadX &&
+        if (ViewModel.PlayerVisibility == PlayerVisibilityState.Visible)
+        {
+            if (ViewModel.ControlsHidden && XboxHelper.IsGamepadNavigationDirection(e.OriginalKey))
+            {
+                ViewModel.ControlsHidden = false;
+                ViewModel.NotifyControlsInteraction();
+                e.Handled = true;
+                return;
+            }
+
+            if (!ViewModel.ControlsHidden && XboxHelper.IsGamepadNavigationInput(e.OriginalKey))
+            {
+                ViewModel.NotifyControlsInteraction();
+            }
+        }
+
+        if (!ViewModel.IsQuickOptionsOpen &&
+            e.OriginalKey is VirtualKey.Space or VirtualKey.GamepadX &&
             !KeyboardAcceleratorHelper.IsControlKeyDown &&
             !KeyboardAcceleratorHelper.IsShiftKeyDown &&
             !e.KeyStatus.IsMenuKeyDown)
@@ -610,7 +954,8 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void LayoutRoot_OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
     {
-        if (e.OriginalKey is VirtualKey.Space or VirtualKey.GamepadX &&
+        if (!ViewModel.IsQuickOptionsOpen &&
+            e.OriginalKey is VirtualKey.Space or VirtualKey.GamepadX &&
             !KeyboardAcceleratorHelper.IsControlKeyDown &&
             !KeyboardAcceleratorHelper.IsShiftKeyDown &&
             !e.KeyStatus.IsMenuKeyDown)
@@ -622,31 +967,35 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void ChangeVolumeKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsQuickOptionsOpen) return;
         ViewModel.HandleVolumeKey(args.KeyboardAccelerator.Key);
         args.Handled = true;
     }
 
     private void SeekKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsQuickOptionsOpen) return;
         ViewModel.HandleSeekKey(args.KeyboardAccelerator.Key, args.KeyboardAccelerator.Modifiers);
         args.Handled = true;
     }
 
     private void FrameSteppingKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsQuickOptionsOpen) return;
         ViewModel.HandleFrameSteppingKey(args.KeyboardAccelerator.Key);
         args.Handled = true;
     }
 
     private void PlaybackRateKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsQuickOptionsOpen) return;
         ViewModel.HandlePlaybackRateToggleKey(args.KeyboardAccelerator.Key, args.KeyboardAccelerator.Modifiers);
         args.Handled = true;
     }
 
     private void WindowResizeKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (DeviceInfoHelper.IsXbox)
+        if (DeviceInfoHelper.IsXbox || ViewModel.IsQuickOptionsOpen)
             return;
 
         var boundsRect = Window.Current.CoreWindow.Bounds;
@@ -657,6 +1006,7 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void SeekToPercentageKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsQuickOptionsOpen) return;
         ViewModel.HandlePercentJumpKey(args.KeyboardAccelerator.Key);
         args.Handled = true;
     }
@@ -668,6 +1018,13 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void EscapeKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (ViewModel.IsQuickOptionsOpen)
+        {
+            CloseQuickOptions();
+            args.Handled = true;
+            return;
+        }
+
         switch (ViewModel.ViewMode)
         {
             case WindowViewMode.Compact:
@@ -676,7 +1033,7 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
                 args.Handled = true;
                 break;
             case WindowViewMode.Default:
-                ViewModel.TryHideControls();
+                ViewModel.TryHideControls(userInitiated: true);
                 args.Handled = true;
                 break;
         }

@@ -1,6 +1,9 @@
+using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml.Controls;
+using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Screenbox.UI;
@@ -14,13 +17,25 @@ using Windows.UI.Xaml.Input;
 
 namespace Screenbox.Controls;
 
-public sealed partial class PlayerControls : UserControl
+public sealed partial class PlayerControls : UserControl, IRecipient<TenFootModeChangedMessage>
 {
     public static readonly DependencyProperty BackgroundTransitionProperty = DependencyProperty.Register(
         nameof(BackgroundTransition),
         typeof(BrushTransition),
         typeof(PlayerControls),
         new PropertyMetadata(null));
+
+    public static readonly DependencyProperty IsQuickOptionsOpenProperty = DependencyProperty.Register(
+        nameof(IsQuickOptionsOpen),
+        typeof(bool),
+        typeof(PlayerControls),
+        new PropertyMetadata(false));
+
+    public bool IsQuickOptionsOpen
+    {
+        get => (bool)GetValue(IsQuickOptionsOpenProperty);
+        set => SetValue(IsQuickOptionsOpenProperty, value);
+    }
 
     public BrushTransition BackgroundTransition
     {
@@ -32,14 +47,20 @@ public sealed partial class PlayerControls : UserControl
     public MenuFlyout? PlayerContextMenu
     {
         [DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
-        get => (MenuFlyout?)MoreButton.Flyout;
+        get => (MenuFlyout?)Resources["NormalPlayerContextMenu"];
     }
+
+    public event EventHandler? QuickOptionsRequested;
 
     internal PlayerControlsViewModel ViewModel => (PlayerControlsViewModel)DataContext;
 
     internal CommonViewModel Common { get; }
 
     internal PlaybackSessionViewModel PlaybackSession { get; }
+
+    internal CompositeTrackPickerViewModel TrackPickerViewModel => AudioTrackSubtitlePicker.ViewModel;
+
+    internal SeekBarViewModel SeekBarViewModel => SeekBar.ViewModel;
 
     private Flyout? _castFlyout;
 
@@ -49,11 +70,65 @@ public sealed partial class PlayerControls : UserControl
         DataContext = Ioc.Default.GetRequiredService<PlayerControlsViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
+        Loaded += PlayerControls_OnLoaded;
+        Unloaded += PlayerControls_OnUnloaded;
+        UpdateMoreButtonFlyout();
+    }
+
+    public void Receive(TenFootModeChangedMessage message)
+    {
+        UpdateMoreButtonFlyout();
     }
 
     public void FocusFirstButton(FocusState value = FocusState.Programmatic)
     {
         PlayPauseButton.Focus(value);
+    }
+
+    public void FocusMoreButton(FocusState value = FocusState.Programmatic)
+    {
+        MoreButton.Focus(value);
+    }
+
+    private void PlayerControls_OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!WeakReferenceMessenger.Default.IsRegistered<TenFootModeChangedMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register(this);
+        }
+
+        UpdateMoreButtonFlyout();
+    }
+
+    private void PlayerControls_OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
+    private void UpdateMoreButtonFlyout()
+    {
+        MoreButton.Flyout = Common.IsTenFootEnabled
+            ? null
+            : (MenuFlyout)Resources["NormalPlayerContextMenu"];
+    }
+
+    private void MoreButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (Common.IsTenFootEnabled)
+        {
+            QuickOptionsRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private bool ShouldUseDesktopAdaptive(bool shouldBeAdaptive, bool isTenFootEnabled)
+    {
+        return shouldBeAdaptive && !isTenFootEnabled;
+    }
+
+    private bool IsTenFootMini(bool isTenFootEnabled, bool isMinimal, bool isCompact)
+    {
+        return isTenFootEnabled && isMinimal && !isCompact;
     }
 
     private void CastMenuFlyoutItem_OnClick(object sender, RoutedEventArgs e)
@@ -110,8 +185,18 @@ public sealed partial class PlayerControls : UserControl
         }
     }
 
+    private bool AreShortcutsEnabled(bool isQuickOptionsOpen) => !isQuickOptionsOpen;
+
+    private bool AreDesktopShortcutsEnabled(bool isQuickOptionsOpen) => DeviceInfoHelper.IsDesktop && !isQuickOptionsOpen;
+
     private void PlayPauseKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (IsQuickOptionsOpen)
+        {
+            args.Handled = true;
+            return;
+        }
+
         ViewModel.HandlePlaybackStateToggleKey();
         args.Handled = true;
     }
@@ -119,6 +204,12 @@ public sealed partial class PlayerControls : UserControl
     [DynamicWindowsRuntimeCast(typeof(SelectorItem))]
     private void PreviousNextKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (IsQuickOptionsOpen)
+        {
+            args.Handled = true;
+            return;
+        }
+
         if (FocusManager.GetFocusedElement() is SelectorItem && args.KeyboardAccelerator.Key is VirtualKey.PageUp or VirtualKey.PageDown)
         {
             args.Handled = true;
@@ -131,6 +222,12 @@ public sealed partial class PlayerControls : UserControl
 
     private void ToggleSubtitleKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (IsQuickOptionsOpen)
+        {
+            args.Handled = true;
+            return;
+        }
+
         // Ignore subtitle toggle when the key is pressed without modifiers and subtitles cannot be uniquely selected.
         if (args.KeyboardAccelerator.Modifiers == VirtualKeyModifiers.None && !ViewModel.HasSingleSubtitleTrackCount)
             return;

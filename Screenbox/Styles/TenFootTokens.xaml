@@ -110,9 +110,9 @@
     <Thickness x:Key="TvSafeGridViewPagePadding">40,24,40,24</Thickness>
     <Thickness x:Key="TvSafeMinimalPagePadding">32,24,32,24</Thickness>
     <Thickness x:Key="TvSafeGridViewMinimalPagePadding">32,24,32,24</Thickness>
-    <Thickness x:Key="TvSafeContentScrollBarMargin">0,0,0,108</Thickness>
-    <Thickness x:Key="TvSafeContentBottomMargin">0,0,0,116</Thickness>
-    <x:Double x:Key="TvSafeContentBottomPaddingHeight">116</x:Double>
+    <Thickness x:Key="TvSafeContentScrollBarMargin">0,0,0,142</Thickness>
+    <Thickness x:Key="TvSafeContentBottomMargin">0,0,0,148</Thickness>
+    <x:Double x:Key="TvSafeContentBottomPaddingHeight">148</x:Double>
     <Thickness x:Key="TvSafeOuterMargin">32,24,32,24</Thickness>
 
     <!--  10-foot card and list spacing tokens  -->

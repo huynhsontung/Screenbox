@@ -197,6 +197,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             if (result.Files.FirstOrDefault() is { } file)
             {
                 ItemSubtitleTrackList.AddExternalSubtitle(file, true);
+                RefreshSubtitleTracksAfterAdd();
                 Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
                 return;
             }
@@ -206,11 +207,13 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
                 if (networkEntry.File is { } netFile)
                 {
                     ItemSubtitleTrackList.AddExternalSubtitle(netFile, true);
+                    RefreshSubtitleTracksAfterAdd();
                     Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: netFile.Name));
                 }
                 else if (networkEntry.Uri is { IsAbsoluteUri: true } uri)
                 {
                     ItemSubtitleTrackList.AddExternalSubtitle(uri, networkEntry.Name, true);
+                    RefreshSubtitleTracksAfterAdd();
                     Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: networkEntry.Name));
                 }
             }
@@ -219,6 +222,12 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         {
             Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.SubtitleLoadFailed, message: e.Message));
         }
+    }
+
+    private void RefreshSubtitleTracksAfterAdd()
+    {
+        UpdateSubtitleTrackList();
+        SubtitleTrackIndex = (ItemSubtitleTrackList?.SelectedIndex + 1) ?? 0;
     }
 
     public void OnFlyoutOpening()

@@ -27,7 +27,8 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     IRecipient<TrackNavigationMessage>,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>,
     IRecipient<PropertyChangedMessage<WindowViewMode>>,
-    IRecipient<QueueCanNavigateChangedMessage>
+    IRecipient<QueueCanNavigateChangedMessage>,
+    IRecipient<ChangeAspectRatioMessage>
 {
     /// <summary>
     /// The observable play queue state. Bind to this for <c>Items</c>,
@@ -50,6 +51,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool IsMinimal { get; set; }
     [ObservableProperty] public partial bool PlayerShowChapters { get; set; }
     [ObservableProperty] public partial bool IsDisplayingRemainingTime { get; set; }
+    [ObservableProperty] public partial string SelectedAspectRatio { get; set; } = "Fit";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShouldBeAdaptive))]
@@ -108,6 +110,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
         Messenger.Register<PropertyChangedMessage<WindowViewMode>>(this);
         Messenger.Register<QueueCanNavigateChangedMessage>(this);
+        Messenger.Register<ChangeAspectRatioMessage>(this);
     }
 
     public void Receive(SettingChangedMessage<PlayerSettingsContext, bool> message)
@@ -321,6 +324,12 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         PreviousCommand.NotifyCanExecuteChanged();
     }
 
+    public void Receive(ChangeAspectRatioMessage message)
+    {
+        _aspectRatio = message.Value;
+        SelectedAspectRatio = AspectRatioHelper.Format(message.Value);
+    }
+
     [RelayCommand(CanExecute = nameof(CanGoNext))]
     private async Task Next() => await _coordinator.NextAsync();
 
@@ -347,23 +356,10 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [RelayCommand]
     private void SetAspectRatio(string aspect)
     {
-        switch (aspect)
-        {
-            case "Fit":
-                _aspectRatio = new Size(0, 0);
-                break;
-            case "Fill":
-                _aspectRatio = new Size(double.NaN, double.NaN);
-                break;
-            default:
-                string[] values = aspect.Split(':', StringSplitOptions.RemoveEmptyEntries);
-                if (values.Length != 2) return;
-                if (!double.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double width)) return;
-                if (!double.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double height)) return;
-                _aspectRatio = new Size(width, height);
-                break;
-        }
+        if (!AspectRatioHelper.TryParse(aspect, out Size parsed)) return;
 
+        _aspectRatio = parsed;
+        SelectedAspectRatio = aspect;
         Messenger.Send(new ChangeAspectRatioMessage(_aspectRatio));
         Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.AspectRatio, value: aspect).ShowMessage());
     }

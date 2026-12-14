@@ -1471,5 +1471,38 @@
   <data name="InAppSavePlaylistOverwriteWarning" xml:space="preserve">
     <value>A file with this name already exists and will be replaced.</value>
   </data>
+  <data name="QuickOptionsTitle" xml:space="preserve">
+    <value>Quick options</value>
+  </data>
+  <data name="QuickOptionsSpeedTab" xml:space="preserve">
+    <value>Speed</value>
+  </data>
+  <data name="QuickOptionsAspectTab" xml:space="preserve">
+    <value>Aspect</value>
+  </data>
+  <data name="QuickOptionsAudioDelayLabel" xml:space="preserve">
+    <value>Audio delay</value>
+  </data>
+  <data name="QuickOptionsSubtitleDelayLabel" xml:space="preserve">
+    <value>Subtitle delay</value>
+  </data>
+  <data name="QuickOptionsResetDelay" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="QuickOptionsNoChapters" xml:space="preserve">
+    <value>No chapters available</value>
+  </data>
+  <data name="QuickOptionsNoCastDevices" xml:space="preserve">
+    <value>Searching for cast devices...</value>
+  </data>
+  <data name="QuickOptionsAudioTracksHeader" xml:space="preserve">
+    <value>Audio track</value>
+  </data>
+  <data name="QuickOptionsSubtitleTracksHeader" xml:space="preserve">
+    <value>Subtitle track</value>
+  </data>
+  <data name="QuickOptionsVideoTracksHeader" xml:space="preserve">
+    <value>Video track</value>
+  </data>
 </root>
 

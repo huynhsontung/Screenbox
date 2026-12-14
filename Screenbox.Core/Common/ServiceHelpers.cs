@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Factories;
@@ -46,6 +47,7 @@ public static class ServiceHelpers
         services.AddTransient<SelectionViewModel>();
         services.AddTransient<InAppMediaPickerViewModel>();
         services.AddTransient<InAppSavePlaylistViewModel>();
+        services.AddTransient<PlayerQuickOptionsViewModel>();
         services.AddSingleton<CommonViewModel>();   // Shared between many pages
         services.AddSingleton<GamepadHintsViewModel>();
         services.AddSingleton<PlaybackSessionViewModel>(); // Playback customization settings; Avoid thread lock
@@ -102,5 +104,6 @@ public static class ServiceHelpers
         services.AddSingleton<INetworkBrowserBackend, VlcNetworkBrowserBackend>();
         services.AddSingleton<INetworkSourceService, NetworkSourceService>();
         services.AddSingleton<IInAppPickerService, InAppPickerService>();
+        services.TryAddSingleton<IPlayerFocusService, DefaultPlayerFocusService>();
     }
 }

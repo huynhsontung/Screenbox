@@ -165,6 +165,7 @@ sealed partial class App : Application
     private static IServiceProvider ConfigureServices()
     {
         ServiceCollection services = new();
+        services.AddSingleton<IPlayerFocusService, PlayerFocusService>();
         ServiceHelpers.PopulateCoreServices(services);
         services.AddLivelyWallpaperServices();
         services.AddSingleton<ITelemetryService, SentryTelemetryService>();

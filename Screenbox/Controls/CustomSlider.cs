@@ -1,3 +1,4 @@
+using Screenbox.UI.Input;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -17,6 +18,11 @@ internal sealed partial class CustomSlider : Slider
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
+        if (XboxHelper.IsGamepadNavigationUp(e.OriginalKey) || XboxHelper.IsGamepadNavigationDown(e.OriginalKey))
+        {
+            return;
+        }
+
         if (!IsKeyDownEnabled && !IsFocusEngaged) return;
         base.OnKeyDown(e);
     }

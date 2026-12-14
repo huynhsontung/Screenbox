@@ -79,7 +79,10 @@
                     KeyTipPlacementMode="Left"
                     Text="{x:Bind strings:Resources.OpenFiles}">
                     <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="O" Modifiers="Control" />
+                        <KeyboardAccelerator
+                            Key="O"
+                            IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
+                            Modifiers="Control" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
                 <MenuFlyoutSubItem
@@ -114,7 +117,10 @@
                     IsEnabled="{x:Bind ViewModel.HasActiveItem, Mode=OneWay}"
                     Text="{x:Bind strings:Resources.Properties}">
                     <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="I" Modifiers="Control" />
+                        <KeyboardAccelerator
+                            Key="I"
+                            IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
+                            Modifiers="Control" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
                 <MenuFlyoutSubItem
@@ -195,7 +201,10 @@
                     Text="{x:Bind strings:Resources.SaveCurrentFrame}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="S" Modifiers="Shift" />
+                        <KeyboardAccelerator
+                            Key="S"
+                            IsEnabled="{x:Bind AreDesktopShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
+                            Modifiers="Shift" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
                 <MenuFlyoutItem
@@ -207,7 +216,10 @@
                     KeyTipPlacementMode="Left"
                     Text="{x:Bind strings:Resources.Cast}">
                     <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="K" Modifiers="Control" />
+                        <KeyboardAccelerator
+                            Key="K"
+                            IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
+                            Modifiers="Control" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
                 <MenuFlyoutSubItem
@@ -373,8 +385,14 @@
                 Style="{StaticResource PlayerButtonStyle}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.IsPlaying), Mode=OneWay}" />
                 <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
-                    <KeyboardAccelerator Key="K" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
+                    <KeyboardAccelerator
+                        Key="P"
+                        Invoked="PlayPauseKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
+                    <KeyboardAccelerator
+                        Key="K"
+                        Invoked="PlayPauseKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
                     <!--<KeyboardAccelerator Key="Space" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />-->
                 </Button.KeyboardAccelerators>
             </Button>
@@ -394,8 +412,12 @@
                     <KeyboardAccelerator
                         Key="P"
                         Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
                         Modifiers="Shift" />
-                    <KeyboardAccelerator Key="PageUp" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
+                    <KeyboardAccelerator
+                        Key="PageUp"
+                        Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
                 </Button.KeyboardAccelerators>
             </Button>
             <Button
@@ -412,8 +434,12 @@
                     <KeyboardAccelerator
                         Key="N"
                         Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
                         Modifiers="Shift" />
-                    <KeyboardAccelerator Key="PageDown" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
+                    <KeyboardAccelerator
+                        Key="PageDown"
+                        Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
                 </Button.KeyboardAccelerators>
             </Button>
 
@@ -515,7 +541,7 @@
                 Visibility="Collapsed">
                 <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(VolumeControl.ViewModel.IsMute, VolumeControl.ViewModel.Volume), Mode=OneWay}" MirroredWhenRightToLeft="True" />
                 <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="M" />
+                    <KeyboardAccelerator Key="M" IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
                 </Button.KeyboardAccelerators>
             </Button>
             <controls:VolumeControl
@@ -536,7 +562,10 @@
                 Style="{StaticResource PlayerToggleButtonStyle}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToShuffleGlyph(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}" />
                 <ToggleButton.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="S" Modifiers="Control" />
+                    <KeyboardAccelerator
+                        Key="S"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
+                        Modifiers="Control" />
                 </ToggleButton.KeyboardAccelerators>
             </ToggleButton>
             <!--  Repeat  -->
@@ -552,7 +581,10 @@
                 Style="{StaticResource PlayerToggleButtonStyle}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToRepeatGlyph(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}" />
                 <ToggleButton.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="R" Modifiers="Control" />
+                    <KeyboardAccelerator
+                        Key="R"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
+                        Modifiers="Control" />
                 </ToggleButton.KeyboardAccelerators>
             </ToggleButton>
             <!--  Audio & Captions  -->
@@ -566,14 +598,19 @@
                 Style="{StaticResource PlayerButtonStyle}">
                 <FontIcon Glyph="&#xED1F;" MirroredWhenRightToLeft="True" />
                 <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="C" Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked" />
                     <KeyboardAccelerator
                         Key="C"
                         Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
+                    <KeyboardAccelerator
+                        Key="C"
+                        Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
                         Modifiers="Control" />
                     <KeyboardAccelerator
                         Key="C"
                         Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
+                        IsEnabled="{x:Bind AreShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
                         Modifiers="Control,Shift" />
                 </Button.KeyboardAccelerators>
                 <Button.Flyout>
@@ -606,7 +643,7 @@
                 <Button.KeyboardAccelerators>
                     <KeyboardAccelerator
                         Key="M"
-                        IsEnabled="{x:Bind helpers:DeviceInfoHelper.IsDesktop}"
+                        IsEnabled="{x:Bind AreDesktopShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}"
                         Modifiers="Control" />
                 </Button.KeyboardAccelerators>
             </Button>
@@ -625,8 +662,8 @@
                     Glyph="&#xE740;"
                     MirroredWhenRightToLeft="True" />
                 <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="F" IsEnabled="{x:Bind helpers:DeviceInfoHelper.IsDesktop}" />
-                    <KeyboardAccelerator Key="F11" IsEnabled="{x:Bind helpers:DeviceInfoHelper.IsDesktop}" />
+                    <KeyboardAccelerator Key="F" IsEnabled="{x:Bind AreDesktopShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
+                    <KeyboardAccelerator Key="F11" IsEnabled="{x:Bind AreDesktopShortcutsEnabled(IsQuickOptionsOpen), Mode=OneWay}" />
                 </Button.KeyboardAccelerators>
             </Button>
             <!--  More  -->
@@ -634,6 +671,7 @@
                 x:Name="MoreButton"
                 AccessKey="{x:Bind strings:KeyboardResources.PlayerMoreKey}"
                 AutomationProperties.Name="{x:Bind MoreButton.(ToolTipService.ToolTip)}"
+                Click="MoreButton_OnClick"
                 Flyout="{StaticResource NormalPlayerContextMenu}"
                 IsAccessKeyScope="True"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
@@ -651,7 +689,7 @@
                         <ui:ControlSizeTrigger
                             x:Name="AdaptiveHiddenControlSizeTrigger"
                             MaxWidth="720"
-                            CanTrigger="{x:Bind ViewModel.ShouldBeAdaptive, Mode=OneWay}"
+                            CanTrigger="{x:Bind ShouldUseDesktopAdaptive(ViewModel.ShouldBeAdaptive, Common.IsTenFootEnabled), Mode=OneWay}"
                             TargetElement="{x:Bind}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
@@ -682,6 +720,19 @@
                         <Setter Target="VolumeControl.Visibility" Value="Collapsed" />
                         <Setter Target="AudioAndCaptionButton.Visibility" Value="Collapsed" />
                         <Setter Target="FullscreenButton.Visibility" Value="Collapsed" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="TenFootMini">
+                    <VisualState.StateTriggers>
+                        <StateTrigger IsActive="{x:Bind IsTenFootMini(Common.IsTenFootEnabled, ViewModel.IsMinimal, ViewModel.IsCompact), Mode=OneWay}" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="VolumeButton.Visibility" Value="Visible" />
+                        <Setter Target="VolumeControl.Visibility" Value="Collapsed" />
+                        <Setter Target="AudioAndCaptionButton.Visibility" Value="Collapsed" />
+                        <Setter Target="CompactOverlayButton.Visibility" Value="Collapsed" />
+                        <Setter Target="FullscreenButton.Visibility" Value="Collapsed" />
+                        <Setter Target="MoreButton.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
