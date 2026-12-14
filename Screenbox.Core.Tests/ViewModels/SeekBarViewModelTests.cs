@@ -159,4 +159,82 @@ public sealed class SeekBarViewModelTests
             WeakReferenceMessenger.Default.UnregisterAll(vm);
         }
     }
+
+    [Test]
+    public async Task ScrubAndTogglePlayPause_UpdatePositionClampBoundsAndEmitExpectedMessages()
+    {
+        (SeekBarViewModel vm, _, PlayerContext playerContext) = CreateViewModel();
+        List<PlayerOsdUpdateMessage> osdMessages = [];
+        List<TogglePlayPauseMessage> playPauseMessages = [];
+        object recipient = new();
+        WeakReferenceMessenger.Default.Register<PlayerOsdUpdateMessage>(recipient, (_, msg) => osdMessages.Add(msg));
+        WeakReferenceMessenger.Default.Register<TogglePlayPauseMessage>(recipient, (_, msg) => playPauseMessages.Add(msg));
+
+        try
+        {
+            vm.Length = TimeSpan.FromMinutes(2).TotalMilliseconds;
+            vm.Time = TimeSpan.FromSeconds(10).TotalMilliseconds;
+
+            vm.IsSeekable = false;
+            PositionChangedResult ignored = vm.Scrub(TimeSpan.FromSeconds(5));
+            await Assert.That(ignored.NewPosition).IsEqualTo(TimeSpan.Zero);
+            await Assert.That(vm.Time).IsEqualTo(TimeSpan.FromSeconds(10).TotalMilliseconds);
+            await Assert.That(osdMessages).IsEmpty();
+
+            vm.IsSeekable = true;
+            PositionChangedResult forward = vm.Scrub(TimeSpan.FromSeconds(5));
+            await Assert.That(forward.NewPosition).IsEqualTo(TimeSpan.FromSeconds(15));
+            await Assert.That(vm.Time).IsEqualTo(TimeSpan.FromSeconds(15).TotalMilliseconds);
+            await Assert.That(osdMessages[^1].Kind).IsEqualTo(PlaybackCommandKind.FastForward);
+            await Assert.That(osdMessages[^1].HasMessage).IsTrue();
+            await Assert.That(osdMessages[^1].HasBadge).IsFalse();
+
+            PositionChangedResult backward = vm.Scrub(TimeSpan.FromSeconds(-30));
+            await Assert.That(backward.NewPosition).IsEqualTo(TimeSpan.Zero);
+            await Assert.That(osdMessages[^1].Kind).IsEqualTo(PlaybackCommandKind.Rewind);
+
+            playerContext.MediaPlayer = null;
+            PositionChangedResult noPlayer = vm.Scrub(TimeSpan.FromSeconds(5));
+            await Assert.That(noPlayer.NewPosition).IsEqualTo(TimeSpan.Zero);
+
+            vm.TogglePlayPause();
+            await Assert.That(playPauseMessages).HasSingleItem();
+            await Assert.That(playPauseMessages[0].ShowBadge).IsTrue();
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
+
+    [Test]
+    public async Task Scrub_ExtremeTimeSpanOffsets_SaturateWithoutOverflow()
+    {
+        (SeekBarViewModel vm, _, _) = CreateViewModel();
+
+        try
+        {
+            vm.IsSeekable = true;
+            vm.Length = TimeSpan.FromMinutes(2).TotalMilliseconds;
+            vm.Time = 10_000;
+
+            PositionChangedResult maxResult = vm.Scrub(TimeSpan.MaxValue);
+            await Assert.That(maxResult.NewPosition).IsEqualTo(TimeSpan.FromMinutes(2));
+            await Assert.That(vm.Time).IsEqualTo(TimeSpan.FromMinutes(2).TotalMilliseconds);
+
+            PositionChangedResult minResult = vm.Scrub(TimeSpan.MinValue);
+            await Assert.That(minResult.NewPosition).IsEqualTo(TimeSpan.Zero);
+            await Assert.That(vm.Time).IsEqualTo(0);
+
+            vm.Length = 0;
+            vm.Time = 0;
+            PositionChangedResult zeroDurationMax = vm.Scrub(TimeSpan.MaxValue);
+            await Assert.That(zeroDurationMax.NewPosition).IsEqualTo(TimeSpan.Zero);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+        }
+    }
 }

@@ -380,4 +380,65 @@ public sealed partial class PlayerElementViewModelTests
             await controller.ShutdownQueueAsync();
         }
     }
+
+    [Test]
+    public async Task OsdHideShow_KeepsDisplayRequestActive_AndPauseEndReleaseToZero()
+    {
+        var controller = DispatcherQueueController.CreateOnDedicatedThread();
+        var displayRequestService = new RecordingDisplayRequestService();
+        using var smtc = new StubSmtcService();
+        var playerContext = new PlayerContext();
+        var playerSettings = new PlayerSettingsContext(new MemorySettingsStorage());
+        var mediaPlayer = new TestMediaPlayer();
+        PlayerElementViewModel? vm = null;
+
+        try
+        {
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                vm = new PlayerElementViewModel(
+                    playerContext,
+                    new TestPlayerService(mediaPlayer),
+                    playerSettings,
+                    smtc,
+                    displayRequestService,
+                    NullLogger<PlayerElementViewModel>.Instance);
+            });
+            await InitializeMediaPlayerAsync(vm!, playerContext, mediaPlayer);
+
+            var videoItem = new TestPlaybackItem(new UriMediaSource(new Uri("https://example.com/movie.mkv")));
+            videoItem.VideoTrackList.AddTrack(new VideoTrack("1", "H264"));
+
+            mediaPlayer.RaisePlaybackItemChanged(videoItem);
+            mediaPlayer.RaisePlaybackStateChanged(MediaPlaybackState.Playing);
+            await FlushDispatcherAsync(controller.DispatcherQueue);
+            await Assert.That(displayRequestService.ActiveCount).IsEqualTo(1);
+
+            WeakReferenceMessenger.Default.Send(new PlayerControlsVisibilityChangedMessage(false));
+            WeakReferenceMessenger.Default.Send(new PlayerControlsVisibilityChangedMessage(true));
+            await FlushDispatcherAsync(controller.DispatcherQueue);
+            await Assert.That(displayRequestService.ActiveCount).IsEqualTo(1);
+
+            mediaPlayer.RaisePlaybackStateChanged(MediaPlaybackState.Paused, MediaPlaybackState.Playing);
+            await FlushDispatcherAsync(controller.DispatcherQueue);
+            await Assert.That(displayRequestService.ActiveCount).IsEqualTo(0);
+
+            mediaPlayer.RaisePlaybackStateChanged(MediaPlaybackState.Playing, MediaPlaybackState.Paused);
+            await FlushDispatcherAsync(controller.DispatcherQueue);
+            await Assert.That(displayRequestService.ActiveCount).IsEqualTo(1);
+
+            mediaPlayer.RaisePlaybackStateChanged(MediaPlaybackState.None, MediaPlaybackState.Playing);
+            await FlushDispatcherAsync(controller.DispatcherQueue);
+            await Assert.That(displayRequestService.ActiveCount).IsEqualTo(0);
+        }
+        finally
+        {
+            if (vm is not null)
+            {
+                WeakReferenceMessenger.Default.UnregisterAll(vm);
+            }
+
+            await controller.ShutdownQueueAsync();
+        }
+    }
 }

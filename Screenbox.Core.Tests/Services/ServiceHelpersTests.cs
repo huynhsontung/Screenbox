@@ -1,8 +1,10 @@
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.MediaSources;
+using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 using Windows.Foundation.Collections;
@@ -113,5 +115,38 @@ public class ServiceHelpersTests
         await Assert.That(provider.GetRequiredService<NetworkPageViewModel>()).IsNotNull();
         await Assert.That(provider.GetRequiredService<VideosPageViewModel>()).IsNotNull();
         await Assert.That(provider.GetRequiredService<MusicPageViewModel>()).IsNotNull();
+    }
+
+    [Test]
+    [NotInParallel("DefaultMessenger")]
+    public async Task PopulateCoreServices_ResolvesPlayerFocusQuickOptionsAndPlayerPageViewModels()
+    {
+        ServiceCollection services = new();
+        ServiceHelpers.PopulateCoreServices(services);
+        services.AddLogging();
+        services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
+        services.AddSingleton<INavigationService>(new Helpers.RecordingNavigationService());
+        services.AddSingleton<IWindowService>(new Helpers.StubWindowService());
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        IPlayerFocusService focusService = provider.GetRequiredService<IPlayerFocusService>();
+        MainPageViewModel mainPage = provider.GetRequiredService<MainPageViewModel>();
+        PlayerQuickOptionsViewModel quickOptions = provider.GetRequiredService<PlayerQuickOptionsViewModel>();
+        PlayerPageViewModel playerPage = provider.GetRequiredService<PlayerPageViewModel>();
+
+        try
+        {
+            await Assert.That(focusService).IsTypeOf<DefaultPlayerFocusService>();
+            await Assert.That(mainPage).IsNotNull();
+            await Assert.That(quickOptions).IsNotNull();
+            await Assert.That(playerPage).IsNotNull();
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(mainPage);
+            WeakReferenceMessenger.Default.UnregisterAll(quickOptions);
+            WeakReferenceMessenger.Default.UnregisterAll(playerPage);
+        }
     }
 }

@@ -228,4 +228,73 @@ public sealed class CompositeTrackPickerViewModelTests
             WeakReferenceMessenger.Default.UnregisterAll(recipient);
         }
     }
+
+    [Test]
+    public async Task AddSubtitleCommand_WhenFlyoutOpen_RefreshesSubtitleTracksAndIndex()
+    {
+        using var fixture = new TestDirectoryFixture();
+        string srtPath = Path.Combine(fixture.DirectoryPath, "dialog.srt");
+        await File.WriteAllTextAsync(srtPath, "1\n00:00:00,000 --> 00:00:01,000\nHi");
+        StorageFile srtFile = await StorageFile.GetFileFromPathAsync(srtPath);
+
+        (CompositeTrackPickerViewModel vm, _, RecordingFilesService filesService, _, _, _, TestPlaybackItem playbackItem) = CreateViewModel(isXbox: false);
+        filesService.PickFileResult = srtFile;
+
+        try
+        {
+            vm.OnFlyoutOpening();
+            await Assert.That(vm.SubtitleTracks).IsEmpty();
+            await Assert.That(vm.SubtitleTrackIndex).IsEqualTo(0);
+
+            await vm.AddSubtitleCommand.ExecuteAsync(null);
+
+            await Assert.That(vm.SubtitleTracks).HasSingleItem();
+            await Assert.That(vm.SubtitleTracks[0]).IsEqualTo("dialog.srt");
+            await Assert.That(vm.SubtitleTrackIndex).IsEqualTo(1);
+            await Assert.That(playbackItem.SubtitleTrackList.SelectedIndex).IsEqualTo(0);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+        }
+    }
+
+    [Test]
+    public async Task AddSubtitleCommand_OnXboxWhenFlyoutOpen_RefreshesSubtitleTracksAndIndex()
+    {
+        (CompositeTrackPickerViewModel vm, _, _, _, _, _, TestPlaybackItem playbackItem) = CreateViewModel(isXbox: true);
+        var entry = new BrowseEntry(
+            "episode.ass",
+            ".ass",
+            BrowseEntryKind.MediaFile,
+            NetworkProtocol.Smb,
+            new Uri("smb://nas/shows/episode.ass"),
+            null,
+            null,
+            "src1",
+            MediaPlaybackType.Unknown,
+            IsPlayable: false,
+            IsBrowsable: false);
+
+        object recipient = new();
+        WeakReferenceMessenger.Default.Register<InAppPickerRequestMessage>(
+            recipient,
+            (_, msg) => msg.Reply(InAppPickerResult.FromFiles((StorageFile[])[], (BrowseEntry[])[entry])));
+
+        try
+        {
+            vm.OnFlyoutOpening();
+            await vm.AddSubtitleCommand.ExecuteAsync(null);
+
+            await Assert.That(vm.SubtitleTracks).HasSingleItem();
+            await Assert.That(vm.SubtitleTracks[0]).IsEqualTo("episode.ass");
+            await Assert.That(vm.SubtitleTrackIndex).IsEqualTo(1);
+            await Assert.That(playbackItem.SubtitleTrackList.SelectedIndex).IsEqualTo(0);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
 }

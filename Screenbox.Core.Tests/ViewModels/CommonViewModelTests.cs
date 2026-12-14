@@ -273,6 +273,9 @@ public sealed class CommonViewModelTests
             await Assert.That(vm.ScrollBarMargin).IsEqualTo(TenFootLayoutMetrics.DesktopScrollBarMargin);
             await Assert.That(vm.FooterBottomPaddingMargin).IsEqualTo(TenFootLayoutMetrics.DesktopBottomMargin);
             await Assert.That(vm.FooterBottomPaddingHeight).IsEqualTo(TenFootLayoutMetrics.DesktopBottomPaddingHeight);
+            await Assert.That(vm.ScrollBarMargin.Bottom).IsEqualTo(142);
+            await Assert.That(vm.FooterBottomPaddingMargin.Bottom).IsEqualTo(148);
+            await Assert.That(vm.FooterBottomPaddingHeight).IsEqualTo(148);
 
             await Assert.That(TenFootLayoutMetrics.TvSafePagePadding.Left).IsGreaterThanOrEqualTo(48);
             await Assert.That(TenFootLayoutMetrics.TvSafePagePadding.Right).IsGreaterThanOrEqualTo(48);
@@ -282,6 +285,16 @@ public sealed class CommonViewModelTests
             await Assert.That(TenFootLayoutMetrics.GetMainContentGridPadding(false)).IsEqualTo(TenFootLayoutMetrics.DesktopMainContentGridPadding);
             await Assert.That(TenFootLayoutMetrics.GetHeaderNavViewMargin(true, false).Left).IsEqualTo(48);
             await Assert.That(TenFootLayoutMetrics.GetHeaderNavViewMargin(true, true).Left).IsEqualTo(32);
+            await Assert.That(TenFootLayoutMetrics.DesktopScrollBarMargin.Bottom).IsEqualTo(142);
+            await Assert.That(TenFootLayoutMetrics.DesktopBottomMargin.Bottom).IsEqualTo(148);
+            await Assert.That(TenFootLayoutMetrics.TvSafeScrollBarMargin.Bottom).IsEqualTo(142);
+            await Assert.That(TenFootLayoutMetrics.TvSafeBottomMargin.Bottom).IsEqualTo(148);
+
+            generalSettings.UseTenFootUi = true;
+            await Assert.That(vm.ScrollBarMargin.Bottom).IsEqualTo(142);
+            await Assert.That(vm.FooterBottomPaddingMargin.Bottom).IsEqualTo(148);
+            await Assert.That(vm.FooterBottomPaddingHeight).IsEqualTo(148);
+            await Assert.That(vm.FooterBottomPaddingHeight).IsGreaterThanOrEqualTo(138);
         }
         finally
         {

@@ -178,13 +178,32 @@ public sealed class GamepadHintsViewModelTests
 
             WeakReferenceMessenger.Default.Send(new PlayerQuickOptionsVisibilityChangedMessage(true));
             await Assert.That(vm.ActiveMode).IsEqualTo(GamepadHintMode.QuickOptions);
+            await Assert.That(vm.ShouldShowPlayerOsdHints).IsTrue();
             await AssertHintsEqualAsync(
                 vm.Hints,
                 new(GamepadHintButton.A, GamepadHintAction.Select),
                 new(GamepadHintButton.B, GamepadHintAction.Back));
 
+            WeakReferenceMessenger.Default.Send(new ModalDialogVisibilityChangedMessage(true));
+            await Assert.That(vm.ActiveMode).IsEqualTo(GamepadHintMode.Dialog);
+            await Assert.That(vm.ShouldShowPlayerOsdHints).IsTrue();
+            await AssertHintsEqualAsync(
+                vm.Hints,
+                new(GamepadHintButton.A, GamepadHintAction.Confirm),
+                new(GamepadHintButton.B, GamepadHintAction.Cancel));
+
+            WeakReferenceMessenger.Default.Send(new ModalDialogVisibilityChangedMessage(false));
+            await Assert.That(vm.ActiveMode).IsEqualTo(GamepadHintMode.QuickOptions);
+
             WeakReferenceMessenger.Default.Send(new PlayerQuickOptionsVisibilityChangedMessage(false));
             await Assert.That(vm.ActiveMode).IsEqualTo(GamepadHintMode.PlayerOsd);
+            await AssertHintsEqualAsync(
+                vm.Hints,
+                new(GamepadHintButton.A, GamepadHintAction.PlayPause),
+                new(GamepadHintButton.LeftRightShoulder, GamepadHintAction.Skip),
+                new(GamepadHintButton.Y, GamepadHintAction.Queue),
+                new(GamepadHintButton.Menu, GamepadHintAction.Options),
+                new(GamepadHintButton.B, GamepadHintAction.HideOsd));
         }
         finally
         {
