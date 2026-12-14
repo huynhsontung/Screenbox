@@ -227,6 +227,33 @@ public sealed partial class SeekBarViewModel :
         Messenger.SendPositionStatus(result.NewPosition, result.NaturalDuration, extra);
     }
 
+    /// <summary>
+    /// Scrubs the playback position by the specified offset for direct gamepad seek-bar navigation.
+    /// </summary>
+    /// <param name="offset">The signed seek offset to apply.</param>
+    /// <returns>The resulting position change, or <see langword="default"/> when seeking is unavailable.</returns>
+    public PositionChangedResult Scrub(TimeSpan offset)
+    {
+        if (!IsSeekable || MediaPlayer is null)
+        {
+            return default;
+        }
+
+        PositionChangedResult result = UpdatePosition(offset, isOffset: true, debounce: true);
+        TimeSpan delta = result.NewPosition - result.OriginalPosition;
+        string extra = $"{(delta > TimeSpan.Zero ? '+' : string.Empty)}{Humanizer.ToDuration(delta)}";
+        Messenger.SendPositionStatus(result.NewPosition, result.NaturalDuration, extra, showBadge: false);
+        return result;
+    }
+
+    /// <summary>
+    /// Toggles playback when the accept button is pressed while focused on the seek bar.
+    /// </summary>
+    public void TogglePlayPause()
+    {
+        Messenger.Send(new TogglePlayPauseMessage(true));
+    }
+
     public void OnSeekBarValueChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
         var newPosition = TimeSpan.FromMilliseconds(args.NewValue);
@@ -320,15 +347,35 @@ public sealed partial class SeekBarViewModel :
         }
 
         // Assume UI thread
-        Position = isOffset ? (currentPosition + position) switch
-        {
-            var newPosition when newPosition < TimeSpan.Zero => TimeSpan.Zero,
-            var newPosition when newPosition > NaturalDuration => NaturalDuration,
-            var newPosition => newPosition
-        } : position;
+        Position = isOffset ? AddAndClamp(currentPosition, position, NaturalDuration) : position;
         SetPlayerPosition(Position, debounce);
 
         return new PositionChangedResult(currentPosition, Position, _originalPosition, NaturalDuration);
+    }
+
+    private static TimeSpan AddAndClamp(TimeSpan current, TimeSpan offset, TimeSpan max)
+    {
+        TimeSpan effectiveMax = max < TimeSpan.Zero ? TimeSpan.Zero : max;
+        long currentTicks = current.Ticks;
+        long offsetTicks = offset.Ticks;
+
+        if (offsetTicks > 0 && currentTicks > long.MaxValue - offsetTicks)
+        {
+            return effectiveMax;
+        }
+
+        if (offsetTicks < 0 && currentTicks < long.MinValue - offsetTicks)
+        {
+            return TimeSpan.Zero;
+        }
+
+        TimeSpan sum = TimeSpan.FromTicks(currentTicks + offsetTicks);
+        if (sum < TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        return sum > effectiveMax ? effectiveMax : sum;
     }
 
     private void SetPlayerPosition(TimeSpan position, bool debounce)

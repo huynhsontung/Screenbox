@@ -55,6 +55,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     private static readonly int[] _volumeOptions = [100, 125, 150, 200];
 
     private readonly IFilesService _filesService;
+    private readonly IPlatformInfoService _platformInfo;
     private readonly LibraryContext _libraryContext;
     private readonly ILibraryCoordinator _libraryCoordinator;
     private readonly IRecentMediaCoordinator _recentMediaCoordinator;
@@ -81,6 +82,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
         PlaybackSettingsContext playbackSettings,
         GeneralSettingsContext generalSettings,
         IFilesService filesService,
+        IPlatformInfoService platformInfo,
         LibraryContext libraryContext,
         ILibraryCoordinator libraryCoordinator,
         IRecentMediaCoordinator recentMediaCoordinator,
@@ -92,6 +94,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
         PlaybackSettings = playbackSettings;
         GeneralSettings = generalSettings;
         _filesService = filesService;
+        _platformInfo = platformInfo;
         _libraryContext = libraryContext;
         _libraryCoordinator = libraryCoordinator;
         _recentMediaCoordinator = recentMediaCoordinator;
@@ -219,6 +222,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     [RelayCommand]
     private async Task ChangeFrameCaptureLocationAsync()
     {
+        if (_platformInfo.IsXbox) return;
+
         StorageFolder? folder = await _filesService.PickFolderAsync();
         if (folder is null) return;
 
@@ -230,6 +235,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     [RelayCommand]
     private async Task OpenFrameCaptureFolderAsync()
     {
+        if (_platformInfo.IsXbox) return;
+
         try
         {
             await LoadFrameCaptureFolderAsync();

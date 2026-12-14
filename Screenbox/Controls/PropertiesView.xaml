@@ -147,7 +147,8 @@
                         Margin="{StaticResource InfoBarHyperlinkButtonMargin}"
                         HorizontalAlignment="Left"
                         Command="{x:Bind ViewModel.OpenFileLocationCommand}"
-                        Content="{x:Bind strings:Resources.OpenFileLocation}" />
+                        Content="{x:Bind strings:Resources.OpenFileLocation}"
+                        Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}" />
                 </StackPanel>
             </muxc:Expander>
         </StackPanel>

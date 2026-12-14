@@ -25,7 +25,7 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
     [ObservableProperty]
     public partial PlaylistViewModel? ContextPlaylist { get; set; }
 
-    private readonly IFilesService _filesService;
+    private readonly IInAppPickerService _inAppPickerService;
     private readonly IPlaylistService _playlistService;
     private readonly PlaylistsContext _playlistsContext;
 
@@ -33,11 +33,11 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
 
     [ObservableProperty] public partial PlaylistViewModel? SelectedPlaylist { get; set; }
 
-    public PlaylistsPageViewModel(IFilesService filesService, IPlaylistService playlistService,
+    public PlaylistsPageViewModel(IInAppPickerService inAppPickerService, IPlaylistService playlistService,
         PlaylistsContext playlistsContext, SelectionViewModel selection)
     {
         Selection = selection;
-        _filesService = filesService;
+        _inAppPickerService = inAppPickerService;
         _playlistService = playlistService;
         _playlistsContext = playlistsContext;
 
@@ -82,27 +82,53 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
     [RelayCommand]
     private async Task ImportPlaylistAsync()
     {
-        StorageFile? file = await _filesService.PickFileAsync(".m3u8", ".m3u");
-        if (file is null) return;
+        try
+        {
+            InAppPickerResult? result = await _inAppPickerService.PickFileAsync(
+                FilesHelpers.SupportedPlaylistFormats,
+                InAppPickerMode.ImportPlaylist);
+            StorageFile? file = result?.Files.FirstOrDefault() ??
+                result?.NetworkEntries.FirstOrDefault(e => e.File is not null)?.File;
+            if (file is null) return;
 
-        IReadOnlyList<MediaViewModel> items = await _playlistService.ImportPlaylistItemsAsync(file);
-        if (items.Count == 0) return;
+            IReadOnlyList<MediaViewModel> items = await _playlistService.ImportPlaylistItemsAsync(file);
+            if (items.Count == 0) return;
 
-        var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
-        playlist.Name = file.DisplayName;
-        await playlist.AddItemsAsync(items);
-        Playlists.Insert(0, playlist);
-        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistCreated, title: playlist.Name));
+            var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
+            playlist.Name = file.DisplayName;
+            await playlist.AddItemsAsync(items);
+            Playlists.Insert(0, playlist);
+            Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistCreated, title: playlist.Name));
+        }
+        catch (Exception e)
+        {
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.FileOpenFailed, message: e.Message));
+        }
     }
 
     public async Task ExportPlaylistAsync(PlaylistViewModel playlist, string playlistFileDisplayName = "M3U8")
     {
-        var saveFileTypes = new Dictionary<string, IList<string>> { [playlistFileDisplayName] = [".m3u8"] };
-        StorageFile? file = await _filesService.PickSaveFileAsync(playlist.Name,
-            saveFileTypes, Windows.Storage.Pickers.PickerLocationId.MusicLibrary);
-        if (file is null) return;
+        try
+        {
+            InAppPickerResult? result = await _inAppPickerService.PickSavePlaylistAsync(playlist.Name, playlistFileDisplayName);
+            if (result is null) return;
 
-        await _playlistService.ExportPlaylistItemsAsync(playlist.Items.Select(item => item.Media).ToList(), file);
+            StorageFile? file = result.SaveFile;
+            if (file is null && result.ExportTargetFolder is not null && !string.IsNullOrWhiteSpace(result.ExportFileName))
+            {
+                file = await result.ExportTargetFolder.CreateFileAsync(
+                    result.ExportFileName,
+                    CreationCollisionOption.ReplaceExisting);
+            }
+
+            if (file is null) return;
+
+            await _playlistService.ExportPlaylistItemsAsync(playlist.Items.Select(item => item.Media).ToList(), file);
+        }
+        catch (Exception e)
+        {
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]

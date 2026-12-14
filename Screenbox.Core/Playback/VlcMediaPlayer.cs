@@ -247,6 +247,8 @@ public sealed class VlcMediaPlayer : IMediaPlayer
                 _updateMediaProperties = true;
             }
 
+            NaturalVideoWidth = 0;
+            NaturalVideoHeight = 0;
             PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(value, oldValue));
         }
     }
@@ -499,6 +501,13 @@ public sealed class VlcMediaPlayer : IMediaPlayer
         if (_playbackItem == null) return;
         string mrl = "winrt://" + StorageApplicationPermissions.FutureAccessList.Add(file, "subtitle");
         VlcPlayer.AddSlave(MediaSlaveType.Subtitle, mrl, select);
+    }
+
+    public void AddSubtitle(Uri uri, bool select = true)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (_playbackItem == null || !uri.IsAbsoluteUri) return;
+        VlcPlayer.AddSlave(MediaSlaveType.Subtitle, uri.AbsoluteUri, select);
     }
 
     public void Close()

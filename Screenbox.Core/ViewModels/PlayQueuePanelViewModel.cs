@@ -8,7 +8,9 @@ using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Factories;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.Storage;
 
@@ -41,21 +43,24 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
     private bool _hasItems;
 
     private readonly IPlayQueueCoordinator _coordinator;
-    private readonly IFilesService _filesService;
+    private readonly IInAppPickerService _inAppPickerService;
     private readonly IQueueService _queueService;
+    private readonly MediaViewModelFactory _mediaFactory;
 
     public PlayQueuePanelViewModel(
         PlayQueueContext queue,
         IPlayQueueCoordinator coordinator,
         SelectionViewModel selection,
-        IFilesService filesService,
-        IQueueService queueService)
+        IInAppPickerService inAppPickerService,
+        IQueueService queueService,
+        MediaViewModelFactory mediaFactory)
     {
         Queue = queue;
         _coordinator = coordinator;
         Selection = selection;
-        _filesService = filesService;
+        _inAppPickerService = inAppPickerService;
         _queueService = queueService;
+        _mediaFactory = mediaFactory;
         _hasItems = queue.Items.Count > 0;
         Queue.Items.CollectionChanged += ItemsOnCollectionChanged;
 
@@ -188,12 +193,51 @@ public sealed partial class PlayQueuePanelViewModel : ObservableRecipient
     {
         try
         {
-            IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync();
-            if (files is null || files.Count == 0) return;
-            var playlist = await _queueService.TryParseQueueAsync(files);
-            if (playlist?.Items.Count > 0)
+            InAppPickerResult? result = await _inAppPickerService.PickMultipleFilesAsync();
+            if (result is null || !result.HasItems) return;
+
+            if (result.Files.Count > 0)
             {
-                _coordinator.Enqueue(playlist.Items);
+                var playlist = await _queueService.TryParseQueueAsync(result.Files);
+                if (playlist?.Items.Count > 0)
+                {
+                    _coordinator.Enqueue(playlist.Items);
+                }
+            }
+
+            var extraMedia = new List<MediaViewModel>(result.MediaItems.Count + result.NetworkEntries.Count);
+            extraMedia.AddRange(result.MediaItems);
+            foreach (BrowseEntry entry in result.NetworkEntries)
+            {
+                if (entry.File is not null)
+                {
+                    extraMedia.Add(_mediaFactory.GetOrCreate(entry.File));
+                }
+                else if (entry.Uri is not null)
+                {
+                    MediaViewModel vm = _mediaFactory.GetOrCreate(entry.Uri);
+                    if (!string.IsNullOrWhiteSpace(entry.Name))
+                    {
+                        vm.Name = entry.Name;
+                    }
+
+                    extraMedia.Add(vm);
+                }
+            }
+
+            if (extraMedia.Count > 0)
+            {
+                var extraItems = new List<QueueItemViewModel>(extraMedia.Count);
+                foreach (MediaViewModel media in extraMedia)
+                {
+                    QueueSession parsed = await _queueService.ParseQueueAsync(media);
+                    extraItems.AddRange(parsed.Items);
+                }
+
+                if (extraItems.Count > 0)
+                {
+                    _coordinator.Enqueue(extraItems);
+                }
             }
         }
         catch (Exception e)

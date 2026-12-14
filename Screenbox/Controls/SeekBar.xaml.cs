@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.WinUI;
 using Screenbox.Core;
 using Screenbox.Core.ViewModels;
+using Screenbox.UI.Input;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Input;
@@ -139,6 +140,37 @@ public sealed partial class SeekBar : UserControl
         PointerPoint pointer = e.GetCurrentPoint((UIElement)sender);
         int mouseWheelDelta = pointer.Properties.MouseWheelDelta;
         ViewModel.OnSeekBarPointerWheelChanged(mouseWheelDelta, e.KeyModifiers);
+    }
+
+    private void SeekBarSlider_OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (XboxHelper.IsGamepadNavigationLeft(e.OriginalKey))
+        {
+            if (ViewModel.IsSeekable)
+            {
+                ViewModel.Scrub(TimeSpan.FromMilliseconds(-SeekBarSlider.SmallChange));
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (XboxHelper.IsGamepadNavigationRight(e.OriginalKey))
+        {
+            if (ViewModel.IsSeekable)
+            {
+                ViewModel.Scrub(TimeSpan.FromMilliseconds(SeekBarSlider.SmallChange));
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (XboxHelper.IsGamepadNavigationAccept(e.OriginalKey))
+        {
+            ViewModel.TogglePlayPause();
+            e.Handled = true;
+        }
     }
 
     private void ResetPreviewToolTip()

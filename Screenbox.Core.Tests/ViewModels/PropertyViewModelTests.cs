@@ -26,6 +26,7 @@ using VideoTrack = Screenbox.Core.Playback.VideoTrack;
 
 namespace Screenbox.Core.Tests.ViewModels;
 
+[NotInParallel("DefaultMessenger")]
 public partial class PropertyViewModelTests
 {
     private static StorageMetadataService CreateStorageMetadataService() =>
@@ -256,6 +257,39 @@ public partial class PropertyViewModelTests
         await Assert.That(vm.MediaProperties.First(p => p.Key == MediaProperty.Producers).Value).IsEqualTo("Storage Producer");
         await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.BitRate).Value).IsEqualTo("5000 kbps");
         await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.Resolution).Value).IsEqualTo("1920×1080");
+    }
+
+    [Test]
+    public async Task OpenFileLocationCommand_CanExecuteAndDelegation_MatchesSourceType()
+    {
+        var filesService = new RecordingFilesService();
+        var vm = new PropertyViewModel(
+            filesService,
+            CreateStorageMetadataService(),
+            new TestMetadataService(),
+            CreatePlayerContextWithPlayer(),
+            new FakePlayerService(),
+            new FakeBufferManager());
+
+        var httpMedia = new MediaViewModel(new UriMediaSource(new Uri("https://example.com/video.mp4")));
+        vm.UpdateProperties(httpMedia);
+        await Assert.That(vm.CanNavigateToFile).IsFalse();
+        await Assert.That(vm.OpenFileLocationCommand.CanExecute(null)).IsFalse();
+
+        var fileUriMedia = new MediaViewModel(new UriMediaSource(new Uri("file:///C:/videos/movie.mp4")));
+        vm.UpdateProperties(fileUriMedia);
+        await Assert.That(vm.CanNavigateToFile).IsTrue();
+        await Assert.That(vm.OpenFileLocationCommand.CanExecute(null)).IsTrue();
+        vm.OpenFileLocationCommand.Execute(null);
+        await Assert.That(filesService.OpenFileLocationPathCalls).HasSingleItem();
+        await Assert.That(filesService.OpenFileLocationPathCalls[0]).IsEqualTo("file:///C:/videos/movie.mp4");
+
+        var filePathMedia = new MediaViewModel(new FileMediaSource(@"C:\videos\sample.mp4"));
+        vm.UpdateProperties(filePathMedia);
+        await Assert.That(vm.CanNavigateToFile).IsTrue();
+        vm.OpenFileLocationCommand.Execute(null);
+        await Assert.That(filesService.OpenFileLocationPathCalls.Count).IsEqualTo(2);
+        await Assert.That(filesService.OpenFileLocationPathCalls[1]).IsEqualTo(@"C:\videos\sample.mp4");
     }
 
     private sealed class DummyFilesService : IFilesService

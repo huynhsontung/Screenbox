@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Screenbox.Core.Events;
 using Screenbox.Core.Playback;
 using Windows.Devices.Enumeration;
@@ -51,13 +52,33 @@ public partial class TestMediaPlayer : IMediaPlayer
     public double Volume { get; set; } = 1.0;
     public IPlaybackItem? PlaybackItem { get; set; }
 
+    public List<(Uri Uri, bool Select)> AddSubtitleUriCalls { get; } = [];
+
     public void Close() { }
     public virtual void Play() => PlaybackState = MediaPlaybackState.Playing;
     public virtual void Pause() => PlaybackState = MediaPlaybackState.Paused;
     public void StepForwardOneFrame() { }
     public void StepBackwardOneFrame() { }
     public void AddSubtitle(IStorageFile file, bool select = true) { }
+    public void AddSubtitle(Uri uri, bool select = true) => AddSubtitleUriCalls.Add((uri, select));
     public bool NextChapter() => false;
     public bool PreviousChapter() => false;
     public bool TryTakeSnapshot(string destinationFolderPath, uint width = 0, uint height = 0) => false;
+
+    public void RaisePlaybackStateChanged(MediaPlaybackState newState, MediaPlaybackState oldState = MediaPlaybackState.None)
+    {
+        PlaybackState = newState;
+        PlaybackStateChanged?.Invoke(this, new ValueChangedEventArgs<MediaPlaybackState>(newState, oldState));
+    }
+
+    public void RaiseNaturalVideoSizeChanged()
+    {
+        NaturalVideoSizeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void RaisePlaybackItemChanged(IPlaybackItem? newItem, IPlaybackItem? oldItem = null)
+    {
+        PlaybackItem = newItem;
+        PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(newItem, oldItem));
+    }
 }

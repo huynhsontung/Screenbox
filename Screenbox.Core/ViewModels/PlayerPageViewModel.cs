@@ -22,10 +22,7 @@ using Windows.Foundation;
 using Windows.Media.Playback;
 using Windows.Storage;
 using Windows.System;
-using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 
 namespace Screenbox.Core.ViewModels;
 
@@ -38,7 +35,8 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     IRecipient<DragDropMessage>,
     IRecipient<VisualizerChangedMessage>,
     IRecipient<PropertyChangedMessage<NavigationViewDisplayMode>>,
-    IRecipient<PropertyChangedMessage<WindowViewMode>>
+    IRecipient<PropertyChangedMessage<WindowViewMode>>,
+    IRecipient<PlayerQuickOptionsVisibilityChangedMessage>
 {
     private const VirtualKey VK_OEM_PLUS = (VirtualKey)0xBB;
     private const VirtualKey VK_OEM_COMMA = (VirtualKey)0xBC;
@@ -53,6 +51,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial NavigationViewDisplayMode NavigationViewDisplayMode { get; set; }
     [ObservableProperty] public partial MediaViewModel? Media { get; set; }
     [ObservableProperty] public partial bool ShowVisualizer { get; set; }
+    [ObservableProperty] public partial bool IsQuickOptionsOpen { get; set; }
 
     /// <summary>
     /// Gets or sets a value that specifies the playback command of the on-screen display.
@@ -118,7 +117,9 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     private readonly IMediaThumbnailService _thumbnailService;
     private readonly PlayerContext _playerContext;
     private readonly MediaViewModelFactory _mediaFactory;
-    private bool _visibilityOverride;
+    private readonly IPlayerFocusService _playerFocusService;
+    private volatile bool _visibilityOverride;
+    private int _visibilityOverrideVersion;
     private bool _resizeNext;
     private bool _isPlayPauseHoldActive;
     private double _playbackRateBeforeHold;
@@ -130,7 +131,8 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         IPlaybackMetadataService playbackMetadataService,
         IMediaThumbnailService thumbnailService,
         PlayerContext playerContext,
-        INavigationService navigationService, MediaViewModelFactory mediaFactory)
+        INavigationService navigationService, MediaViewModelFactory mediaFactory,
+        IPlayerFocusService playerFocusService)
     {
         _windowService = windowService;
         _playerSettings = playerSettings;
@@ -141,6 +143,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         _thumbnailService = thumbnailService;
         _playerContext = playerContext;
         _mediaFactory = mediaFactory;
+        _playerFocusService = playerFocusService;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _openingTimer = _dispatcherQueue.CreateTimer();
         _controlsVisibilityTimer = _dispatcherQueue.CreateTimer();
@@ -151,7 +154,8 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         PlayerVisibility = PlayerVisibilityState.Hidden;
 
         // Strong reference handlers. No need to unsubscribe since PlayerPageViewModel has the same lifetime as the app.
-        FocusManager.GotFocus += FocusManagerOnFocusChanged;
+        _playerFocusService.FocusChanged += PlayerFocusServiceOnFocusChanged;
+        _playerFocusService.InputPaneVisibilityChanged += PlayerFocusServiceOnInputPaneVisibilityChanged;
         navigationService.Navigated += OnNavigationServiceNavigated;
 
         if (MediaPlayer != null)
@@ -169,6 +173,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         Messenger.Register<VisualizerChangedMessage>(this);
         Messenger.Register<PropertyChangedMessage<NavigationViewDisplayMode>>(this);
         Messenger.Register<PropertyChangedMessage<WindowViewMode>>(this);
+        Messenger.Register<PlayerQuickOptionsVisibilityChangedMessage>(this);
     }
 
     public async void Receive(DragDropMessage message)
@@ -179,7 +184,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     public void Receive(VisualizerChangedMessage message)
     {
         if (message.Path is null) return;
-        ShowVisualizer = AudioOnly && !string.IsNullOrEmpty(message.Path);
+        ShowVisualizer = !SystemInformation.IsXbox && AudioOnly && !string.IsNullOrEmpty(message.Path);
     }
 
     public void Receive(TogglePlayerVisibilityMessage message)
@@ -204,6 +209,26 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     {
         if (message.Sender is not WindowContext) return;
         _dispatcherQueue.TryEnqueue(() => ViewMode = message.NewValue);
+    }
+
+    public void Receive(PlayerQuickOptionsVisibilityChangedMessage message)
+    {
+        if (message.IsOpen)
+        {
+            if (PlayerVisibility != PlayerVisibilityState.Visible)
+            {
+                return;
+            }
+
+            IsQuickOptionsOpen = true;
+            ControlsHidden = false;
+            _controlsVisibilityTimer.Stop();
+        }
+        else
+        {
+            IsQuickOptionsOpen = false;
+            DelayHideControls();
+        }
     }
 
     private void OnNavigationServiceNavigated(object? sender, EventArgs e)
@@ -657,7 +682,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     /// <param name="currentSize">The size of the current window.</param>
     public void HandleResizeKey(VirtualKey key, VirtualKeyModifiers modifiers, Size currentSize)
     {
-        if (MediaPlayer is null)
+        if (SystemInformation.IsXbox || MediaPlayer is null)
             return;
 
         var videoSize = new Size(MediaPlayer.NaturalVideoWidth, MediaPlayer.NaturalVideoHeight);
@@ -705,6 +730,23 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
             // On Desktop, user expect Space to pause without needing to see the controls
             Messenger.Send(new TogglePlayPauseMessage(true));
         }
+
+        DelayHideControls();
+    }
+
+    /// <summary>
+    /// Resets the OSD auto-hide timer following active gamepad or seek-bar interaction.
+    /// </summary>
+    public void NotifyControlsInteraction()
+    {
+        if (PlayerVisibility == PlayerVisibilityState.Visible &&
+            !ControlsHidden &&
+            !AudioOnly &&
+            !IsQuickOptionsOpen &&
+            !_playerFocusService.IsInputPaneOpen)
+        {
+            DelayHideControls();
+        }
     }
 
     partial void OnControlsHiddenChanged(bool value)
@@ -723,7 +765,15 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     partial void OnPlayerVisibilityChanged(PlayerVisibilityState value)
     {
-        if (value != PlayerVisibilityState.Visible) ControlsHidden = false;
+        if (value != PlayerVisibilityState.Visible)
+        {
+            ControlsHidden = false;
+            if (IsQuickOptionsOpen)
+            {
+                IsQuickOptionsOpen = false;
+                Messenger.Send(new PlayerQuickOptionsVisibilityChangedMessage(false));
+            }
+        }
     }
 
     [RelayCommand]
@@ -755,24 +805,15 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         PlayerVisibility = PlayerVisibilityState.Visible;
     }
 
-    [DynamicWindowsRuntimeCast(typeof(Control))]
-    public bool TryHideControls(bool skipFocusCheck = false)
+    public bool TryHideControls(bool skipFocusCheck = false, bool userInitiated = false)
     {
-        bool shouldCheckPlaying = _playerSettings.ShowControls && !IsPlaying;
+        if (IsQuickOptionsOpen || _playerFocusService.IsInputPaneOpen) return false;
+
+        bool shouldCheckPlaying = !userInitiated && _playerSettings.ShowControls && !IsPlaying;
         if (PlayerVisibility != PlayerVisibilityState.Visible || shouldCheckPlaying ||
             SeekBarPointerInteracting || AudioOnly || ControlsHidden) return false;
 
-        if (!skipFocusCheck)
-        {
-            Control? focused = FocusManager.GetFocusedElement() as Control;
-            // Don't hide controls when a Slider is in focus since user can interact with Slider
-            // using arrow keys without affecting focus.
-            if (focused is Slider { IsFocusEngaged: true }) return false;
-
-            // Do not hide controls while a popup is open.
-            bool isPopupOpen = VisualTreeHelper.GetOpenPopups(Window.Current).Any();
-            if (isPopupOpen) return false;
-        }
+        if (!skipFocusCheck && _playerFocusService.HasBlockingPopupOrEngagedSlider) return false;
 
         ControlsHidden = true;
 
@@ -784,7 +825,14 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private void DelayHideControls()
     {
-        if (PlayerVisibility != PlayerVisibilityState.Visible || AudioOnly) return;
+        if (PlayerVisibility != PlayerVisibilityState.Visible ||
+            AudioOnly ||
+            IsQuickOptionsOpen ||
+            _playerFocusService.IsInputPaneOpen)
+        {
+            _controlsVisibilityTimer.Stop();
+            return;
+        }
 
         int delayInSeconds = _playerSettings.ControlsHideDelay;
         _controlsVisibilityTimer.Debounce(() => TryHideControls(), TimeSpan.FromSeconds(delayInSeconds));
@@ -792,22 +840,41 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private void OverrideControlsDelayHide(int delay = 400)
     {
+        int version = Interlocked.Increment(ref _visibilityOverrideVersion);
         _visibilityOverride = true;
-        Task.Delay(delay).ContinueWith(_ => _visibilityOverride = false);
+        Task.Delay(delay).ContinueWith(_ =>
+        {
+            if (Volatile.Read(ref _visibilityOverrideVersion) == version)
+            {
+                _visibilityOverride = false;
+            }
+        }, TaskScheduler.Default);
     }
 
-    private void FocusManagerOnFocusChanged(object? sender, FocusManagerGotFocusEventArgs e)
+    private void PlayerFocusServiceOnFocusChanged(object? sender, EventArgs e)
     {
-        if (_visibilityOverride) return;
+        if (_visibilityOverride || _playerFocusService.IsFocusOnHiddenTarget) return;
         ControlsHidden = false;
         DelayHideControls();
+    }
+
+    private void PlayerFocusServiceOnInputPaneVisibilityChanged(object? sender, bool isOpen)
+    {
+        if (isOpen)
+        {
+            _controlsVisibilityTimer.Stop();
+        }
+        else
+        {
+            DelayHideControls();
+        }
     }
 
     private void UpdatePropertiesWithCurrentItem(MediaViewModel? current)
     {
         Media = current;
         AudioOnly = current == null || current.MediaType == MediaPlaybackType.Music;
-        ShowVisualizer = current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
+        ShowVisualizer = !SystemInformation.IsXbox && current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
         if (current != null)
         {
             // Auto-resize player window
@@ -863,7 +930,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private void OnNaturalVideoSizeChanged(IMediaPlayer sender, EventArgs args)
     {
-        if (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always) return;
+        if (SystemInformation.IsXbox || (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always)) return;
         _resizeNext = false;
 
         _dispatcherQueue.TryEnqueue(() =>
@@ -881,7 +948,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private double? ResizeWindow(Size desiredSize, double scalar = 1)
     {
-        if (scalar < 0 || _windowService.ViewMode != WindowViewMode.Default) return null;
+        if (SystemInformation.IsXbox || scalar < 0 || _windowService.ViewMode != WindowViewMode.Default) return null;
         double actualScalar = _windowService.ResizeWindow(desiredSize, scalar);
         return actualScalar > 0 ? actualScalar : null;
     }

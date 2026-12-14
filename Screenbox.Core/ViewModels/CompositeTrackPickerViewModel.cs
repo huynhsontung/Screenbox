@@ -11,6 +11,7 @@ using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Windows.Storage;
@@ -66,6 +67,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     public partial TrackPickerDisplayMode DisplayMode { get; set; } = TrackPickerDisplayMode.Composite;
 
     private readonly IFilesService _filesService;
+    private readonly IInAppPickerService _inAppPickerService;
     private readonly ISubtitleService _subtitleService;
     private readonly PlaybackSettingsContext _playbackSettings;
     private readonly PlayerContext _playerContext;
@@ -75,10 +77,12 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     public CompositeTrackPickerViewModel(
         PlayerContext playerContext,
         IFilesService filesService,
+        IInAppPickerService inAppPickerService,
         ISubtitleService subtitleService,
         PlaybackSettingsContext playbackSettings)
     {
         _filesService = filesService;
+        _inAppPickerService = inAppPickerService;
         _subtitleService = subtitleService;
         _playbackSettings = playbackSettings;
         _playerContext = playerContext;
@@ -184,16 +188,46 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         try
         {
             if (ItemSubtitleTrackList == null) return;
-            StorageFile? file = await _filesService.PickFileAsync([.. FilesHelpers.SupportedSubtitleFormats, "*"]);
-            if (file == null) return;
+            InAppPickerResult? result = await _inAppPickerService.PickFileAsync(
+                FilesHelpers.SupportedSubtitleFormats,
+                InAppPickerMode.PickSubtitle,
+                desktopFormats: (string[])[.. FilesHelpers.SupportedSubtitleFormats, "*"]);
+            if (result is null || !result.HasItems) return;
 
-            ItemSubtitleTrackList.AddExternalSubtitle(file, true);
-            Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
+            if (result.Files.FirstOrDefault() is { } file)
+            {
+                ItemSubtitleTrackList.AddExternalSubtitle(file, true);
+                RefreshSubtitleTracksAfterAdd();
+                Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
+                return;
+            }
+
+            if (result.NetworkEntries.FirstOrDefault(e => e.File is not null || e.Uri is { IsAbsoluteUri: true }) is { } networkEntry)
+            {
+                if (networkEntry.File is { } netFile)
+                {
+                    ItemSubtitleTrackList.AddExternalSubtitle(netFile, true);
+                    RefreshSubtitleTracksAfterAdd();
+                    Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: netFile.Name));
+                }
+                else if (networkEntry.Uri is { IsAbsoluteUri: true } uri)
+                {
+                    ItemSubtitleTrackList.AddExternalSubtitle(uri, networkEntry.Name, true);
+                    RefreshSubtitleTracksAfterAdd();
+                    Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: networkEntry.Name));
+                }
+            }
         }
         catch (Exception e)
         {
             Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.SubtitleLoadFailed, message: e.Message));
         }
+    }
+
+    private void RefreshSubtitleTracksAfterAdd()
+    {
+        UpdateSubtitleTrackList();
+        SubtitleTrackIndex = (ItemSubtitleTrackList?.SelectedIndex + 1) ?? 0;
     }
 
     public void OnFlyoutOpening()

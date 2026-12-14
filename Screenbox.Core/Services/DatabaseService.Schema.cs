@@ -12,7 +12,7 @@ namespace Screenbox.Core.Services;
 
 public sealed partial class DatabaseService
 {
-    private const int CurrentDurableSchemaVersion = 1;
+    private const int CurrentDurableSchemaVersion = 2;
     private const int SqliteCorruptErrorCode = 11;
     private const int SqliteNotADbErrorCode = 26;
     private const string CorruptBackupSuffix = ".corrupt";
@@ -100,6 +100,7 @@ public sealed partial class DatabaseService
     private async Task RecoverCorruptDatabaseAsync(string dbPath, string connectionString)
     {
         List<PlaylistRecordDto> salvagedPlaylists = TrySalvagePlaylists(dbPath);
+        List<NetworkSource> salvagedNetworkSources = TrySalvageNetworkSources(dbPath);
         QuarantineCorruptDatabase(dbPath);
 
         using var connection = new SqliteConnection(connectionString);
@@ -115,6 +116,7 @@ public sealed partial class DatabaseService
         ExecuteNonQuery(connection, CreateRecentEntriesSql);
         ExecuteNonQuery(connection, CreatePlaylistsSql);
         ExecuteNonQuery(connection, CreatePlaylistItemsSql);
+        ExecuteNonQuery(connection, CreateNetworkSourcesSql);
         ExecuteNonQuery(connection, $"PRAGMA user_version = {CurrentDurableSchemaVersion};");
 
         if (salvagedPlaylists.Count > 0)
@@ -126,6 +128,12 @@ public sealed partial class DatabaseService
         else
         {
             migrationComplete = await TryImportLegacyPlaylistsAsync(connection);
+        }
+
+        if (salvagedNetworkSources.Count > 0)
+        {
+            RestoreNetworkSources(connection, salvagedNetworkSources);
+            _logger.LogInformation("Restored {NetworkSourceCount} salvaged network sources after database recovery.", salvagedNetworkSources.Count);
         }
 
         transaction.Commit();
@@ -162,11 +170,22 @@ public sealed partial class DatabaseService
     {
         ExecuteNonQuery(connection, CreatePlaylistsSql);
         ExecuteNonQuery(connection, CreatePlaylistItemsSql);
+        ExecuteNonQuery(connection, CreateNetworkSourcesSql);
 
         int currentVersion = ReadUserVersion(connection);
         if (currentVersion < CurrentDurableSchemaVersion)
         {
-            // Future durable schema migrations for playlists/playlist_items must run sequentially
+            if (currentVersion < 1)
+            {
+                // Baseline v1 durable tables (playlists/playlist_items) ensured above.
+            }
+
+            if (currentVersion < 2)
+            {
+                // Durable v2 adds network_sources via CREATE TABLE IF NOT EXISTS above.
+            }
+
+            // Future durable schema migrations for playlists/playlist_items/network_sources must run sequentially
             // here using ALTER TABLE or SQLite's temp-table copy-and-rename pattern (never DROP TABLE).
             ExecuteNonQuery(connection, $"PRAGMA user_version = {CurrentDurableSchemaVersion};");
         }
@@ -321,6 +340,112 @@ public sealed partial class DatabaseService
         }
 
         return playlists;
+    }
+
+    private List<NetworkSource> TrySalvageNetworkSources(string dbPath)
+    {
+        var sources = new List<NetworkSource>();
+        if (!File.Exists(dbPath))
+        {
+            return sources;
+        }
+
+        string salvageConnectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+        }.ToString();
+
+        try
+        {
+            using var connection = new SqliteConnection(salvageConnectionString);
+            connection.Open();
+
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT id, name, protocol, host, share_or_path, port, username, is_pinned, last_accessed FROM network_sources;";
+            using var reader = cmd.ExecuteReader();
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            while (reader.Read())
+            {
+                try
+                {
+                    if (reader.IsDBNull(0) || reader.IsDBNull(3))
+                    {
+                        continue;
+                    }
+
+                    string id = reader.GetString(0);
+                    string host = reader.GetString(3);
+                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(host) || !seenIds.Add(id))
+                    {
+                        continue;
+                    }
+
+                    string name = TryReadString(reader, 1) ?? host;
+                    int protocolRaw = (int)TryReadInt64OrDefault(reader, 2, 0);
+                    var protocol = Enum.IsDefined(typeof(Enums.NetworkProtocol), protocolRaw)
+                        ? (Enums.NetworkProtocol)protocolRaw
+                        : Enums.NetworkProtocol.Smb;
+                    string shareOrPath = TryReadString(reader, 4) ?? string.Empty;
+                    int? port = reader.IsDBNull(5) ? null : (int)TryReadInt64OrDefault(reader, 5, 0);
+                    if (port is <= 0 or > 65535)
+                    {
+                        port = null;
+                    }
+
+                    string? username = TryReadString(reader, 6);
+                    bool isPinned = TryReadInt64OrDefault(reader, 7, 0) != 0;
+                    DateTimeOffset lastAccessed = TryReadUtcTimestamp(reader, 8);
+
+                    sources.Add(new NetworkSource(id, name, protocol, host, shareOrPath, port, username, isPinned, lastAccessed));
+                }
+                catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or ArgumentOutOfRangeException)
+                {
+                    _logger.LogWarning(ex, "Skipped damaged network source row during salvage.");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException)
+        {
+            _logger.LogWarning(ex, "Failed to salvage network sources from corrupt database.");
+        }
+
+        return sources;
+    }
+
+    private static void RestoreNetworkSources(SqliteConnection connection, IReadOnlyList<NetworkSource> sources)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT OR REPLACE INTO network_sources
+                (id, name, protocol, host, share_or_path, port, username, is_pinned, last_accessed)
+            VALUES
+                (@id, @name, @protocol, @host, @share_or_path, @port, @username, @is_pinned, @last_accessed);
+            """;
+        var pId = cmd.Parameters.Add("@id", SqliteType.Text);
+        var pName = cmd.Parameters.Add("@name", SqliteType.Text);
+        var pProtocol = cmd.Parameters.Add("@protocol", SqliteType.Integer);
+        var pHost = cmd.Parameters.Add("@host", SqliteType.Text);
+        var pShare = cmd.Parameters.Add("@share_or_path", SqliteType.Text);
+        var pPort = cmd.Parameters.Add("@port", SqliteType.Integer);
+        var pUser = cmd.Parameters.Add("@username", SqliteType.Text);
+        var pPinned = cmd.Parameters.Add("@is_pinned", SqliteType.Integer);
+        var pAccessed = cmd.Parameters.Add("@last_accessed", SqliteType.Integer);
+
+        foreach (NetworkSource source in sources)
+        {
+            pId.Value = source.Id;
+            pName.Value = source.Name;
+            pProtocol.Value = (int)source.Protocol;
+            pHost.Value = source.Host;
+            pShare.Value = source.ShareOrPath;
+            pPort.Value = source.Port.HasValue ? source.Port.Value : DBNull.Value;
+            pUser.Value = string.IsNullOrEmpty(source.Username) ? DBNull.Value : source.Username;
+            pPinned.Value = source.IsPinned ? 1L : 0L;
+            pAccessed.Value = source.LastAccessedUtc.UtcTicks;
+            cmd.ExecuteNonQuery();
+        }
     }
 
     private static string? TryReadString(SqliteDataReader reader, int ordinal)
@@ -692,6 +817,20 @@ public sealed partial class DatabaseService
             playlist_id TEXT    NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
             path        TEXT    NOT NULL,
             sort_order  INTEGER NOT NULL
+        );
+        """;
+
+    private const string CreateNetworkSourcesSql = """
+        CREATE TABLE IF NOT EXISTS network_sources (
+            id            TEXT    PRIMARY KEY,
+            name          TEXT    NOT NULL,
+            protocol      INTEGER NOT NULL,
+            host          TEXT    NOT NULL,
+            share_or_path TEXT    NOT NULL,
+            port          INTEGER,
+            username      TEXT,
+            is_pinned     INTEGER NOT NULL,
+            last_accessed INTEGER NOT NULL
         );
         """;
 }

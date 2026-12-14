@@ -28,6 +28,7 @@ public sealed partial class SetOptionsDialog : ContentDialog
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
+        FocusRetentionHelper.Attach(this, OptionsTextBox);
         OptionTextBoxPlaceholder = global ? "--option=value" : ":option=value";
         Options = existingOptions;
         OptionsTextBox.Text = Options;

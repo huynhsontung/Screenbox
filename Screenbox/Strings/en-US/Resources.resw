@@ -1200,5 +1200,309 @@
   <data name="Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
+  <data name="SettingsTenFootModeHeader" xml:space="preserve">
+    <value>TV / Ten-foot mode</value>
+  </data>
+  <data name="SettingsTenFootModeDescription" xml:space="preserve">
+    <value>Optimize layout, spacing, and navigation for television screens and gamepads</value>
+  </data>
+  <data name="GamepadButtonA" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="GamepadButtonB" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="GamepadButtonX" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="GamepadButtonY" xml:space="preserve">
+    <value>Y</value>
+  </data>
+  <data name="GamepadButtonMenu" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="GamepadButtonLeftRightShoulder" xml:space="preserve">
+    <value>LB / RB</value>
+  </data>
+  <data name="GamepadHintSelect" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="GamepadHintPlay" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="GamepadHintPause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="GamepadHintPlayPause" xml:space="preserve">
+    <value>Play/Pause</value>
+  </data>
+  <data name="GamepadHintSearch" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="GamepadHintOptions" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="GamepadHintBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="GamepadHintSkip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="GamepadHintQueue" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="GamepadHintHideOsd" xml:space="preserve">
+    <value>Hide OSD</value>
+  </data>
+  <data name="GamepadHintConfirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="GamepadHintCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="HomeContinueWatching" xml:space="preserve">
+    <value>Continue watching</value>
+  </data>
+  <data name="HomeOnboardingSubtitle" xml:space="preserve">
+    <value>Connect a USB drive, browse a network share, or open a stream URL to start playing.</value>
+  </data>
+  <data name="HomeOnboardingBrowseUsbTitle" xml:space="preserve">
+    <value>Browse USB &amp; Media</value>
+  </data>
+  <data name="HomeOnboardingBrowseUsbSubtitle" xml:space="preserve">
+    <value>Open connected drives or media folders</value>
+  </data>
+  <data name="HomeOnboardingNetworkTitle" xml:space="preserve">
+    <value>Network Sources</value>
+  </data>
+  <data name="HomeOnboardingNetworkSubtitle" xml:space="preserve">
+    <value>Browse DLNA, SMB, or web shares</value>
+  </data>
+  <data name="HomeOnboardingOpenUrlTitle" xml:space="preserve">
+    <value>Open URL</value>
+  </data>
+  <data name="HomeOnboardingOpenUrlSubtitle" xml:space="preserve">
+    <value>Play a stream or network link</value>
+  </data>
+  <data name="HomeUsbDrivesHeader" xml:space="preserve">
+    <value>USB &amp; removable drives</value>
+  </data>
+  <data name="HomeUsbDriveEmpty" xml:space="preserve">
+    <value>No supported media found</value>
+  </data>
+  <data name="HomeUsbDriveAccessDenied" xml:space="preserve">
+    <value>Permission required</value>
+  </data>
+  <data name="HomeUsbEmptyTitle" xml:space="preserve">
+    <value>No USB drives detected</value>
+  </data>
+  <data name="HomeUsbEmptyGuidance" xml:space="preserve">
+    <value>Connect a USB drive formatted as exFAT or NTFS. If an NTFS drive appears empty or inaccessible on Xbox, grant Read permission to ALL APPLICATION PACKAGES on a PC.</value>
+  </data>
+  <data name="HomeUsbRefresh" xml:space="preserve">
+    <value>Refresh drives</value>
+  </data>
+  <data name="HomeNetworkSourcesHeader" xml:space="preserve">
+    <value>Network &amp; pinned sources</value>
+  </data>
+  <data name="HomeOpenNetworkHub" xml:space="preserve">
+    <value>Open network hub</value>
+  </data>
+  <data name="HomeAddNetworkLocation" xml:space="preserve">
+    <value>Add network location</value>
+  </data>
+  <data name="HomeShortcutsHeader" xml:space="preserve">
+    <value>Library shortcuts</value>
+  </data>
+  <data name="HomePlaylistsHeader" xml:space="preserve">
+    <value>Playlists</value>
+  </data>
+  <data name="ResumeFromTime" xml:space="preserve">
+    <value>Resume from {0}</value>
+    <comment>#Format[String time]</comment>
+  </data>
+  <data name="BrowseUsbDrives" xml:space="preserve">
+    <value>Browse USB drives</value>
+  </data>
+  <data name="BrowseNetwork" xml:space="preserve">
+    <value>Browse network</value>
+  </data>
+  <data name="NoVideosXboxSubtext" xml:space="preserve">
+    <value>Browse connected USB drives, open a network share, or play a stream URL.</value>
+  </data>
+  <data name="NoMusicXboxSubtext" xml:space="preserve">
+    <value>Browse connected USB drives, open a network share, or play a stream URL.</value>
+  </data>
+  <data name="AddNetworkLocation" xml:space="preserve">
+    <value>Add network location</value>
+  </data>
+  <data name="SavedLocations" xml:space="preserve">
+    <value>Saved locations</value>
+  </data>
+  <data name="DiscoveredServers" xml:space="preserve">
+    <value>Discovered servers</value>
+  </data>
+  <data name="PinToHome" xml:space="preserve">
+    <value>Pin to Home</value>
+  </data>
+  <data name="UnpinFromHome" xml:space="preserve">
+    <value>Unpin from Home</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="NetworkProtocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="NetworkDisplayName" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="NetworkDisplayNamePlaceholder" xml:space="preserve">
+    <value>e.g. Living Room NAS</value>
+  </data>
+  <data name="NetworkHost" xml:space="preserve">
+    <value>Host or IP address</value>
+  </data>
+  <data name="NetworkHostPlaceholder" xml:space="preserve">
+    <value>e.g. 192.168.1.50 or nas.local</value>
+  </data>
+  <data name="NetworkShareOrPath" xml:space="preserve">
+    <value>Share or path (optional)</value>
+  </data>
+  <data name="NetworkSharePlaceholder" xml:space="preserve">
+    <value>e.g. movies or /media</value>
+  </data>
+  <data name="NetworkPort" xml:space="preserve">
+    <value>Port (optional)</value>
+  </data>
+  <data name="NetworkUsername" xml:space="preserve">
+    <value>Username (optional)</value>
+  </data>
+  <data name="NetworkPassword" xml:space="preserve">
+    <value>Password (optional)</value>
+  </data>
+  <data name="NetworkInvalidInputError" xml:space="preserve">
+    <value>Enter a valid display name, host, port (1-65535), and share path without embedded credentials.</value>
+  </data>
+  <data name="NetworkDuplicateSourceError" xml:space="preserve">
+    <value>This network location is already saved.</value>
+  </data>
+  <data name="NetworkUnreachableError" xml:space="preserve">
+    <value>Couldn't reach this network location. Check the address, credentials, or network connection.</value>
+  </data>
+  <data name="NetworkNoDiscoveredServers" xml:space="preserve">
+    <value>No UPnP or DLNA servers found on your local network.</value>
+  </data>
+  <data name="NetworkNoSavedLocations" xml:space="preserve">
+    <value>No saved network locations yet. Add an SMB, HTTP, FTP, or WebDAV share.</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="InAppPickerSelectFilesTitle" xml:space="preserve">
+    <value>Select media files</value>
+  </data>
+  <data name="InAppPickerSelectFolderTitle" xml:space="preserve">
+    <value>Select a folder</value>
+  </data>
+  <data name="InAppPickerSelectSubtitleTitle" xml:space="preserve">
+    <value>Select subtitle file</value>
+  </data>
+  <data name="InAppPickerImportPlaylistTitle" xml:space="preserve">
+    <value>Import playlist</value>
+  </data>
+  <data name="InAppPickerExportPlaylistTitle" xml:space="preserve">
+    <value>Export playlist</value>
+  </data>
+  <data name="InAppPickerSourceUsb" xml:space="preserve">
+    <value>USB Drives</value>
+  </data>
+  <data name="InAppPickerSourceNetwork" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="InAppPickerSourceLibrary" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="InAppPickerUpFolder" xml:space="preserve">
+    <value>Up one folder</value>
+  </data>
+  <data name="InAppPickerSelectCurrentFolder" xml:space="preserve">
+    <value>Select current folder</value>
+  </data>
+  <data name="InAppPickerNoSources" xml:space="preserve">
+    <value>No items found in this location.</value>
+  </data>
+  <data name="InAppPickerFilterSubtitles" xml:space="preserve">
+    <value>Subtitles (.srt, .vtt, .ass, .idx, .sub)</value>
+  </data>
+  <data name="InAppPickerFilterPlaylists" xml:space="preserve">
+    <value>Playlists (.m3u8, .m3u)</value>
+  </data>
+  <data name="InAppPickerFilterAllSupported" xml:space="preserve">
+    <value>All supported media</value>
+  </data>
+  <data name="InAppPickerGamepadLegend" xml:space="preserve">
+    <value>[LB/RB] Source · [A] Open/Select · [X] Toggle/Folder · [B] Back</value>
+  </data>
+  <data name="InAppSavePlaylistFileNameHeader" xml:space="preserve">
+    <value>Playlist file name</value>
+  </data>
+  <data name="InAppSavePlaylistFileNamePlaceholder" xml:space="preserve">
+    <value>Enter playlist name</value>
+  </data>
+  <data name="InAppSavePlaylistDestinationHeader" xml:space="preserve">
+    <value>Destination folder</value>
+  </data>
+  <data name="InAppSavePlaylistNoTargets" xml:space="preserve">
+    <value>No writable USB or library folders available.</value>
+  </data>
+  <data name="InAppSavePlaylistEmptyFileNameError" xml:space="preserve">
+    <value>Enter a file name for the playlist.</value>
+  </data>
+  <data name="InAppSavePlaylistInvalidFileNameError" xml:space="preserve">
+    <value>The file name contains invalid characters or a reserved name.</value>
+  </data>
+  <data name="InAppSavePlaylistNoTargetFolderError" xml:space="preserve">
+    <value>Select a destination folder.</value>
+  </data>
+  <data name="InAppSavePlaylistReadOnlyError" xml:space="preserve">
+    <value>Cannot write to the selected folder or file (read-only or access denied).</value>
+  </data>
+  <data name="InAppSavePlaylistOverwriteWarning" xml:space="preserve">
+    <value>A file with this name already exists and will be replaced.</value>
+  </data>
+  <data name="QuickOptionsTitle" xml:space="preserve">
+    <value>Quick options</value>
+  </data>
+  <data name="QuickOptionsSpeedTab" xml:space="preserve">
+    <value>Speed</value>
+  </data>
+  <data name="QuickOptionsAspectTab" xml:space="preserve">
+    <value>Aspect</value>
+  </data>
+  <data name="QuickOptionsAudioDelayLabel" xml:space="preserve">
+    <value>Audio delay</value>
+  </data>
+  <data name="QuickOptionsSubtitleDelayLabel" xml:space="preserve">
+    <value>Subtitle delay</value>
+  </data>
+  <data name="QuickOptionsResetDelay" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="QuickOptionsNoChapters" xml:space="preserve">
+    <value>No chapters available</value>
+  </data>
+  <data name="QuickOptionsNoCastDevices" xml:space="preserve">
+    <value>Searching for cast devices...</value>
+  </data>
+  <data name="QuickOptionsAudioTracksHeader" xml:space="preserve">
+    <value>Audio track</value>
+  </data>
+  <data name="QuickOptionsSubtitleTracksHeader" xml:space="preserve">
+    <value>Subtitle track</value>
+  </data>
+  <data name="QuickOptionsVideoTracksHeader" xml:space="preserve">
+    <value>Video track</value>
+  </data>
 </root>
 

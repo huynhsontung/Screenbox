@@ -1,50 +1,87 @@
-using System;
-using Windows.System.Display;
+using Screenbox.Core.Services;
+using Windows.Media.Playback;
 
 namespace Screenbox.Core.Helpers;
 
-internal class DisplayRequestTracker
+/// <summary>
+/// Coordinates display keep-awake requests for an active video playback session.
+/// </summary>
+public sealed class DisplayRequestTracker
 {
-    public bool IsActive => _requestCount > 0;
+    private readonly IDisplayRequestService _displayRequestService;
+    private readonly object _lock = new();
+    private bool _isActive;
 
-    private readonly DisplayRequest _displayRequest;
-    private int _requestCount;
-
-    public DisplayRequestTracker()
+    /// <summary>
+    /// Gets a value indicating whether this tracker currently holds an active display request.
+    /// </summary>
+    public bool IsActive
     {
-        _displayRequest = new DisplayRequest();
-    }
-
-    public void RequestActive()
-    {
-        lock (_displayRequest)
+        get
         {
-            try
+            lock (_lock)
             {
-                _displayRequest.RequestActive();
-                _requestCount++;
-            }
-            catch (Exception)
-            {
-                // pass
+                return _isActive;
             }
         }
     }
 
-    public void RequestRelease()
+    public DisplayRequestTracker(IDisplayRequestService displayRequestService)
     {
-        lock (_displayRequest)
+        _displayRequestService = displayRequestService;
+    }
+
+    /// <summary>
+    /// Evaluates whether the display should remain active based on playback state and video presence.
+    /// </summary>
+    public void UpdatePlaybackState(MediaPlaybackState state, bool hasVideo)
+    {
+        bool shouldBeActive = hasVideo && state
+            is MediaPlaybackState.Playing
+            or MediaPlaybackState.Buffering
+            or MediaPlaybackState.Opening;
+
+        lock (_lock)
         {
-            if (_requestCount <= 0) return;
-            try
+            if (shouldBeActive && !_isActive)
             {
-                _displayRequest.RequestRelease();
-                _requestCount--;
+                _displayRequestService.RequestActive();
+                _isActive = true;
             }
-            catch (Exception)
+            else if (!shouldBeActive && _isActive)
             {
-                // pass
+                _displayRequestService.RequestRelease();
+                _isActive = false;
             }
+        }
+    }
+
+    /// <summary>
+    /// Releases any held display request for this playback session.
+    /// </summary>
+    public void Reset()
+    {
+        lock (_lock)
+        {
+            if (!_isActive)
+            {
+                return;
+            }
+
+            _displayRequestService.RequestRelease();
+            _isActive = false;
+        }
+    }
+
+    /// <summary>
+    /// Releases all active display requests when the application suspends.
+    /// </summary>
+    public void OnSuspending()
+    {
+        lock (_lock)
+        {
+            _isActive = false;
+            _displayRequestService.ReleaseAll();
         }
     }
 }

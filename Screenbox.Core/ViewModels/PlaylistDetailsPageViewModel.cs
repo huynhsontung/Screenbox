@@ -29,7 +29,7 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
     [ObservableProperty]
     public partial PlaylistItemViewModel? FirstItem { get; set; }
 
-    private readonly IFilesService _filesService;
+    private readonly IInAppPickerService _inAppPickerService;
     private readonly ISourceMetadataService _sourceMetadataService;
     private readonly IPlaylistService _playlistService;
     private readonly IQueueService _queueService;
@@ -37,25 +37,15 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
     private readonly DispatcherQueueTimer _commandRefreshTimer;
 
     public PlaylistDetailsPageViewModel(
-        IFilesService filesService,
-        ISourceMetadataService sourceMetadataService,
-        IPlaylistService playlistService,
-        IQueueService queueService,
-        MediaViewModelFactory mediaFactory)
-        : this(filesService, sourceMetadataService, playlistService, queueService, mediaFactory, WeakReferenceMessenger.Default)
-    {
-    }
-
-    public PlaylistDetailsPageViewModel(
-        IFilesService filesService,
+        IInAppPickerService inAppPickerService,
         ISourceMetadataService sourceMetadataService,
         IPlaylistService playlistService,
         IQueueService queueService,
         MediaViewModelFactory mediaFactory,
-        IMessenger messenger)
-        : base(messenger)
+        IMessenger? messenger = null)
+        : base(messenger ?? WeakReferenceMessenger.Default)
     {
-        _filesService = filesService;
+        _inAppPickerService = inAppPickerService;
         _sourceMetadataService = sourceMetadataService;
         _playlistService = playlistService;
         _queueService = queueService;
@@ -131,14 +121,47 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
     {
         if (Source == null) return;
 
-        IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync();
-        if (files == null || files.Count == 0) return;
+        try
+        {
+            InAppPickerResult? result = await _inAppPickerService.PickMultipleFilesAsync();
+            if (result is null || !result.HasItems) return;
 
-        var items = files.Where(f => f.IsSupported()).Select(_mediaFactory.GetOrCreate).ToList();
-        if (items.Count == 0) return;
+            List<MediaViewModel> fileItems = result.Files.Where(f => f.IsSupported()).Select(_mediaFactory.GetOrCreate).ToList();
+            if (fileItems.Count > 0)
+            {
+                await Task.WhenAll(fileItems.Select(m => m.LoadDetailsAsync(_sourceMetadataService)));
+            }
 
-        await Task.WhenAll(items.Select(m => m.LoadDetailsAsync(_sourceMetadataService)));
-        await Source.AddItemsAsync(items);
+            var allItems = new List<MediaViewModel>(fileItems.Count + result.MediaItems.Count + result.NetworkEntries.Count);
+            allItems.AddRange(fileItems);
+            allItems.AddRange(result.MediaItems);
+
+            foreach (BrowseEntry entry in result.NetworkEntries)
+            {
+                if (entry.File is not null)
+                {
+                    allItems.Add(_mediaFactory.GetOrCreate(entry.File));
+                }
+                else if (entry.Uri is not null)
+                {
+                    MediaViewModel vm = _mediaFactory.GetOrCreate(entry.Uri);
+                    if (!string.IsNullOrWhiteSpace(entry.Name))
+                    {
+                        vm.Name = entry.Name;
+                    }
+
+                    allItems.Add(vm);
+                }
+            }
+
+            if (allItems.Count == 0) return;
+
+            await Source.AddItemsAsync(allItems);
+        }
+        catch (Exception e)
+        {
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.FileOpenFailed, message: e.Message));
+        }
     }
 
     public async Task AddDroppedItemsAsync(IReadOnlyList<IStorageItem> items, int insertIndex)
@@ -156,12 +179,27 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
     {
         if (Source == null) return;
 
-        var saveFileTypes = new Dictionary<string, IList<string>> { [playlistFileDisplayName] = [".m3u8"] };
-        StorageFile? file = await _filesService.PickSaveFileAsync(Source.Name,
-            saveFileTypes, Windows.Storage.Pickers.PickerLocationId.MusicLibrary);
-        if (file is null) return;
+        try
+        {
+            InAppPickerResult? result = await _inAppPickerService.PickSavePlaylistAsync(Source.Name, playlistFileDisplayName);
+            if (result is null) return;
 
-        await _playlistService.ExportPlaylistItemsAsync(Source.Items.Select(item => item.Media).ToList(), file);
+            StorageFile? file = result.SaveFile;
+            if (file is null && result.ExportTargetFolder is not null && !string.IsNullOrWhiteSpace(result.ExportFileName))
+            {
+                file = await result.ExportTargetFolder.CreateFileAsync(
+                    result.ExportFileName,
+                    CreationCollisionOption.ReplaceExisting);
+            }
+
+            if (file is null) return;
+
+            await _playlistService.ExportPlaylistItemsAsync(Source.Items.Select(item => item.Media).ToList(), file);
+        }
+        catch (Exception e)
+        {
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
+        }
     }
 
     public async Task<bool> DeletePlaylistAsync()

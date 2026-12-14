@@ -26,7 +26,8 @@ using Windows.UI.Input;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class PlayerElementViewModel : ObservableRecipient,
-    IRecipient<ChangeAspectRatioMessage>
+    IRecipient<ChangeAspectRatioMessage>,
+    IRecipient<SuspendingMessage>
 {
     private const double GestureStepAmount = 5.0;
 
@@ -65,12 +66,15 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
     private double _playbackRateBeforeHold;
     private SlideOrientation _slideOrientation;
     private double _rawPixelsPerViewPixel = 1.0;
+    private IPlaybackItem? _sizedPlaybackItem;
+    private bool _awaitingVideoSizeAfterItemChange;
 
     public PlayerElementViewModel(
         PlayerContext playerContext,
         IPlayerService playerService,
         PlayerSettingsContext playerSettings,
         ISystemMediaTransportControlsService transportControlsService,
+        IDisplayRequestService displayRequestService,
         ILogger<PlayerElementViewModel> logger)
     {
         _playerContext = playerContext;
@@ -81,18 +85,24 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _clickTimer = _dispatcherQueue.CreateTimer();
         _pointerWheelTimer = _dispatcherQueue.CreateTimer();
-        _requestTracker = new DisplayRequestTracker();
+        _requestTracker = new DisplayRequestTracker(displayRequestService);
 
         transportControlsService.TransportControls.ButtonPressed += TransportControlsOnButtonPressed;
         transportControlsService.TransportControls.PlaybackPositionChangeRequested += TransportControlsOnPlaybackPositionChangeRequested;
 
         Messenger.Register<ChangeAspectRatioMessage>(this);
+        Messenger.Register<SuspendingMessage>(this);
     }
 
     public void Receive(ChangeAspectRatioMessage message)
     {
         _aspectRatio = message.Value;
         SetCropGeometry(message.Value);
+    }
+
+    public void Receive(SuspendingMessage message)
+    {
+        _requestTracker.OnSuspending();
     }
 
     public void Initialize(string[] swapChainOptions)
@@ -104,9 +114,13 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         if (oldPlayer != null)
         {
             oldPlayer.PlaybackStateChanged -= OnPlaybackStateChanged;
+            oldPlayer.NaturalVideoSizeChanged -= OnNaturalVideoSizeChanged;
             oldPlayer.PositionChanged -= OnPositionChanged;
             oldPlayer.MediaFailed -= OnMediaFailed;
             oldPlayer.PlaybackItemChanged -= OnPlaybackItemChanged;
+            _sizedPlaybackItem = null;
+            _awaitingVideoSizeAfterItemChange = false;
+            _requestTracker.Reset();
             MediaPlayer = null;
         }
 
@@ -160,15 +174,10 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                     initException = ExceptionDispatchInfo.Capture(e);  // Passable exception
                 }
 
-                if (player is not VlcMediaPlayer vlcMediaPlayer)
-                {
-                    throw new InvalidOperationException("PlayerService must return a VlcMediaPlayer instance.");
-                }
-
                 if (ct.IsCancellationRequested)
                 {
                     // A newer Initialize() call won the race; discard this player to avoid a leak.
-                    _playerService.DisposePlayer(vlcMediaPlayer);
+                    _playerService.DisposePlayer(player);
                     return;
                 }
 
@@ -180,20 +189,16 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
                     if (ct.IsCancellationRequested)
                     {
                         // A newer Initialize() call won the race while this callback was queued.
-                        Task.Run(() => _playerService.DisposePlayer(vlcMediaPlayer));
+                        Task.Run(() => _playerService.DisposePlayer(player));
                         return;
                     }
 
-                    vlcMediaPlayer.PlaybackStateChanged += OnPlaybackStateChanged;
-                    vlcMediaPlayer.PositionChanged += OnPositionChanged;
-                    vlcMediaPlayer.MediaFailed += OnMediaFailed;
-                    vlcMediaPlayer.PlaybackItemChanged += OnPlaybackItemChanged;
-                    MediaPlayer = vlcMediaPlayer;
+                    AttachMediaPlayer(player);
                 });
 
                 if (!enqueued)
                 {
-                    _playerService.DisposePlayer(vlcMediaPlayer);
+                    _playerService.DisposePlayer(player);
                     return;
                 }
 
@@ -465,6 +470,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
     private void OnMediaFailed(IMediaPlayer sender, object? args)
     {
         _transportControlsService.ClosePlayback();
+        _dispatcherQueue.TryEnqueue(() => _requestTracker.Reset());
     }
 
     private void OnPositionChanged(IMediaPlayer sender, object? args)
@@ -472,9 +478,49 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         _transportControlsService.UpdatePlaybackPosition(sender.Position, TimeSpan.Zero, sender.NaturalDuration);
     }
 
+    private void AttachMediaPlayer(IMediaPlayer player)
+    {
+        _sizedPlaybackItem = null;
+        _awaitingVideoSizeAfterItemChange = false;
+        player.PlaybackStateChanged += OnPlaybackStateChanged;
+        player.NaturalVideoSizeChanged += OnNaturalVideoSizeChanged;
+        player.PositionChanged += OnPositionChanged;
+        player.MediaFailed += OnMediaFailed;
+        player.PlaybackItemChanged += OnPlaybackItemChanged;
+        MediaPlayer = player;
+    }
+
     private void OnPlaybackItemChanged(IMediaPlayer sender, ValueChangedEventArgs<IPlaybackItem?> args)
     {
-        if (args.NewValue == null) ClearViewRequested?.Invoke(this, EventArgs.Empty);
+        if (args.NewValue == null)
+        {
+            ClearViewRequested?.Invoke(this, EventArgs.Empty);
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                _sizedPlaybackItem = null;
+                _awaitingVideoSizeAfterItemChange = false;
+                _requestTracker.Reset();
+            });
+        }
+        else
+        {
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                _sizedPlaybackItem = null;
+                _awaitingVideoSizeAfterItemChange = true;
+                UpdateDisplayRequest(sender);
+            });
+        }
+    }
+
+    private void OnNaturalVideoSizeChanged(IMediaPlayer sender, object? args)
+    {
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            _sizedPlaybackItem = sender.PlaybackItem;
+            _awaitingVideoSizeAfterItemChange = false;
+            UpdateDisplayRequest(sender);
+        });
     }
 
     private void TransportControlsOnPlaybackPositionChangeRequested(SystemMediaTransportControls sender, PlaybackPositionChangeRequestedEventArgs args)
@@ -510,7 +556,7 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
     {
         _dispatcherQueue.TryEnqueue(() =>
         {
-            UpdateDisplayRequest(sender.PlaybackState, _requestTracker);
+            UpdateDisplayRequest(sender);
         });
 
         _transportControlsService.UpdatePlaybackStatus(sender.PlaybackState);
@@ -545,20 +591,19 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         }
     }
 
-    private static void UpdateDisplayRequest(MediaPlaybackState state, DisplayRequestTracker tracker)
+    private void UpdateDisplayRequest(IMediaPlayer? player)
     {
-        bool shouldActive = state
-            is MediaPlaybackState.Playing
-            or MediaPlaybackState.Buffering
-            or MediaPlaybackState.Opening;
-        if (shouldActive && !tracker.IsActive)
+        if (player is null || !ReferenceEquals(player, MediaPlayer))
         {
-            tracker.RequestActive();
+            _requestTracker.Reset();
+            return;
         }
-        else if (!shouldActive && tracker.IsActive)
-        {
-            tracker.RequestRelease();
-        }
+
+        bool allowNaturalVideoHeight = !_awaitingVideoSizeAfterItemChange ||
+                                       ReferenceEquals(player.PlaybackItem, _sizedPlaybackItem);
+        bool hasVideo = (allowNaturalVideoHeight && player.NaturalVideoHeight > 0) ||
+                        (player.PlaybackItem?.VideoTracks.Count ?? 0) > 0;
+        _requestTracker.UpdatePlaybackState(player.PlaybackState, hasVideo);
     }
 
     private void UpdateTimeStatusMessage(TimeSpan newTime)

@@ -126,6 +126,8 @@ public sealed class FilesService : IFilesService
 
     public async Task OpenFileLocationAsync(string path)
     {
+        if (SystemInformation.IsXbox) return;
+
         string? folderPath = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(folderPath))
             await Launcher.LaunchFolderPathAsync(folderPath);
@@ -133,6 +135,8 @@ public sealed class FilesService : IFilesService
 
     public async Task OpenFileLocationAsync(StorageFile file)
     {
+        if (SystemInformation.IsXbox) return;
+
         StorageFolder? folder = await file.GetParentAsync();
         if (folder == null)
         {
@@ -148,6 +152,8 @@ public sealed class FilesService : IFilesService
 
     public async Task OpenFolderAsync(StorageFolder folder)
     {
+        if (SystemInformation.IsXbox) return;
+
         await Launcher.LaunchFolderAsync(folder);
     }
 

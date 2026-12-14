@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Factories;
@@ -44,7 +45,11 @@ public static class ServiceHelpers
         services.AddTransient<PlaylistViewModel>();
         services.AddTransient<PlaylistsPageViewModel>();
         services.AddTransient<SelectionViewModel>();
+        services.AddTransient<InAppMediaPickerViewModel>();
+        services.AddTransient<InAppSavePlaylistViewModel>();
+        services.AddTransient<PlayerQuickOptionsViewModel>();
         services.AddSingleton<CommonViewModel>();   // Shared between many pages
+        services.AddSingleton<GamepadHintsViewModel>();
         services.AddSingleton<PlaybackSessionViewModel>(); // Playback customization settings; Avoid thread lock
         services.AddSingleton<VolumeViewModel>();   // Avoid thread lock
 
@@ -76,6 +81,7 @@ public static class ServiceHelpers
         services.AddSingleton<IRecentMediaCoordinator, RecentMediaCoordinator>();
 
         // Services
+        services.AddSingleton<IPlatformInfoService, SystemPlatformInfoService>();
         services.AddSingleton<ISettingsStorage, SettingsStorage>();
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton<IPlayerService, PlayerService>();
@@ -93,5 +99,11 @@ public static class ServiceHelpers
         services.AddSingleton<IPlaybackMetadataService, VlcMetadataService>();
         services.AddSingleton<IMediaThumbnailService, MediaThumbnailService>();
         services.AddSingleton<ISubtitleService, SubtitleService>();
+        services.AddSingleton<IRemovableStorageService, RemovableStorageService>();
+        services.AddSingleton<ICredentialVaultService, CredentialVaultService>();
+        services.AddSingleton<INetworkBrowserBackend, VlcNetworkBrowserBackend>();
+        services.AddSingleton<INetworkSourceService, NetworkSourceService>();
+        services.AddSingleton<IInAppPickerService, InAppPickerService>();
+        services.TryAddSingleton<IPlayerFocusService, DefaultPlayerFocusService>();
     }
 }

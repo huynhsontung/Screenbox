@@ -17,8 +17,10 @@ namespace Screenbox.Pages;
 /// <summary>
 /// An empty page that can be used on its own or navigated to within a Frame.
 /// </summary>
-public sealed partial class VideosPage : Page, IContentFrame
+public sealed partial class VideosPage : Page, IContentFrame, IInnerFrameHost
 {
+    Frame IInnerFrameHost.InnerFrame => ContentFrame;
+
     public Type ContentSourcePageType => ContentFrame.SourcePageType;
 
     public object? FrameContent => ContentFrame.Content;
@@ -84,6 +86,7 @@ public sealed partial class VideosPage : Page, IContentFrame
     {
         if (args.SelectedItemContainer is { Tag: { } tag } && tag.ToString() is { } navItemTag)
         {
+            ViewModel.IsAllVideosTabSelected = string.Equals(navItemTag, "all", StringComparison.Ordinal);
             NavView_Navigate(navItemTag);
         }
     }
@@ -121,5 +124,6 @@ public sealed partial class VideosPage : Page, IContentFrame
             .FirstOrDefault(n => n.Tag.Equals(item.Key));
 
         LibraryNavView.SelectedItem = selectedItem;
+        ViewModel.IsAllVideosTabSelected = string.Equals(item.Key, "all", StringComparison.Ordinal);
     }
 }

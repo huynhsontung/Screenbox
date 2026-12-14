@@ -64,7 +64,7 @@ internal sealed partial class OpenInFileExplorerCommand : IRelayCommand<MediaVie
 
     private async Task OpenInFileExplorerAsync(MediaViewModel? parameter)
     {
-        if (parameter is null)
+        if (DeviceInfoHelper.IsXbox || parameter is null)
             return;
 
         var filesService = Ioc.Default.GetRequiredService<IFilesService>();

@@ -39,15 +39,17 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <muxc:InfoBar
-        x:Name="InfoBar"
-        Title="{x:Bind GetDisplayTitle(ViewModel.Kind, ViewModel.Title, ViewModel.NumericValue), Mode=OneWay}"
-        HorizontalAlignment="Center"
-        VerticalAlignment="Bottom"
-        ActionButton="{x:Bind CreateActionButton(ViewModel.Kind, ViewModel.ActionContent, ViewModel.ActionCommand), Mode=OneWay}"
-        CloseButtonCommand="{x:Bind ViewModel.CloseCommand}"
-        CornerRadius="{StaticResource OverlayCornerRadius}"
-        IsOpen="{x:Bind ViewModel.IsOpen, Mode=TwoWay}"
-        Message="{x:Bind GetDisplayMessage(ViewModel.Kind, ViewModel.Message), Mode=OneWay}"
-        Severity="{x:Bind ConvertInfoBarSeverity(ViewModel.Severity), Mode=OneWay}" />
+    <Grid>
+        <muxc:InfoBar
+            x:Name="InfoBar"
+            Title="{x:Bind GetDisplayTitle(ViewModel.Kind, ViewModel.Title, ViewModel.NumericValue), Mode=OneWay}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            ActionButton="{x:Bind CreateActionButton(ViewModel.Kind, ViewModel.ActionContent, ViewModel.ActionCommand), Mode=OneWay}"
+            CloseButtonCommand="{x:Bind ViewModel.CloseCommand}"
+            CornerRadius="{StaticResource OverlayCornerRadius}"
+            IsOpen="{x:Bind ViewModel.IsOpen, Mode=TwoWay}"
+            Message="{x:Bind GetDisplayMessage(ViewModel.Kind, ViewModel.Message), Mode=OneWay}"
+            Severity="{x:Bind ConvertInfoBarSeverity(ViewModel.Severity), Mode=OneWay}" />
+    </Grid>
 </UserControl>

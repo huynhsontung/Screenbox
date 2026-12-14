@@ -7,6 +7,7 @@
     xmlns:contract13NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,13)"
     xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
+    xmlns:ctc="using:CommunityToolkit.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:flyouts="using:Screenbox.Flyouts"
     xmlns:helpers="using:Screenbox.Helpers"
@@ -44,7 +45,7 @@
             Grid.Row="0"
             MinHeight="{StaticResource PageHeaderMinHeight}"
             Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             MaxLines="2"
             Style="{StaticResource TitleMediumTextBlockStyle}"
             Text="{x:Bind ViewModel.TitleText}">
@@ -56,7 +57,7 @@
         <muxc:BreadcrumbBar
             x:Name="BreadcrumbBar"
             Grid.Row="1"
-            Margin="{StaticResource ContentPagePadding}"
+            Margin="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             AccessKey="{x:Bind strings:KeyboardResources.CommandBreadcrumbBarKey}"
             ItemClicked="BreadcrumbBar_OnItemClicked"
             ItemsSource="{x:Bind ViewModel.Breadcrumbs}"
@@ -72,11 +73,11 @@
             x:Name="FolderView"
             Grid.Row="2"
             Margin="{StaticResource TopLargeMargin}"
-            Padding="{StaticResource GridViewContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveGridViewPagePadding, Mode=OneWay}"
             ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
-            ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
+            ItemContainerStyle="{x:Bind Common.GridViewItemContainerStyle, Mode=OneWay}"
             ItemsSource="{x:Bind ViewModel.Items}"
             Loaded="FolderView_OnLoaded"
             SelectionMode="None">
@@ -87,14 +88,13 @@
                 <DataTemplate x:DataType="viewModels:StorageItemViewModel">
                     <controls:CommonGridViewItem
                         Title="{x:Bind Name, Mode=OneWay}"
-                        Width="{StaticResource WideGridViewItemWidth}"
                         AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleStorageItemName(IsFile, Name, CaptionText, ItemCount), Mode=OneWay}"
                         CanPlay="{x:Bind IsFile}"
                         Caption="{x:Bind helpers:ItemLabelHelper.GetStorageItemCaption(IsFile, CaptionText, ItemCount), Mode=OneWay}"
                         IsPlaying="{x:Bind Media.IsPlaying, Mode=OneWay}"
+                        IsWideCard="True"
                         PlayCommand="{StaticResource MediaListViewItemPlayCommand}"
                         PlayCommandParameter="{x:Bind}"
-                        ThumbnailHeight="{StaticResource WideGridViewItemThumbnailHeight}"
                         ThumbnailSource="{x:Bind Media.Thumbnail, Mode=OneWay, FallbackValue={x:Null}}">
                         <controls:CommonGridViewItem.PlaceholderIconSource>
                             <FontIconSource FontSize="{StaticResource WideGridItemPlaceholderIconFontSize}" Glyph="{x:Bind converters:GlyphConverter.ToStorageItemGlyph(StorageItem)}" />
@@ -121,32 +121,38 @@
             x:Name="NoContentPanel"
             Grid.Row="2"
             Margin="{StaticResource TopLargeMargin}"
-            Padding="{StaticResource ContentPagePadding}"
+            Padding="{x:Bind Common.EffectiveContentPagePadding, Mode=OneWay}"
             VerticalAlignment="Top"
             IsOpen="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
-            Message="{x:Bind strings:Resources.EmptyFolder}" />
+            Message="{x:Bind strings:Resources.EmptyFolder}">
+            <sbuc:ContentUnavailableView.ActionContent>
+                <ctc:WrapPanel
+                    HorizontalSpacing="12"
+                    Orientation="Horizontal"
+                    VerticalSpacing="12"
+                    Visibility="{x:Bind Common.IsTenFootEnabled, Mode=OneWay}">
+                    <Button Command="{x:Bind ViewModel.BrowseNetworkCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE8CE;" />
+                            <TextBlock Text="{x:Bind strings:Resources.BrowseNetwork}" />
+                        </StackPanel>
+                    </Button>
+                    <Button>
+                        <Button.Command>
+                            <commands:OpenUrlCommand />
+                        </Button.Command>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE774;" />
+                            <TextBlock Text="{x:Bind strings:Resources.OpenUrl}" />
+                        </StackPanel>
+                    </Button>
+                </ctc:WrapPanel>
+            </sbuc:ContentUnavailableView.ActionContent>
+        </sbuc:ContentUnavailableView>
 
         <interactivity:Interaction.Behaviors>
             <behaviors:GamepadXYNavigationBehavior />
         </interactivity:Interaction.Behaviors>
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="NavigationViewStates">
-                <VisualState x:Name="Expanded" />
-                <VisualState x:Name="Compact" />
-                <VisualState x:Name="Minimal">
-                    <VisualState.StateTriggers>
-                        <ui:IsEqualStateTrigger Value="{x:Bind Common.NavigationViewDisplayMode, Mode=OneWay}" To="{StaticResource MinimalNavigationViewDisplayMode}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="TitleText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="BreadcrumbBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="FolderView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
-                        <Setter Target="NoContentPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>
 

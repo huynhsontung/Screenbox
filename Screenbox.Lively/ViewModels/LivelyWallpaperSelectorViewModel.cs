@@ -93,6 +93,8 @@ public sealed partial class LivelyWallpaperSelectorViewModel : ObservableRecipie
     [RelayCommand]
     private async Task OpenWallpaperLocation(LivelyWallpaperModel model)
     {
+        if (SystemInformation.IsXbox) return;
+
         try
         {
             var folder = await StorageFolder.GetFolderFromPathAsync(model.Path);
@@ -108,6 +110,8 @@ public sealed partial class LivelyWallpaperSelectorViewModel : ObservableRecipie
     [RelayCommand]
     private async Task BrowseVisualizer()
     {
+        if (SystemInformation.IsXbox) return;
+
         IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync(".zip");
         if (files is null || files.Count == 0)
             return;

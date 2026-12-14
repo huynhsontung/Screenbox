@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Screenbox.Core;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Models;
 using Windows.Globalization;
 using Windows.Globalization.NumberFormatting;
 
@@ -242,4 +244,178 @@ public static class ItemLabelHelper
         string caption = GetMediaCollectionCaption(isPlaylistFile);
         return string.IsNullOrEmpty(caption) ? name : FormatAccessibleName(name, caption);
     }
+
+    public static string GetOnboardingTitle(HomeOnboardingActionKind kind) => kind switch
+    {
+        HomeOnboardingActionKind.BrowseUsbMedia => Strings.Resources.HomeOnboardingBrowseUsbTitle,
+        HomeOnboardingActionKind.NetworkSources => Strings.Resources.HomeOnboardingNetworkTitle,
+        HomeOnboardingActionKind.OpenUrl => Strings.Resources.HomeOnboardingOpenUrlTitle,
+        _ => string.Empty
+    };
+
+    public static string GetOnboardingSubtitle(HomeOnboardingActionKind kind) => kind switch
+    {
+        HomeOnboardingActionKind.BrowseUsbMedia => Strings.Resources.HomeOnboardingBrowseUsbSubtitle,
+        HomeOnboardingActionKind.NetworkSources => Strings.Resources.HomeOnboardingNetworkSubtitle,
+        HomeOnboardingActionKind.OpenUrl => Strings.Resources.HomeOnboardingOpenUrlSubtitle,
+        _ => string.Empty
+    };
+
+    public static string GetHomeShortcutTitle(HomeShortcutTarget target) => target switch
+    {
+        HomeShortcutTarget.Videos => Strings.Resources.Videos,
+        HomeShortcutTarget.Music => Strings.Resources.Music,
+        HomeShortcutTarget.Network => Strings.Resources.Network,
+        HomeShortcutTarget.Playlists => Strings.Resources.Playlists,
+        _ => string.Empty
+    };
+
+    public static string GetDriveCaption(RemovableDriveInfo drive) =>
+        GetDriveCaption(drive.IsAccessible, drive.SupportedItemCount, drive.Path);
+
+    public static string GetDriveCaption(bool isAccessible, uint? supportedItemCount, string path)
+    {
+        if (!isAccessible)
+        {
+            return Strings.Resources.HomeUsbDriveAccessDenied;
+        }
+
+        if (supportedItemCount is { } count)
+        {
+            return count == 0
+                ? Strings.Resources.HomeUsbDriveEmpty
+                : Strings.Resources.ItemsCount(count);
+        }
+
+        return path;
+    }
+
+    public static string FormatDriveAccessibleName(string name, bool isAccessible, uint? supportedItemCount, string path) =>
+        FormatAccessibleName(name, GetDriveCaption(isAccessible, supportedItemCount, path));
+
+    public static string GetNetworkProtocolLabel(NetworkProtocol protocol) => protocol switch
+    {
+        NetworkProtocol.Smb => "SMB",
+        NetworkProtocol.Http => "HTTP",
+        NetworkProtocol.Https => "HTTPS",
+        NetworkProtocol.Ftp => "FTP",
+        NetworkProtocol.WebDav => "WebDAV",
+        NetworkProtocol.Upnp => "UPnP",
+        _ => protocol.ToString()
+    };
+
+    public static string GetNetworkSourceSubtitle(NetworkSource source) =>
+        GetNetworkSourceSubtitle(source.Protocol, source.Host, source.ShareOrPath);
+
+    public static string GetNetworkSourceSubtitle(NetworkProtocol protocol, string host, string shareOrPath)
+    {
+        string protocolLabel = GetNetworkProtocolLabel(protocol);
+        return string.IsNullOrEmpty(shareOrPath)
+            ? $"{protocolLabel} • {host}"
+            : $"{protocolLabel} • {host}/{shareOrPath}";
+    }
+
+    public static string FormatNetworkSourceAccessibleName(string name, NetworkProtocol protocol, string host, string shareOrPath) =>
+        FormatAccessibleName(name, GetNetworkSourceSubtitle(protocol, host, shareOrPath));
+
+    public static string GetPinButtonLabel(bool isPinned) =>
+        isPinned ? Strings.Resources.UnpinFromHome : Strings.Resources.PinToHome;
+
+    public static string GetBrowseEntrySubtitle(BrowseEntry entry)
+    {
+        if (entry.Kind == BrowseEntryKind.Folder)
+        {
+            return Strings.Resources.Folder;
+        }
+
+        return entry.Subtitle ?? GetNetworkProtocolLabel(entry.Protocol);
+    }
+
+    public static string GetVideosEmptySubtext(bool showXboxActions) =>
+        showXboxActions ? Strings.Resources.NoVideosXboxSubtext : Strings.Resources.NoVideosPanelSubtext;
+
+    public static string GetMusicEmptySubtext(bool showXboxActions) =>
+        showXboxActions ? Strings.Resources.NoMusicXboxSubtext : Strings.Resources.NoMusicPanelSubtext;
+
+    public static string GetNetworkErrorMessage(string? errorMessage) =>
+        string.IsNullOrWhiteSpace(errorMessage) ? Strings.Resources.NetworkUnreachableError : errorMessage;
+
+    public static string GetPickerTitle(InAppPickerMode mode) => mode switch
+    {
+        InAppPickerMode.OpenFolder => Strings.Resources.InAppPickerSelectFolderTitle,
+        InAppPickerMode.PickSubtitle => Strings.Resources.InAppPickerSelectSubtitleTitle,
+        InAppPickerMode.ImportPlaylist => Strings.Resources.InAppPickerImportPlaylistTitle,
+        InAppPickerMode.ExportPlaylist => Strings.Resources.InAppPickerExportPlaylistTitle,
+        _ => Strings.Resources.InAppPickerSelectFilesTitle
+    };
+
+    public static string GetPickerPrimaryButtonText(InAppPickerMode mode) => mode switch
+    {
+        InAppPickerMode.OpenFolder => Strings.Resources.InAppPickerSelectCurrentFolder,
+        _ => Strings.Resources.Open
+    };
+
+    public static string GetPickerFilterLabel(InAppPickerMode mode) => mode switch
+    {
+        InAppPickerMode.PickSubtitle => Strings.Resources.InAppPickerFilterSubtitles,
+        InAppPickerMode.ImportPlaylist => Strings.Resources.InAppPickerFilterPlaylists,
+        InAppPickerMode.OpenFolder => Strings.Resources.Folder,
+        _ => Strings.Resources.InAppPickerFilterAllSupported
+    };
+
+    public static string GetPickerEntryName(string name, InAppPickerLibraryCategory libraryCategory) => libraryCategory switch
+    {
+        InAppPickerLibraryCategory.Videos => Strings.Resources.Videos,
+        InAppPickerLibraryCategory.Music => Strings.Resources.Music,
+        _ => name
+    };
+
+    public static IReadOnlyList<string> GetPickerBreadcrumbs(
+        IReadOnlyList<string> breadcrumbs,
+        IReadOnlyList<InAppPickerLibraryCategory> categories)
+    {
+        if (breadcrumbs.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var localized = new string[breadcrumbs.Count];
+        for (int i = 0; i < breadcrumbs.Count; i++)
+        {
+            InAppPickerLibraryCategory category = i < categories.Count
+                ? categories[i]
+                : InAppPickerLibraryCategory.None;
+            localized[i] = GetPickerEntryName(breadcrumbs[i], category);
+        }
+
+        return localized;
+    }
+
+    public static string GetPickerEntryGlyph(BrowseEntryKind kind) => kind switch
+    {
+        BrowseEntryKind.Folder => "\uE8B7",
+        BrowseEntryKind.Server => "\uE968",
+        BrowseEntryKind.Playlist => "\uE8FD",
+        _ => "\uE8D2"
+    };
+
+    public static string GetPickerSelectionGlyph(bool isSelected) =>
+        isSelected ? "\uE73A" : "\uE739";
+
+    public static double GetPickerEntryOpacity(bool isEnabled) =>
+        isEnabled ? 1.0 : 0.45;
+
+    public static string FormatItemsSelectedCount(int count) =>
+        Strings.Resources.ItemsSelected(count);
+
+    public static string GetSavePlaylistErrorMessage(SavePlaylistErrorKind kind, string? fallbackMessage) => kind switch
+    {
+        SavePlaylistErrorKind.EmptyFileName => Strings.Resources.InAppSavePlaylistEmptyFileNameError,
+        SavePlaylistErrorKind.InvalidFileName => Strings.Resources.InAppSavePlaylistInvalidFileNameError,
+        SavePlaylistErrorKind.NoTargetFolder => Strings.Resources.InAppSavePlaylistNoTargetFolderError,
+        SavePlaylistErrorKind.ReadOnlyOrAccessDenied => Strings.Resources.InAppSavePlaylistReadOnlyError,
+        SavePlaylistErrorKind.IoFailure when !string.IsNullOrWhiteSpace(fallbackMessage) => fallbackMessage,
+        SavePlaylistErrorKind.IoFailure => Strings.Resources.InAppSavePlaylistReadOnlyError,
+        _ => string.Empty
+    };
 }

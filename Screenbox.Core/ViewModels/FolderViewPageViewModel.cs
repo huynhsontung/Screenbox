@@ -78,7 +78,9 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         IReadOnlyList<StorageFolder> crumbs = BreadcrumbLocations.Take(index + 1).ToArray();
         if (NavData != null)
         {
-            if (index == 0)
+            if (index == 0 &&
+                NavData.RootViewModelType != typeof(HomePageViewModel) &&
+                NavData.RootViewModelType != typeof(MusicPageViewModel))
             {
                 _navigationService.Navigate(NavData.RootViewModelType);
             }
@@ -139,6 +141,12 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         // _navigationService.NavigateExisting(typeof(FolderViewPageViewModel), parameter);
         _navigationService.Navigate(typeof(FolderViewPageViewModel),
             new NavigationMetadata(NavData?.RootViewModelType ?? typeof(FolderViewPageViewModel), parameter));
+    }
+
+    [RelayCommand]
+    private void BrowseNetwork()
+    {
+        _navigationService.Navigate(typeof(NetworkPageViewModel));
     }
 
     [RelayCommand]
