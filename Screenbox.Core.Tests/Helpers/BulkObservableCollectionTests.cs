@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
@@ -58,5 +59,18 @@ public class BulkObservableCollectionTests
         collection.ReplaceAll(collection.Where(x => x % 2 == 0));
 
         await Assert.That(collection.SequenceEqual(new[] { 2, 4 })).IsTrue();
+    }
+
+    [Test]
+    public async Task ReplaceAll_WhenReadOnlyWrapperOverSelf_PreservesItems()
+    {
+        var collection = new BulkObservableCollection<string>();
+        collection.Add("a");
+        collection.Add("b");
+        var wrapper = new ReadOnlyObservableCollection<string>(collection);
+
+        collection.ReplaceAll(wrapper);
+
+        await Assert.That(collection.SequenceEqual(new[] { "a", "b" })).IsTrue();
     }
 }

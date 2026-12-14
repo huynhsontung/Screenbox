@@ -30,7 +30,12 @@ public sealed class BulkObservableCollection<T> : ObservableCollection<T>
 
         CheckReentrancy();
 
-        IEnumerable<T> source = items is ICollection<T> ? items : new List<T>(items);
+        // Snapshot anything other than concrete non-wrapping collections (List<T>, T[], HashSet<T>)
+        // so wrappers over this collection (e.g. ReadOnlyObservableCollection<T>) or lazy queries
+        // are not emptied when clearing the backing list.
+        IEnumerable<T> source = items is List<T> or T[] or HashSet<T>
+            ? items
+            : new List<T>(items);
         if (Items is List<T> backingList)
         {
             backingList.Clear();
