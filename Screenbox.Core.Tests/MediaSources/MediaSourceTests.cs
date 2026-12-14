@@ -156,7 +156,7 @@ public class MediaSourceTests
         try
         {
             await File.WriteAllBytesAsync(tempFile, [0x00]);
-            FileMediaSource source = await CreateFromStorageFileAsync(tempFile);
+            FileMediaSource source = CreateFromStorageFile(tempFile);
 
             ForceFullGC();
 
@@ -178,9 +178,9 @@ public class MediaSourceTests
         try
         {
             await File.WriteAllBytesAsync(tempFile, [0x00]);
-            FileMediaSource source = await CreateAndReleaseFromStorageFileAsync(tempFile);
+            FileMediaSource source = CreateAndReleaseFromStorageFile(tempFile);
 
-            ForceFullGC();
+            WaitForWeakTargetCollection(source);
 
             await Assert.That(source.StorageFile).IsNull();
         }
@@ -201,9 +201,9 @@ public class MediaSourceTests
         {
             await File.WriteAllBytesAsync(tempFile, [0x00]);
             var source = new FileMediaSource(tempFile);
-            await UpdateWithStorageFileAsync(source, tempFile);
+            UpdateWithStorageFile(source, tempFile);
 
-            ForceFullGC();
+            WaitForWeakTargetCollection(source);
 
             await Assert.That(source.StorageFile).IsNull();
         }
@@ -224,7 +224,7 @@ public class MediaSourceTests
         {
             await File.WriteAllBytesAsync(tempFile, [0x00]);
             var source = new FileMediaSource(tempFile, token: "mru-token");
-            await UpdateWithStorageFileAsync(source, tempFile);
+            UpdateWithStorageFile(source, tempFile);
             source.ReleaseStorageFile();
 
             ForceFullGC();
@@ -248,7 +248,7 @@ public class MediaSourceTests
         {
             await File.WriteAllBytesAsync(tempFile, [0x00]);
             var source = new FileMediaSource(tempFile);
-            await UpdateWithStorageFileAndAssignTokenAsync(source, tempFile, "mru-token");
+            UpdateWithStorageFileAndAssignToken(source, tempFile, "mru-token");
 
             ForceFullGC();
 
@@ -264,40 +264,48 @@ public class MediaSourceTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<FileMediaSource> CreateFromStorageFileAsync(string path)
+    private static FileMediaSource CreateFromStorageFile(string path)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
         return new FileMediaSource(file);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<FileMediaSource> CreateAndReleaseFromStorageFileAsync(string path)
+    private static FileMediaSource CreateAndReleaseFromStorageFile(string path)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
         var source = new FileMediaSource(file);
         source.ReleaseStorageFile();
         return source;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task UpdateWithStorageFileAsync(FileMediaSource source, string path)
+    private static void UpdateWithStorageFile(FileMediaSource source, string path)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
         source.UpdateStorageFile(file);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task UpdateWithStorageFileAndAssignTokenAsync(FileMediaSource source, string path, string token)
+    private static void UpdateWithStorageFileAndAssignToken(FileMediaSource source, string path, string token)
     {
-        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
         source.UpdateStorageFile(file);
         source.Token = token;
     }
 
+    private static void WaitForWeakTargetCollection(FileMediaSource source)
+    {
+        for (int i = 0; i < 5 && source.StorageFile is not null; i++)
+        {
+            ForceFullGC();
+        }
+    }
+
     private static void ForceFullGC()
     {
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 }
