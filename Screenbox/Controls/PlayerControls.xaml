@@ -205,7 +205,10 @@
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
                 <!--  Video settings  -->
-                <MenuFlyoutSubItem IsEnabled="{x:Bind ViewModel.HasVideo, Mode=OneWay}" Text="{x:Bind strings:Resources.VideoSettings}">
+                <MenuFlyoutSubItem
+                    AccessKey="{x:Bind strings:KeyboardResources.MenuItemVideoTransformKey}"
+                    IsEnabled="{x:Bind ViewModel.HasVideo, Mode=OneWay}"
+                    Text="{x:Bind strings:Resources.VideoSettings}">
                     <MenuFlyoutSubItem.Icon>
                         <FontIcon Glyph="&#xE714;" />
                     </MenuFlyoutSubItem.Icon>
