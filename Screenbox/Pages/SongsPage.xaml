@@ -182,7 +182,7 @@
                     Style="{StaticResource MediaListViewStyle}">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:MediaViewModel">
-                            <controls:MediaListViewItem PlayCommand="{StaticResource PlayCommand}" />
+                            <controls:MediaListViewItem AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption)}" PlayCommand="{StaticResource PlayCommand}" />
                         </DataTemplate>
                     </ListView.ItemTemplate>
                     <ListView.GroupStyle>

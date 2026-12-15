@@ -14,6 +14,7 @@
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:ui="using:CommunityToolkit.WinUI"
+    xmlns:viewModels="using:Screenbox.Core.ViewModels"
     mc:Ignorable="d">
     <Page.Resources>
         <commands:BindableCommand x:Key="PlaySongCommand" Command="{x:Bind ViewModel.PlaySongCommand}" />
@@ -73,8 +74,8 @@
             SelectionMode="None"
             Style="{StaticResource MediaListViewStyle}">
             <ListView.ItemTemplate>
-                <DataTemplate>
-                    <controls:MediaListViewItem PlayCommand="{StaticResource PlaySongCommand}" />
+                <DataTemplate x:DataType="viewModels:MediaViewModel">
+                    <controls:MediaListViewItem AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption)}" PlayCommand="{StaticResource PlaySongCommand}" />
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>

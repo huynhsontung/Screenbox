@@ -39,6 +39,4 @@ public sealed partial class QueueItemViewModel : ObservableObject, IMediaContain
         Media = media;
         Origin = origin is { TrackItemsIndividually: false } ? origin : null;
     }
-
-    public override string ToString() => Media.ToString();
 }

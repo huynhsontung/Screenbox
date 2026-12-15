@@ -234,7 +234,10 @@
             </ListView.Resources>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:QueueItemViewModel">
-                    <controls:MediaListViewItem IsIconVisible="True" PlayCommand="{StaticResource PlaySingleCommand}" />
+                    <controls:MediaListViewItem
+                        AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Media.Name, Media.Caption)}"
+                        IsIconVisible="True"
+                        PlayCommand="{StaticResource PlaySingleCommand}" />
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>
