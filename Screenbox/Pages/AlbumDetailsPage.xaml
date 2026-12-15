@@ -16,6 +16,7 @@
     xmlns:sbuc="using:Screenbox.UI.Controls"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:ui="using:CommunityToolkit.WinUI"
+    xmlns:viewModels="using:Screenbox.Core.ViewModels"
     Loaded="AlbumDetailsPage_OnLoaded"
     mc:Ignorable="d">
 
@@ -206,8 +207,9 @@
             SelectionMode="None"
             Style="{StaticResource MediaListViewStyle}">
             <ListView.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="viewModels:MediaViewModel">
                     <controls:MediaListViewItem
+                        AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption)}"
                         IsAlbumColumnVisible="False"
                         IsTrackNumberVisible="True"
                         PlayCommand="{StaticResource PlayCommand}" />

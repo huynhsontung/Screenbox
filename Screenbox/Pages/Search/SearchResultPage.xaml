@@ -214,8 +214,8 @@
                         SelectionMode="None"
                         Style="{StaticResource MediaListViewStyle}">
                         <ListView.ItemTemplate>
-                            <DataTemplate>
-                                <controls:MediaListViewItem PlayCommand="{StaticResource PlaySongCommand}" />
+                            <DataTemplate x:DataType="viewModels:MediaViewModel">
+                                <controls:MediaListViewItem AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption)}" PlayCommand="{StaticResource PlaySongCommand}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
                         <interactivity:Interaction.Behaviors>

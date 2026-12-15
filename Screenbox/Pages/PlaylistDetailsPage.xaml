@@ -228,6 +228,7 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:PlaylistItemViewModel">
                     <controls:MediaListViewItem
+                        AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Media.Name, Media.Caption)}"
                         IsAlbumColumnVisible="True"
                         IsTrackNumberVisible="False"
                         PlayCommand="{StaticResource PlayCommand}" />

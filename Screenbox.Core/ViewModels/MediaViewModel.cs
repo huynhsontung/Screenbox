@@ -97,9 +97,16 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
         UpdateCaptions();
     }
 
-    public override string ToString()
+    [RelayCommand]
+    private void PlayNext()
     {
-        return $"{Name}; {Caption}";
+        Messenger.SendPlayNext(this);
+    }
+
+    [RelayCommand]
+    private void AddToQueue()
+    {
+        Messenger.SendAddToQueue(this);
     }
 
     public void SetOptions(string options)
