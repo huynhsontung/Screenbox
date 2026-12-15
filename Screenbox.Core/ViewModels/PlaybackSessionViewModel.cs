@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -8,6 +10,7 @@ using Screenbox.Core.Events;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Playback;
+using Windows.Foundation;
 using Windows.System;
 
 namespace Screenbox.Core.ViewModels;
@@ -21,6 +24,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     public const int Rotation90 = 90;
     public const int Rotation180 = 180;
     public const int Rotation270 = 270;
+    public const string DefaultAspectRatio = "Fit";
 
     [ObservableProperty]
     public partial double PlaybackRate { get; set; }
@@ -32,19 +36,24 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     public partial double SubtitleTimingOffset { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform))]
-    [NotifyCanExecuteChangedFor(nameof(ResetVideoTransformCommand))]
+    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform), nameof(HasVideoSettingsChanges))]
+    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
     public partial int VideoRotation { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform))]
-    [NotifyCanExecuteChangedFor(nameof(ResetVideoTransformCommand))]
+    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform), nameof(HasVideoSettingsChanges))]
+    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
     public partial bool IsVideoFlippedHorizontally { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform))]
-    [NotifyCanExecuteChangedFor(nameof(ResetVideoTransformCommand))]
+    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform), nameof(HasVideoSettingsChanges))]
+    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
     public partial bool IsVideoFlippedVertically { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomAspectRatio), nameof(HasVideoSettingsChanges))]
+    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
+    public partial string AspectRatio { get; set; }
 
     /// <summary>
     /// Gets the composed <see cref="Enums.VideoTransform"/> representing the current
@@ -59,6 +68,18 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     public bool HasVideoTransform =>
         VideoRotation != 0 || IsVideoFlippedHorizontally || IsVideoFlippedVertically;
 
+    /// <summary>
+    /// Gets a value indicating whether a non-default aspect ratio is active.
+    /// </summary>
+    public bool HasCustomAspectRatio =>
+        !string.Equals(AspectRatio, DefaultAspectRatio, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Gets a value indicating whether any video setting (rotation, flip, or aspect ratio) differs from its default.
+    /// </summary>
+    public bool HasVideoSettingsChanges =>
+        HasVideoTransform || HasCustomAspectRatio;
+
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
     private readonly PlayerContext _playerContext;
@@ -72,6 +93,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         PlaybackRate = 1.0;
         AudioTimingOffset = 0.0;
         SubtitleTimingOffset = 0.0;
+        AspectRatio = DefaultAspectRatio;
 
         Messenger.Register<ChangePlaybackRateRequestMessage>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
@@ -110,7 +132,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     public void Receive(ResetPlaybackSessionMessage message)
     {
         ResetTimingOffsets();
-        ResetVideoTransformInternal(showOsd: false);
+        ResetVideoTransform();
     }
 
     partial void OnPlaybackRateChanged(double value)
@@ -170,13 +192,60 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         ApplyVideoTransform(PlaybackCommandKind.VideoFlip, (IsVideoFlippedHorizontally, IsVideoFlippedVertically));
     }
 
-    [RelayCommand(CanExecute = nameof(HasVideoTransform))]
-    private void ResetVideoTransform()
+    [RelayCommand]
+    private void SetAspectRatio(string aspect)
     {
-        ResetVideoTransformInternal(showOsd: true);
+        Size aspectRatio;
+        switch (aspect)
+        {
+            case DefaultAspectRatio:
+                aspectRatio = new Size(0, 0);
+                break;
+            case "Fill":
+                aspectRatio = new Size(double.NaN, double.NaN);
+                break;
+            default:
+                string[] values = aspect.Split(':', StringSplitOptions.RemoveEmptyEntries);
+                if (values.Length != 2) return;
+                if (!double.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double width)) return;
+                if (!double.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double height)) return;
+                aspectRatio = new Size(width, height);
+                break;
+        }
+
+        AspectRatio = aspectRatio is { Width: 0, Height: 0 } ? DefaultAspectRatio : aspect;
+        Messenger.Send(new ChangeAspectRatioMessage(aspectRatio));
+        Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.AspectRatio, value: AspectRatio).ShowMessage());
     }
 
-    private void ResetVideoTransformInternal(bool showOsd)
+    [RelayCommand(CanExecute = nameof(HasVideoSettingsChanges))]
+    private void ResetVideoSettings()
+    {
+        bool aspectRatioChanged = HasCustomAspectRatio;
+        bool transformChanged = HasVideoTransform;
+        if (!aspectRatioChanged && !transformChanged)
+        {
+            return;
+        }
+
+        if (aspectRatioChanged)
+        {
+            AspectRatio = DefaultAspectRatio;
+            Messenger.Send(new ChangeAspectRatioMessage(new Size(0, 0)));
+        }
+
+        if (transformChanged)
+        {
+            VideoRotation = Rotation0;
+            IsVideoFlippedHorizontally = false;
+            IsVideoFlippedVertically = false;
+            Messenger.Send(new ChangeVideoTransformMessage(VideoTransform));
+        }
+
+        Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.VideoSettingsReset).ShowMessage());
+    }
+
+    private void ResetVideoTransform()
     {
         if (!HasVideoTransform)
         {
@@ -186,7 +255,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         VideoRotation = Rotation0;
         IsVideoFlippedHorizontally = false;
         IsVideoFlippedVertically = false;
-        ApplyVideoTransform(showOsd ? PlaybackCommandKind.VideoTransformReset : null);
+        ApplyVideoTransform(osdKind: null);
     }
 
     private void ApplyVideoTransform(PlaybackCommandKind? osdKind, object? osdValue = null)

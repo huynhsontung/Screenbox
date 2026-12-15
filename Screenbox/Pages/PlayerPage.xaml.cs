@@ -571,7 +571,7 @@ public sealed partial class PlayerPage : Page
             PlaybackCommandKind.VideoRotate when value is int degrees => Strings.Resources.VideoRotationStatusMessage(degrees),
             PlaybackCommandKind.VideoFlip when value is (bool horizontal, bool vertical)
                 => Strings.Resources.VideoFlipStatusMessage(GetVideoFlipStatusValue(horizontal, vertical)),
-            PlaybackCommandKind.VideoTransformReset => Strings.Resources.VideoTransformResetStatusMessage,
+            PlaybackCommandKind.VideoSettingsReset => Strings.Resources.VideoSettingsResetStatusMessage,
             _ when value is string str => str,
             _ => string.Empty,
         };
