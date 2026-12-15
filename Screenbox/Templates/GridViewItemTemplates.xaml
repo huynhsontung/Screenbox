@@ -35,7 +35,7 @@
             CornerRadius="{StaticResource CircularCornerRadius}"
             HorizontalTextAlignment="Center"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
-            PlayCommand="{x:Bind PlayArtistCommand}"
+            PlayCommand="{x:Bind PlayCommand}"
             PlayCommandParameter="{x:Bind}"
             ThumbnailHeight="{StaticResource CommonGridViewItemThumbnailHeight}">
             <controls:CommonGridViewItem.PlaceholderIconSource>

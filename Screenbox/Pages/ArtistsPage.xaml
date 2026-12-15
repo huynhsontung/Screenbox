@@ -29,10 +29,10 @@
 
             <flyouts:MediaMenuFlyout
                 x:Key="ArtistFlyout"
-                AddToQueueCommand="{x:Bind ViewModel.ContextArtist.AddArtistToQueueCommand, Mode=OneWay}"
+                AddToQueueCommand="{x:Bind ViewModel.ContextArtist.AddToQueueCommand, Mode=OneWay}"
                 ContextItem="{x:Bind ViewModel.ContextArtist, Mode=OneWay}"
-                PlayCommand="{x:Bind ViewModel.ContextArtist.PlayArtistCommand, Mode=OneWay}"
-                PlayNextCommand="{x:Bind ViewModel.ContextArtist.PlayArtistNextCommand, Mode=OneWay}">
+                PlayCommand="{x:Bind ViewModel.ContextArtist.PlayCommand, Mode=OneWay}"
+                PlayNextCommand="{x:Bind ViewModel.ContextArtist.PlayNextCommand, Mode=OneWay}">
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem
                     Command="{x:Bind Common.OpenArtistCommand}"
