@@ -19,7 +19,7 @@ public class FilesServiceTests
         StorageFile? file = await service.ResolveFileAsync(source);
 
         await Assert.That(file).IsNull();
-        await Assert.That(source.StorageFile).IsNull();
+        await Assert.That(source.TryGetStorageFile(out _)).IsFalse();
     }
 
     [Test]
@@ -36,7 +36,8 @@ public class FilesServiceTests
             StorageFile? resolved = await service.ResolveFileAsync(source);
 
             await Assert.That(resolved).IsNotNull();
-            await Assert.That(source.StorageFile).IsSameReferenceAs(resolved);
+            await Assert.That(source.TryGetStorageFile(out StorageFile? cached)).IsTrue();
+            await Assert.That(cached).IsSameReferenceAs(resolved);
         }
         finally
         {

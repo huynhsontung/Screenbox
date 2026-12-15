@@ -28,7 +28,7 @@ public class MediaSourceTests
         await Assert.That(fileSource.Name).IsEqualTo("AwesomeSong.mp3");
         await Assert.That(fileSource.FileType).IsEqualTo(".mp3");
         await Assert.That(fileSource.MediaType).IsEqualTo(MediaPlaybackType.Music);
-        await Assert.That(fileSource.StorageFile).IsNull();
+        await Assert.That(fileSource.TryGetStorageFile(out _)).IsFalse();
     }
 
     [Test]
@@ -160,7 +160,7 @@ public class MediaSourceTests
 
             ForceFullGC();
 
-            await Assert.That(source.StorageFile).IsNotNull();
+            await Assert.That(source.TryGetStorageFile(out _)).IsTrue();
         }
         finally
         {
@@ -182,7 +182,7 @@ public class MediaSourceTests
 
             WaitForWeakTargetCollection(source);
 
-            await Assert.That(source.StorageFile).IsNull();
+            await Assert.That(source.TryGetStorageFile(out _)).IsFalse();
         }
         finally
         {
@@ -205,7 +205,7 @@ public class MediaSourceTests
 
             WaitForWeakTargetCollection(source);
 
-            await Assert.That(source.StorageFile).IsNull();
+            await Assert.That(source.TryGetStorageFile(out _)).IsFalse();
         }
         finally
         {
@@ -229,7 +229,7 @@ public class MediaSourceTests
 
             ForceFullGC();
 
-            await Assert.That(source.StorageFile).IsNotNull();
+            await Assert.That(source.TryGetStorageFile(out _)).IsTrue();
         }
         finally
         {
@@ -252,7 +252,7 @@ public class MediaSourceTests
 
             ForceFullGC();
 
-            await Assert.That(source.StorageFile).IsNotNull();
+            await Assert.That(source.TryGetStorageFile(out _)).IsTrue();
         }
         finally
         {
@@ -294,11 +294,18 @@ public class MediaSourceTests
         source.Token = token;
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool HasCachedStorageFile(FileMediaSource source) => source.TryGetStorageFile(out _);
+
     private static void WaitForWeakTargetCollection(FileMediaSource source)
     {
-        for (int i = 0; i < 5 && source.StorageFile is not null; i++)
+        for (int i = 0; i < 5; i++)
         {
             ForceFullGC();
+            if (!HasCachedStorageFile(source))
+            {
+                return;
+            }
         }
     }
 

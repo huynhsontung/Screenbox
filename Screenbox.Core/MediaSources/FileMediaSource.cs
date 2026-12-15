@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Windows.Storage;
@@ -21,17 +22,22 @@ public class FileMediaSource : IFileMediaSource
 
     public MediaPlaybackType MediaType { get; }
 
-    public StorageFile? StorageFile
+    public bool TryGetStorageFile([NotNullWhen(true)] out StorageFile? file)
     {
-        get
+        if (_pinnedFile is { } pinned)
         {
-            if (_pinnedFile is { } pinned)
-            {
-                return pinned;
-            }
-
-            return _weakFile is { } weak && weak.TryGetTarget(out StorageFile? file) ? file : null;
+            file = pinned;
+            return true;
         }
+
+        if (_weakFile is { } weak && weak.TryGetTarget(out StorageFile? cached))
+        {
+            file = cached;
+            return true;
+        }
+
+        file = null;
+        return false;
     }
 
     public string? Token

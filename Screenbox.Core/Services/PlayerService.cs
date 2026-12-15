@@ -83,10 +83,9 @@ public sealed partial class PlayerService : IPlayerService
     {
         return source switch
         {
-            IFileMediaSource fileSource when fileSource.StorageFile is not null =>
-                CreateMedia(player, fileSource.StorageFile, options),
-            IFileMediaSource fileSource =>
-                CreateMedia(player, fileSource.Path, options),
+            IFileMediaSource fileSource => fileSource.TryGetStorageFile(out StorageFile? storageFile)
+                ? CreateMedia(player, storageFile, options)
+                : CreateMedia(player, fileSource.Path, options),
             IUriMediaSource uriSource =>
                 CreateMedia(player, uriSource.Uri, options),
             _ => throw new ArgumentOutOfRangeException(nameof(source), $"Unsupported media source type: {source.GetType().Name}")

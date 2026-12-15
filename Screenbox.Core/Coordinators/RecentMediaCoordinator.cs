@@ -657,7 +657,7 @@ public sealed partial class RecentMediaCoordinator : ObservableRecipient, IRecen
             return null;
 
         string? token = fileSource.Token;
-        if (fileSource.StorageFile is { } file)
+        if (fileSource.TryGetStorageFile(out StorageFile? file))
         {
             try
             {

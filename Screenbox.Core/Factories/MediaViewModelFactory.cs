@@ -114,7 +114,7 @@ public sealed class MediaViewModelFactory
             return false;
         }
 
-        if (existing.Source is IFileMediaSource fileSource && fileSource.StorageFile is null)
+        if (existing.Source is IFileMediaSource fileSource && !fileSource.TryGetStorageFile(out _))
             fileSource.UpdateStorageFile(file);
 
         mediaViewModel = existing;

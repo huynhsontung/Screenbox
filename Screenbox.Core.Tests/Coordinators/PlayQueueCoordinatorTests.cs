@@ -52,7 +52,7 @@ public sealed partial class PlayQueueCoordinatorTests
         public Task<StorageFolder?> TryGetFolderFromPathAsync(string path) => Task.FromResult<StorageFolder?>(null);
         public Task<StorageFile?> TryGetFileFromTokenAsync(string? token) => Task.FromResult<StorageFile?>(null);
         public Task<StorageFolder?> TryGetFolderFromTokenAsync(string? token) => Task.FromResult<StorageFolder?>(null);
-        public Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource) => Task.FromResult<StorageFile?>(fileSource.StorageFile);
+        public Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource) => Task.FromResult(fileSource.TryGetStorageFile(out StorageFile? file) ? file : null);
     }
 
     private sealed partial class StubSmtcService : ISystemMediaTransportControlsService, IDisposable
