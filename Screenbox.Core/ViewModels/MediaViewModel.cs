@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
@@ -100,6 +101,18 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
     public override string ToString()
     {
         return $"{Name}; {Caption}";
+    }
+
+    [RelayCommand]
+    private void PlayNext()
+    {
+        Messenger.SendPlayNext(this);
+    }
+
+    [RelayCommand]
+    private void AddToQueue()
+    {
+        Messenger.SendAddToQueue(this);
     }
 
     public void SetOptions(string options)
