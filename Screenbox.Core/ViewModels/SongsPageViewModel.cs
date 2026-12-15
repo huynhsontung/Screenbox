@@ -20,7 +20,9 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
     IRecipient<PropertyChangedMessage<MusicLibrary>>
 {
-    public ObservableCollection<ObservableMediaGroup> GroupedSongs { get; } = new();
+    private readonly BulkObservableCollection<ObservableMediaGroup> _groupedSongs = new();
+
+    public ObservableCollection<ObservableMediaGroup> GroupedSongs => _groupedSongs;
 
     [ObservableProperty] public partial MediaViewModel? ContextMedia { get; set; }
     [ObservableProperty] public partial SongSortOrder SortBy { get; set; } = SongSortOrder.Title;
@@ -73,16 +75,12 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
         {
             // Only sync when the number of items is low enough
             // Sync on too many items can cause UI hang
-            GroupedSongs.SyncObservableGroups(groups, (key, items)
+            _groupedSongs.SyncObservableGroups(groups, (key, items)
                 => items as ObservableMediaGroup ?? new ObservableMediaGroup(key, items));
         }
         else
         {
-            GroupedSongs.Clear();
-            foreach (IGrouping<string, MediaViewModel> group in groups)
-            {
-                GroupedSongs.Add(new ObservableMediaGroup(group));
-            }
+            _groupedSongs.ReplaceAll(groups.Select(static group => new ObservableMediaGroup(group)));
         }
 
         // Progressively update when it's still loading
@@ -213,11 +211,7 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
     private void UpdateGrouping()
     {
         var groups = GetCurrentGrouping(_libraryContext, SortBy);
-        GroupedSongs.Clear();
-        foreach (IGrouping<string, MediaViewModel> group in groups)
-        {
-            GroupedSongs.Add(new ObservableMediaGroup(group));
-        }
+        _groupedSongs.ReplaceAll(groups.Select(static group => new ObservableMediaGroup(group)));
     }
 
     [RelayCommand]

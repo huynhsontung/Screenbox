@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using Screenbox.Core.Common;
 using Screenbox.Core.ViewModels;
@@ -8,7 +7,7 @@ namespace Screenbox.Core.Helpers;
 
 [WinRT.GeneratedBindableCustomProperty]
 public sealed partial class ObservableAlbumGroup :
-    ObservableCollection<AlbumViewModel>, IGrouping<string, AlbumViewModel>, IStringKey
+    BulkObservableCollection<AlbumViewModel>, IGrouping<string, AlbumViewModel>, IStringKey
 {
     public string Key { get; }
 

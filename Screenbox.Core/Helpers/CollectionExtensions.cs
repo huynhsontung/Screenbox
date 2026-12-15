@@ -29,6 +29,16 @@ public static class CollectionExtensions
 
         if (reference.Count == 0)
         {
+            if (target is BulkObservableCollection<T> bulkTarget)
+            {
+                if (bulkTarget.Count > 0)
+                {
+                    bulkTarget.Clear();
+                }
+
+                return;
+            }
+
             for (int i = target.Count - 1; i >= 0; i--)
             {
                 target.RemoveAt(i);
@@ -39,6 +49,12 @@ public static class CollectionExtensions
 
         if (target.Count == 0)
         {
+            if (target is BulkObservableCollection<T> bulkTarget)
+            {
+                bulkTarget.AddRange(reference);
+                return;
+            }
+
             for (int i = 0; i < reference.Count; i++)
             {
                 target.Add(reference[i]);

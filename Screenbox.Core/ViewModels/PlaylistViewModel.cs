@@ -28,7 +28,9 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
 {
     private const int ThumbnailDecodePixelHeight = 300;
 
-    public ObservableCollection<PlaylistItemViewModel> Items { get; } = new();
+    private readonly BulkObservableCollection<PlaylistItemViewModel> _items = new();
+
+    public ObservableCollection<PlaylistItemViewModel> Items => _items;
 
     public double ItemsCount => Items.Count;    // For binding
 
@@ -45,6 +47,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     private Guid _id = Guid.NewGuid();
 
     private bool _isLoading;
+    private bool _suppressThumbnailRefresh;
     private int _thumbnailVersion;
     private CancellationTokenSource? _thumbnailCts;
     private Task? _activeThumbnailTask;
@@ -112,7 +115,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
             }
         }, TimeSpan.FromMilliseconds(50));
 
-        if (ShouldRefreshThumbnail(e))
+        if (!_suppressThumbnailRefresh && ShouldRefreshThumbnail(e))
         {
             _collageTimer.Debounce(async () =>
             {
@@ -162,23 +165,30 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         Name = persistentPlaylist.DisplayName;
         LastUpdated = persistentPlaylist.LastUpdated;
         _isLoading = true;
-        Items.Clear();
-
-        RefreshPlaybackState();
-
-        var albumFactory = new AlbumViewModelFactory();
-        var artistFactory = new ArtistViewModelFactory();
-
-        foreach (var item in persistentPlaylist.Items)
+        try
         {
-            try
+            RefreshPlaybackState();
+
+            var albumFactory = new AlbumViewModelFactory();
+            var artistFactory = new ArtistViewModelFactory();
+            var loadedItems = new List<PlaylistItemViewModel>(persistentPlaylist.Items.Count);
+
+            foreach (var item in persistentPlaylist.Items)
             {
-                var vm = ToMediaViewModel(item, albumFactory, artistFactory);
-                Items.Add(new PlaylistItemViewModel(vm));
+                try
+                {
+                    var vm = ToMediaViewModel(item, albumFactory, artistFactory);
+                    loadedItems.Add(new PlaylistItemViewModel(vm));
+                }
+                catch { }
             }
-            catch { }
+
+            _items.ReplaceAll(loadedItems);
         }
-        _isLoading = false;
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     /// <summary>
@@ -302,9 +312,16 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     public async Task AddItemsAsync(IReadOnlyList<MediaViewModel> items)
     {
         if (items.Count == 0) return;
-        foreach (var item in items)
+
+        // AddRange emits Reset for multi-item adds; preserve the scan-window skip when appending beyond MaxScanCount.
+        _suppressThumbnailRefresh = Thumbnail is not null && Items.Count >= PlaylistThumbnailService.MaxScanCount;
+        try
         {
-            Items.Add(new PlaylistItemViewModel(item));
+            _items.AddRange(items.Select(static item => new PlaylistItemViewModel(item)));
+        }
+        finally
+        {
+            _suppressThumbnailRefresh = false;
         }
 
         //await SaveAsync();
@@ -315,18 +332,28 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     {
         if (items.Count == 0) return;
 
-        foreach (var item in items)
+        int effectiveStartIndex = insertIndex < 0 || insertIndex >= Items.Count ? Items.Count : insertIndex;
+        _suppressThumbnailRefresh = Thumbnail is not null && effectiveStartIndex >= PlaylistThumbnailService.MaxScanCount;
+        try
         {
-            var entry = new PlaylistItemViewModel(item);
-            if (insertIndex < 0 || insertIndex >= Items.Count)
+            using IDisposable? deferred = items.Count > 1 ? _items.DeferNotifications() : null;
+            foreach (var item in items)
             {
-                Items.Add(entry);
+                var entry = new PlaylistItemViewModel(item);
+                if (insertIndex < 0 || insertIndex >= Items.Count)
+                {
+                    Items.Add(entry);
+                }
+                else
+                {
+                    Items.Insert(insertIndex, entry);
+                    insertIndex++;
+                }
             }
-            else
-            {
-                Items.Insert(insertIndex, entry);
-                insertIndex++;
-            }
+        }
+        finally
+        {
+            _suppressThumbnailRefresh = false;
         }
 
         //await SaveAsync();
