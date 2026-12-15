@@ -47,6 +47,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     private Guid _id = Guid.NewGuid();
 
     private bool _isLoading;
+    private bool _suppressThumbnailRefresh;
     private int _thumbnailVersion;
     private CancellationTokenSource? _thumbnailCts;
     private Task? _activeThumbnailTask;
@@ -114,7 +115,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
             }
         }, TimeSpan.FromMilliseconds(50));
 
-        if (ShouldRefreshThumbnail(e))
+        if (!_suppressThumbnailRefresh && ShouldRefreshThumbnail(e))
         {
             _collageTimer.Debounce(async () =>
             {
@@ -311,7 +312,17 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     public async Task AddItemsAsync(IReadOnlyList<MediaViewModel> items)
     {
         if (items.Count == 0) return;
-        _items.AddRange(items.Select(static item => new PlaylistItemViewModel(item)));
+
+        // AddRange emits Reset for multi-item adds; preserve the scan-window skip when appending beyond MaxScanCount.
+        _suppressThumbnailRefresh = Thumbnail is not null && Items.Count >= PlaylistThumbnailService.MaxScanCount;
+        try
+        {
+            _items.AddRange(items.Select(static item => new PlaylistItemViewModel(item)));
+        }
+        finally
+        {
+            _suppressThumbnailRefresh = false;
+        }
 
         //await SaveAsync();
         Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistItemsAdded, title: Name, numericValue: items.Count));
@@ -321,19 +332,28 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     {
         if (items.Count == 0) return;
 
-        using IDisposable? deferred = items.Count > 1 ? _items.DeferNotifications() : null;
-        foreach (var item in items)
+        int effectiveStartIndex = insertIndex < 0 || insertIndex >= Items.Count ? Items.Count : insertIndex;
+        _suppressThumbnailRefresh = Thumbnail is not null && effectiveStartIndex >= PlaylistThumbnailService.MaxScanCount;
+        try
         {
-            var entry = new PlaylistItemViewModel(item);
-            if (insertIndex < 0 || insertIndex >= Items.Count)
+            using IDisposable? deferred = items.Count > 1 ? _items.DeferNotifications() : null;
+            foreach (var item in items)
             {
-                Items.Add(entry);
+                var entry = new PlaylistItemViewModel(item);
+                if (insertIndex < 0 || insertIndex >= Items.Count)
+                {
+                    Items.Add(entry);
+                }
+                else
+                {
+                    Items.Insert(insertIndex, entry);
+                    insertIndex++;
+                }
             }
-            else
-            {
-                Items.Insert(insertIndex, entry);
-                insertIndex++;
-            }
+        }
+        finally
+        {
+            _suppressThumbnailRefresh = false;
         }
 
         //await SaveAsync();
