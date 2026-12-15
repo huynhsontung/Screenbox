@@ -1230,8 +1230,8 @@
   <data name="VideoFlipBoth" xml:space="preserve">
     <value>Both</value>
   </data>
-  <data name="VideoTransformResetStatusMessage" xml:space="preserve">
-    <value>Rotate &amp; flip: Reset</value>
+  <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
+    <value>Video settings: Reset</value>
   </data>
 </root>
 

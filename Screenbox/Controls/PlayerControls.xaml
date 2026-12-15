@@ -251,56 +251,63 @@
                         IsEnabled="{x:Bind ViewModel.HasVideo, Mode=OneWay}"
                         Text="{x:Bind strings:Resources.AspectRatio}">
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="Fit"
                             GroupName="AspectRatioGroup"
-                            IsChecked="True"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, 'Fit'), Mode=OneWay}"
                             Tag="0:0"
                             Text="{x:Bind strings:Resources.Fit}" />
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="Fill"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, 'Fill'), Mode=OneWay}"
                             Text="{x:Bind strings:Resources.Fill}" />
                         <MenuFlyoutSeparator />
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="16:9"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, '16:9'), Mode=OneWay}"
                             Tag="16:9"
                             Text="16:9" />
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="4:3"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, '4:3'), Mode=OneWay}"
                             Tag="4:3"
                             Text="4:3" />
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="21:9"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, '21:9'), Mode=OneWay}"
                             Tag="21:9"
                             Text="21:9" />
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="1.85:1"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, '1.85:1'), Mode=OneWay}"
                             Tag="1.85:1"
                             Text="1.85:1" />
                         <muxc:RadioMenuFlyoutItem
-                            Command="{x:Bind ViewModel.SetAspectRatioCommand}"
+                            Command="{x:Bind PlaybackSession.SetAspectRatioCommand}"
                             CommandParameter="1:1"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsAspectRatioSelected(PlaybackSession.AspectRatio, '1:1'), Mode=OneWay}"
                             Tag="1:1"
                             Text="1:1" />
                         <muxc:RadioMenuFlyoutItem
                             x:Name="CustomAspectRatioMenuItem"
                             Click="CustomAspectRatioMenuItem_OnClick"
                             GroupName="AspectRatioGroup"
+                            IsChecked="{x:Bind IsCustomAspectRatio(PlaybackSession.AspectRatio), Mode=OneWay}"
                             Text="{x:Bind strings:Resources.Custom}" />
                     </MenuFlyoutSubItem>
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutItem Command="{x:Bind PlaybackSession.ResetVideoTransformCommand}" Text="{x:Bind strings:Resources.Reset}">
+                    <MenuFlyoutItem Command="{x:Bind PlaybackSession.ResetVideoSettingsCommand}" Text="{x:Bind strings:Resources.Reset}">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE7A7;" />
                         </MenuFlyoutItem.Icon>
