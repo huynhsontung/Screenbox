@@ -149,7 +149,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
                 break;
 
             case AlbumViewModel album:
-                album.PlayAlbumCommand.Execute(null);
+                album.PlayCommand.Execute(null);
                 break;
 
             case ArtistViewModel artist:

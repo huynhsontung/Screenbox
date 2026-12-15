@@ -126,7 +126,7 @@ public class ContainerPlaybackStateTests
     }
 
     [Test]
-    public async Task AlbumViewModel_PlayAlbum_WhenActive_TogglesPlayPause()
+    public async Task AlbumViewModel_Play_WhenActive_TogglesPlayPause()
     {
         var messenger = new StrongReferenceMessenger();
         var album = new AlbumViewModel("Abbey Road", "The Beatles", messenger);
@@ -143,7 +143,7 @@ public class ContainerPlaybackStateTests
 
         try
         {
-            album.PlayAlbumCommand.Execute(null);
+            album.PlayCommand.Execute(null);
             await Assert.That(toggleSent).IsTrue();
         }
         finally
