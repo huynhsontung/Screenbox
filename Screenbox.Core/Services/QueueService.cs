@@ -78,25 +78,36 @@ public sealed class QueueService : IQueueService
         CancellationToken cancellationToken = default)
     {
         var queue = new List<MediaViewModel>();
-        var storageItemQueue = storageItems.ToList();
+        // Avoid eagerly copying storageItems via .ToList(): WinRT query results return a virtualized
+        // IVectorView<StorageFile>, so indexing on demand prevents materializing StorageFile proxies
+        // beyond MaxQueueSize.
+        var pendingBatches = new Queue<IReadOnlyList<IStorageItem>>();
+        pendingBatches.Enqueue(storageItems);
         MediaViewModel? next = null;
 
-        for (int i = 0; i < storageItemQueue.Count && queue.Count < MaxQueueSize; i++)
+        while (pendingBatches.Count > 0 && queue.Count < MaxQueueSize)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            switch (storageItemQueue[i])
+            IReadOnlyList<IStorageItem> batch = pendingBatches.Dequeue();
+            for (int i = 0; i < batch.Count && queue.Count < MaxQueueSize; i++)
             {
-                case StorageFile storageFile when storageFile.IsSupported():
-                    bool isPlayNext = playNext is not null && storageFile.IsEqual(playNext);
-                    var targetVm = await AppendStorageFileAsync(storageFile, queue, isPlayNext, expandPlaylists, cancellationToken);
-                    next ??= targetVm;
-                    break;
+                cancellationToken.ThrowIfCancellationRequested();
 
-                case StorageFolder storageFolder:
-                    var subItems = await storageFolder.GetItemsAsync(0, MaxQueueSize);
-                    storageItemQueue.AddRange(subItems);
-                    break;
+                switch (batch[i])
+                {
+                    case StorageFile storageFile when storageFile.IsSupported():
+                        bool isPlayNext = playNext is not null && storageFile.IsEqual(playNext);
+                        var targetVm = await AppendStorageFileAsync(storageFile, queue, isPlayNext, expandPlaylists, cancellationToken);
+                        next ??= targetVm;
+                        break;
+
+                    case StorageFolder storageFolder:
+                        var subItems = await storageFolder.GetItemsAsync(0, MaxQueueSize);
+                        if (subItems.Count > 0)
+                        {
+                            pendingBatches.Enqueue(subItems);
+                        }
+                        break;
+                }
             }
         }
 
