@@ -56,6 +56,12 @@ public sealed partial class PlayerPage : Page
         RegisterSeekBarPointerHandlers();
         UpdatePreviewType();
 
+        // The Expressive bar's height depends on its width, and Skip opening drops by that height.
+        PlayerControls.SizeChanged += (_, e) =>
+        {
+            if (ViewModel.ControlsHidden && e.NewSize.Height != e.PreviousSize.Height) MoveSkipOpening(false);
+        };
+
         ViewModel.PropertyChanged += ViewModelOnPropertyChanged;
         AlbumArtImage.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, AlbumArtImageOnSourceChanged);
         LayoutRoot.ActualThemeChanged += OnActualThemeChanged;
@@ -507,6 +513,9 @@ public sealed partial class PlayerPage : Page
         Animate(SkipOpeningTranslate, "X", hidden ? 8 : 0, duration, !hidden);
         Animate(SkipOpeningTranslate, "Y", hidden ? PlayerControls.ActualHeight + 30 - 24 : 0, duration, !hidden);
     }
+
+    /// <summary>The Expressive bar has a surface of its own, so the scrim behind it only has to ease it into the picture.</summary>
+    private double GetControlsScrimOpacity(PlayBarLayout layout) => layout == PlayBarLayout.Standard ? 1 : 0.55;
 
     private static void Animate(DependencyObject target, string property, double to, int milliseconds, bool easeOut, Action? completed = null)
     {

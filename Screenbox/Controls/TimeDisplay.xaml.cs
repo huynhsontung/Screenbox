@@ -102,6 +102,33 @@ public sealed partial class TimeDisplay : UserControl
         this.InitializeComponent();
     }
 
+    /// <summary>Sets the size of the elapsed or remaining time, and whether the length follows it.</summary>
+    /// <param name="fontSize">The Expressive bar's size, which puts the length level with the figure's middle. Null for the Standard bar's.</param>
+    /// <param name="isLengthVisible">Whether there is room for the length.</param>
+    internal void SetFigure(double? fontSize, bool isLengthVisible)
+    {
+        foreach (TextBlock figure in new[] { TimeText, RemainingText })
+        {
+            if (fontSize is { } size)
+            {
+                figure.FontSize = size;
+                figure.LineHeight = size * 1.125;
+            }
+            else
+            {
+                figure.ClearValue(TextBlock.FontSizeProperty);
+                figure.ClearValue(TextBlock.LineHeightProperty);
+            }
+        }
+
+        foreach (TextBlock text in new[] { LengthSeparator, LengthText })
+        {
+            text.Visibility = isLengthVisible ? Visibility.Visible : Visibility.Collapsed;
+            text.VerticalAlignment = fontSize is null ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+            text.Margin = new Thickness(text.Margin.Left, 0, text.Margin.Right, fontSize is null ? 3 : 0);
+        }
+    }
+
     private void RootGrid_OnTapped(object sender, TappedRoutedEventArgs e)
     {
         IsRemainingTimeVisible = !IsRemainingTimeVisible;
