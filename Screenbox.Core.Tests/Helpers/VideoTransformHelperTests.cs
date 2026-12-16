@@ -23,29 +23,60 @@ public class VideoTransformHelperTests
     }
 
     [Test]
-    [Arguments(0, false, false, VideoTransform.Normal)]
-    [Arguments(0, true, false, VideoTransform.FlipHorizontal)]
-    [Arguments(0, false, true, VideoTransform.FlipVertical)]
-    [Arguments(0, true, true, VideoTransform.Rotate180)]
-    [Arguments(90, false, false, VideoTransform.Rotate90)]
-    [Arguments(90, true, false, VideoTransform.Transpose)]
-    [Arguments(90, false, true, VideoTransform.AntiTranspose)]
-    [Arguments(90, true, true, VideoTransform.Rotate270)]
-    [Arguments(180, false, false, VideoTransform.Rotate180)]
-    [Arguments(180, true, false, VideoTransform.FlipVertical)]
-    [Arguments(180, false, true, VideoTransform.FlipHorizontal)]
-    [Arguments(180, true, true, VideoTransform.Normal)]
-    [Arguments(270, false, false, VideoTransform.Rotate270)]
-    [Arguments(270, true, false, VideoTransform.AntiTranspose)]
-    [Arguments(270, false, true, VideoTransform.Transpose)]
-    [Arguments(270, true, true, VideoTransform.Rotate90)]
-    public async Task Compose_AllRotationAndFlipCombinations_ReturnsMatchingLibVlcOrientation(
-        int rotation,
-        bool flipHorizontal,
-        bool flipVertical,
+    [Arguments(VideoTransform.Normal, 90, VideoTransform.Rotate90)]
+    [Arguments(VideoTransform.Rotate90, 90, VideoTransform.Rotate180)]
+    [Arguments(VideoTransform.Rotate180, 90, VideoTransform.Rotate270)]
+    [Arguments(VideoTransform.Rotate270, 90, VideoTransform.Normal)]
+    [Arguments(VideoTransform.Normal, -90, VideoTransform.Rotate270)]
+    [Arguments(VideoTransform.Rotate90, -90, VideoTransform.Normal)]
+    [Arguments(VideoTransform.FlipHorizontal, 90, VideoTransform.AntiTranspose)]
+    [Arguments(VideoTransform.AntiTranspose, 90, VideoTransform.FlipVertical)]
+    [Arguments(VideoTransform.FlipVertical, 90, VideoTransform.Transpose)]
+    [Arguments(VideoTransform.Transpose, 90, VideoTransform.FlipHorizontal)]
+    [Arguments(VideoTransform.FlipHorizontal, -90, VideoTransform.Transpose)]
+    [Arguments(VideoTransform.Transpose, -90, VideoTransform.FlipVertical)]
+    [Arguments(VideoTransform.Normal, 0, VideoTransform.Normal)]
+    [Arguments(VideoTransform.Rotate90, 45, VideoTransform.Rotate90)]
+    public async Task RotateBy_ReturnsExpectedTransform(
+        VideoTransform current,
+        int degrees,
         VideoTransform expected)
     {
-        VideoTransform actual = VideoTransformHelper.Compose(rotation, flipHorizontal, flipVertical);
+        VideoTransform actual = VideoTransformHelper.RotateBy(current, degrees);
+        await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(VideoTransform.Normal, VideoTransform.FlipHorizontal)]
+    [Arguments(VideoTransform.FlipHorizontal, VideoTransform.Normal)]
+    [Arguments(VideoTransform.Rotate90, VideoTransform.Transpose)]
+    [Arguments(VideoTransform.Transpose, VideoTransform.Rotate90)]
+    [Arguments(VideoTransform.Rotate180, VideoTransform.FlipVertical)]
+    [Arguments(VideoTransform.FlipVertical, VideoTransform.Rotate180)]
+    [Arguments(VideoTransform.Rotate270, VideoTransform.AntiTranspose)]
+    [Arguments(VideoTransform.AntiTranspose, VideoTransform.Rotate270)]
+    public async Task FlipHorizontal_ReturnsExpectedTransform(
+        VideoTransform current,
+        VideoTransform expected)
+    {
+        VideoTransform actual = VideoTransformHelper.FlipHorizontal(current);
+        await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(VideoTransform.Normal, VideoTransform.FlipVertical)]
+    [Arguments(VideoTransform.FlipVertical, VideoTransform.Normal)]
+    [Arguments(VideoTransform.FlipHorizontal, VideoTransform.Rotate180)]
+    [Arguments(VideoTransform.Rotate180, VideoTransform.FlipHorizontal)]
+    [Arguments(VideoTransform.Rotate90, VideoTransform.AntiTranspose)]
+    [Arguments(VideoTransform.AntiTranspose, VideoTransform.Rotate90)]
+    [Arguments(VideoTransform.Rotate270, VideoTransform.Transpose)]
+    [Arguments(VideoTransform.Transpose, VideoTransform.Rotate270)]
+    public async Task FlipVertical_ReturnsExpectedTransform(
+        VideoTransform current,
+        VideoTransform expected)
+    {
+        VideoTransform actual = VideoTransformHelper.FlipVertical(current);
         await Assert.That(actual).IsEqualTo(expected);
     }
 

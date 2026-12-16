@@ -1215,7 +1215,7 @@
   </data>
   <data name="VideoRotationStatusMessage" xml:space="preserve">
     <value>Rotation: {0}°</value>
-    <comment>#Format[Int degrees]</comment>
+    <comment>#Format[String degrees]</comment>
   </data>
   <data name="VideoFlipStatusMessage" xml:space="preserve">
     <value>Flip: {0}</value>
@@ -1226,9 +1226,6 @@
   </data>
   <data name="VideoFlipVertical" xml:space="preserve">
     <value>Vertical</value>
-  </data>
-  <data name="VideoFlipBoth" xml:space="preserve">
-    <value>Both</value>
   </data>
   <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
     <value>Video settings: Reset</value>
