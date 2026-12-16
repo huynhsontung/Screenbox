@@ -52,6 +52,10 @@ Home opens on the episode you were last watching, with a Resume button, followed
 
 When an episode has a chapter called Opening, OP or Intro, a Skip opening button appears in the corner for the first half of it, then fades away.
 
+### Clip a section
+
+Mark the start and end of a section while a video plays, and save it as its own MKV or MP4 file at the original quality. The original file is never changed. If the sound is Dolby or DTS, which some apps and chats play silent, you can convert just the audio for sharing. Clipping works on MKV and MP4 files, and a clip can start slightly before your mark. It arrives in the next release after v1.1.0.
+
 ### Audio and subtitles that stay put
 
 The audio language you choose carries over to the next video. Right-click a track in the audio and subtitles menu, or middle-click it, to use it for every episode of that show, including seasons kept in other folders. If an episode doesn't have that track, a small ! on the button tells you.
