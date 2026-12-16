@@ -1852,6 +1852,9 @@
   <data name="ClipSaveAs" xml:space="preserve">
     <value>Save clip as</value>
   </data>
+  <data name="ClipSave" xml:space="preserve">
+    <value>Save clip</value>
+  </data>
   <data name="ClipCancel" xml:space="preserve">
     <value>Cancel clipping</value>
   </data>

@@ -54,6 +54,9 @@ public static class AppearanceResources
     /// <summary>Gets <see cref="TileRadius"/> for a compiled binding to a corner radius.</summary>
     public static CornerRadius TileCornerRadius => new(TileRadius);
 
+    /// <summary>The corner radius of buttons and fields up to 36 px tall, from the button shape the app started with.</summary>
+    public static double ControlRadius { get; private set; } = ButtonShapes.GetControlRadius(ButtonShapeOption.Standard);
+
     /// <summary>The corner radius of buttons taller than 36 px, from the button shape the app started with.</summary>
     public static double TallControlRadius { get; private set; } = ButtonShapes.GetTallControlRadius(ButtonShapeOption.Standard);
 
@@ -156,13 +159,14 @@ public static class AppearanceResources
         try
         {
             TileRadius = ColourThemes.Get(settings.ColourTheme).TileRadius;
+            ControlRadius = ButtonShapes.GetControlRadius(settings.ButtonShape);
             TallControlRadius = ButtonShapes.GetTallControlRadius(settings.ButtonShape);
             if (settings.ColourTheme == ColourThemeOption.Ember && settings.ButtonShape == ButtonShapeOption.Standard) return;
 
             EmberThemeResources.Merge(Application.Current, new ResourceDictionary
             {
                 ["MediaItemCornerRadius"] = new CornerRadius(ColourThemes.GetTileContainerRadius(TileRadius)),
-                ["ControlCornerRadius"] = new CornerRadius(ButtonShapes.GetControlRadius(settings.ButtonShape)),
+                ["ControlCornerRadius"] = new CornerRadius(ControlRadius),
                 ["TallControlCornerRadius"] = new CornerRadius(TallControlRadius),
                 ["CheckBoxCornerRadius"] = new CornerRadius(ButtonShapes.GetCheckBoxRadius(settings.ButtonShape)),
             });

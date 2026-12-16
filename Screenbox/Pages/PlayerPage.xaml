@@ -543,7 +543,8 @@
                 x:Name="PlayerControlsScrim"
                 Margin="{ThemeResource PlayerControlsScrimMargin}"
                 Background="{ThemeResource EmberPlayerScrimBottomBrush}"
-                IsHitTestVisible="False" />
+                IsHitTestVisible="False"
+                Opacity="{x:Bind GetControlsScrimOpacity(PlayerControls.ViewModel.BarLayout), Mode=OneWay}" />
         </Border>
 
         <controls:PlayerControls

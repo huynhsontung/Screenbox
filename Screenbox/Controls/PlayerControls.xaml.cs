@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml.Controls;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
@@ -15,6 +18,7 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Shapes;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
 
@@ -58,14 +62,28 @@ public sealed partial class PlayerControls : UserControl
 
     private string CancelClipHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipCancel, "Esc");
 
+    private const double PausedPlayRadius = 28;
+    private const double PlayingPlayRadius = 16;
+
+    // What the Expressive bar has changed, with the Standard bar's values to put back.
+    private readonly Dictionary<(DependencyObject Target, DependencyProperty Property), object> _standardValues = [];
+    private readonly ValueTween _playRadius;
     private Flyout? _castFlyout;
 
     public PlayerControls()
     {
         Clip = Ioc.Default.GetRequiredService<ClipViewModel>();
         this.InitializeComponent();
-        Clip.PropertyChanged += Clip_OnPropertyChanged;
+        _playRadius = new ValueTween(radius =>
+        {
+            if (IsExpressive) PlayPauseButton.CornerRadius = new CornerRadius(radius);
+        });
         DataContext = Ioc.Default.GetRequiredService<PlayerControlsViewModel>();
+        Clip.PropertyChanged += Clip_OnPropertyChanged;
+        ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
+        SeekBar.ViewModel.PropertyChanged += SeekBarViewModel_OnPropertyChanged;
+        SizeChanged += OnSizeChanged;
+        Loaded += (_, _) => UpdateBar();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
         AudioTrackSubtitlePicker.Controls = ViewModel;
@@ -154,10 +172,270 @@ public sealed partial class PlayerControls : UserControl
         args.Handled = true;
     }
 
-    private Visibility GetChapterVisibility(bool isEnabled, int count, bool isClipping)
+    private Visibility GetChapterVisibility(bool isEnabled, int count, bool isClipping, PlayBarLayout layout)
     {
-        return isEnabled && count > 0 && !isClipping ? Visibility.Visible : Visibility.Collapsed;
+        return isEnabled && count > 0 && !isClipping && layout != PlayBarLayout.Tiny ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private bool IsExpressive => ViewModel.BarLayout != PlayBarLayout.Standard;
+
+    /// <summary>The space round the Expressive bar, which floats. The Standard bar fills its row.</summary>
+    public static Thickness GetBarMargin(PlayBarLayout layout) => layout switch
+    {
+        PlayBarLayout.Standard => default,
+        PlayBarLayout.Small or PlayBarLayout.Tiny => new Thickness(8, 12, 8, 8),
+        _ => new Thickness(16, 12, 16, 16)
+    };
+
+    /// <summary>The space inside the bar, its 1 px edge included. The page sets the Standard bar's.</summary>
+    public static Thickness GetBarPadding(PlayBarLayout layout, Thickness standard) => layout switch
+    {
+        PlayBarLayout.Standard => standard,
+        PlayBarLayout.Small or PlayBarLayout.Tiny => new Thickness(9, 11, 9, 9),
+        _ => new Thickness(15, 11, 15, 15)
+    };
+
+    /// <summary>Takes the Expressive bar's surface back out to the bar's edges, past the padding.</summary>
+    public static Thickness GetSurfaceMargin(PlayBarLayout layout)
+    {
+        Thickness padding = GetBarPadding(layout, default);
+        return new Thickness(-padding.Left, -padding.Top, -padding.Right, -padding.Bottom);
+    }
+
+    public static int GetPlayColumn(PlayBarLayout layout) => layout == PlayBarLayout.Standard ? 0 : 1;
+
+    /// <summary>The column for Previous or Next. Previous stays on the left when the rest of the bar is mirrored.</summary>
+    public static int GetSkipColumn(PlayBarLayout layout, bool isNext)
+    {
+        bool isFirst = isNext == GlobalizationHelper.IsRightToLeftLanguage;
+        if (!isFirst) return 2;
+        return layout == PlayBarLayout.Standard ? 1 : 0;
+    }
+
+    /// <summary>The corners of two buttons that sit together: round on the outside in the Standard bar, pills in the Expressive one.</summary>
+    public static CornerRadius GetPairCorners(PlayBarLayout layout, bool isSecond)
+    {
+        if (layout != PlayBarLayout.Standard) return new CornerRadius(24);
+        double radius = AppearanceResources.ControlRadius;
+        return isSecond ? new CornerRadius(0, radius, radius, 0) : new CornerRadius(radius, 0, 0, radius);
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ViewModel.BarWidth = e.NewSize.Width;
+
+        // Words give way to icons at widths of their own while clipping.
+        if (Clip.IsClipping && IsExpressive) UpdateBar();
+    }
+
+    private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PlayerControlsViewModel.BarLayout) or nameof(PlayerControlsViewModel.IsPlaying)
+            or nameof(PlayerControlsViewModel.PlayerShowChapters))
+        {
+            UpdateBar();
+        }
+    }
+
+    private void SeekBarViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SeekBarViewModel.Chapters)) UpdateBar();
+    }
+
+    /// <summary>
+    /// Dresses the controls as the Expressive bar for its current layout, or puts the Standard bar back. Both bars are
+    /// the same buttons, so names, keys and access keys cannot differ.
+    /// </summary>
+    private void UpdateBar()
+    {
+        // Not before the bindings have set the Standard bar's values. Loaded calls this again.
+        if (!IsLoaded) return;
+
+        PlayBarLayout layout = ViewModel.BarLayout;
+        bool isClipping = Clip.IsClipping;
+        double width = ViewModel.BarWidth;
+        LimitedAudioNote.Visibility = ShowWhen(Clip.HasLimitedAudio && (!IsExpressive || PlayBarLayouts.ShowsLimitedAudioWords(width)));
+        SeekBar.SetExpressive(IsExpressive, ViewModel.IsPlaying, isClipping);
+        bool wasExpressive = _standardValues.Count > 0;
+        if (!IsExpressive)
+        {
+            if (!wasExpressive) return;
+            foreach (((DependencyObject target, DependencyProperty property), object value) in _standardValues)
+            {
+                if (value == DependencyProperty.UnsetValue) target.ClearValue(property);
+                else target.SetValue(property, value);
+            }
+
+            _standardValues.Clear();
+            TimeDisplay.SetFigure(null, true);
+            return;
+        }
+
+        bool isTight = layout is PlayBarLayout.Small or PlayBarLayout.Tiny;
+        Set(BarSurface, VisibilityProperty, Visibility.Visible);
+        Set(AdaptiveHiddenControlSizeTrigger, ControlSizeTrigger.MaxWidthProperty, PlayBarLayouts.MediumMinWidth);
+
+        // Groups
+        Thickness groupPadding = isTight ? default : new Thickness(4, 0, 4, 0);
+        foreach ((Grid group, Border fill, FrameworkElement buttons) in new (Grid, Border, FrameworkElement)[]
+                 {
+                     (TransportGroup, TransportFill, TransportButtons),
+                     (VolumeGroup, VolumeFill, VolumeButtons),
+                     (TrackGroup, TrackFill, TrackButtons),
+                     (WindowGroup, WindowFill, WindowButtons)
+                 })
+        {
+            Set(group, HeightProperty, 56d);
+            Set(fill, VisibilityProperty, Visibility.Visible);
+            Set(buttons, MarginProperty, groupPadding);
+        }
+
+        // Play is alone while clipping, and is its own shape.
+        if (isClipping) Set(TransportFill, VisibilityProperty, Visibility.Collapsed);
+
+        foreach (StackPanel buttons in new[] { VolumeButtons, TrackButtons, WindowButtons })
+        {
+            Set(buttons, StackPanel.SpacingProperty, isTight ? 0d : 2d);
+        }
+
+        Set(SecondaryControls, StackPanel.SpacingProperty, isTight ? 4d : 8d);
+
+        // A group with nothing left in it goes too.
+        Set(TrackGroup, VisibilityProperty, ShowWhen(!isClipping));
+        Set(WindowGroup, VisibilityProperty, ShowWhen(!isClipping || layout is PlayBarLayout.Wide or PlayBarLayout.Medium));
+
+        // Buttons
+        object buttonStyle = Resources["PlayBarButtonStyle"];
+        object toggleStyle = Resources["PlayBarToggleButtonStyle"];
+        foreach (Button button in new[]
+                 {
+                     PreviousButton, NextButton, VolumeButton, AudioAndCaptionButton, CompactOverlayButton,
+                     FullscreenButton, MoreButton
+                 })
+        {
+            Set(button, StyleProperty, buttonStyle);
+            Set(button, MarginProperty, default(Thickness));
+            SetIconSize(button.Content);
+        }
+
+        foreach (ToggleButton button in new[] { ShuffleButton, RepeatButton })
+        {
+            Set(button, StyleProperty, toggleStyle);
+            Set(button, MarginProperty, default(Thickness));
+            SetIconSize(button.Content);
+        }
+
+        SetIconSize(AudioAndCaptionIcon);
+        Set(TrackWarningBadge, MarginProperty, new Thickness(0, 0, 7, 7));
+
+        // Tab follows the order on screen.
+        Set(PreviousButton, TabIndexProperty, 0);
+        Set(PlayPauseButton, TabIndexProperty, 1);
+        Set(NextButton, TabIndexProperty, 2);
+
+        Set(PlayPauseButton, WidthProperty, 84d);
+        Set(PlayPauseButton, HeightProperty, 56d);
+        Set(PlayPauseButton, MarginProperty, isTight || isClipping ? default : new Thickness(6, 0, 6, 0));
+        Set(PlayPauseButton, CornerRadiusProperty, new CornerRadius(_playRadius.Value));
+        _playRadius.MoveTo(ViewModel.IsPlaying ? PlayingPlayRadius : PausedPlayRadius, wasExpressive);
+
+        // While clipping, the volume slider sits in its button's flyout, which leaves room for the marks' times.
+        bool hasSlider = layout == PlayBarLayout.Wide && !isClipping;
+        Set(VolumeButton, VisibilityProperty, ShowWhen(!hasSlider));
+        Set(VolumeControl, VisibilityProperty, ShowWhen(hasSlider));
+        Set(VolumeControl, VolumeControl.VolumeToggleButtonStyleProperty, toggleStyle);
+        Set(VolumeControl, WidthProperty, 156d);
+        Set(VolumeControl, MarginProperty, new Thickness(0, 0, 10, 0));
+        SetIconSize(VolumeControl.VolumeIcon);
+
+        // Time and chapter
+        bool hasChapter = GetChapterVisibility(
+            ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, isClipping, layout) == Visibility.Visible;
+        bool hasLength = !isClipping && layout != PlayBarLayout.Tiny && !(layout == PlayBarLayout.Small && hasChapter);
+        TimeDisplay.SetFigure(layout switch { PlayBarLayout.Tiny => 28, PlayBarLayout.Small => 32, _ => 40 }, hasLength);
+        Set(TimeDisplay, MarginProperty, new Thickness(isTight ? 8 : 10, 0, 0, 0));
+        Set(TimeDisplay, VisibilityProperty, ShowWhen(!isClipping || layout != PlayBarLayout.Tiny));
+        Set(ChapterButton, StyleProperty, buttonStyle);
+        Set(ChapterButton, PaddingProperty, new Thickness(12, 0, 12, 1));
+
+        UpdateClipControls(width, isTight);
+    }
+
+    /// <summary>Dresses the clipping controls for the Expressive bar.</summary>
+    private void UpdateClipControls(double width, bool isTight)
+    {
+        bool hasWords = PlayBarLayouts.ShowsClipWords(width, Clip.HasLimitedAudio);
+        bool hasConvertWords = PlayBarLayouts.ShowsConvertWords(width);
+        double gap = isTight ? 4 : 8;
+        Thickness wordPadding = new(20, 0, 20, 0);
+
+        Set(ClipBand, MarginProperty, new Thickness(8, 0, 8, 4));
+        foreach (Rectangle band in new[] { BandFill, BandOutline })
+        {
+            Set(band, HeightProperty, 34d);
+            Set(band, Rectangle.RadiusXProperty, 12d);
+            Set(band, Rectangle.RadiusYProperty, 12d);
+        }
+
+        Set(BandFill, OpacityProperty, 0.26);
+        Set(BandOutline, Shape.StrokeThicknessProperty, 2d);
+        Set(BandStart, VisibilityProperty, Visibility.Collapsed);
+        Set(BandEnd, VisibilityProperty, Visibility.Collapsed);
+        Set(ClipGrips, VisibilityProperty, ShowWhen(Clip.HasMarkIn));
+
+        Set(MarkButtons, MarginProperty, new Thickness(gap, 0, 0, 0));
+        Set(MarkButtons, StackPanel.SpacingProperty, gap);
+        Set(ClipButtons, StackPanel.SpacingProperty, gap);
+        Set(ClipDivider, VisibilityProperty, Visibility.Collapsed);
+        Set(LimitedAudioNote, MarginProperty, default(Thickness));
+
+        object outlineStyle = Resources["PlayBarOutlineButtonStyle"];
+        foreach ((Button button, object icon, string words) in new (Button, object, string)[]
+                 {
+                     (MarkInButton, MarkInIcon, Strings.Resources.ClipMarkIn),
+                     (MarkOutButton, MarkOutIcon, Strings.Resources.ClipMarkOut),
+                     (CancelClipButton, CancelClipIcon, Strings.Resources.Cancel)
+                 })
+        {
+            Set(button, StyleProperty, outlineStyle);
+            Set(button, MarginProperty, default(Thickness));
+            Set(button, PaddingProperty, hasWords ? wordPadding : default);
+            Set(button, ContentControl.ContentProperty, hasWords ? words : icon);
+        }
+
+        Set(SaveClipButton, StyleProperty, Resources["PlayBarAccentButtonStyle"]);
+        Set(SaveClipButton, PaddingProperty, hasWords ? wordPadding : default);
+        Set(SaveClipIcon, VisibilityProperty, ShowWhen(!hasWords));
+        Set(SaveClipText, VisibilityProperty, ShowWhen(hasWords));
+        Set(SaveClipText, TextBlock.TextProperty, Strings.Resources.ClipSave);
+
+        Set(ConvertAudioButton, StyleProperty, Resources["PlayBarOutlineToggleButtonStyle"]);
+        Set(ConvertAudioButton, PaddingProperty, hasConvertWords ? wordPadding : new Thickness(8, 0, 8, 0));
+        Set(ConvertAudioText, VisibilityProperty, ShowWhen(hasConvertWords));
+        Set(ConvertAudioIcon, VisibilityProperty, ShowWhen(!hasConvertWords));
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(FontIcon))]
+    private void SetIconSize(object? content)
+    {
+        if (content is FontIcon icon) Set(icon, FontIcon.FontSizeProperty, 18d);
+    }
+
+    /// <summary>Changes a property for the Expressive bar, and remembers the Standard bar's value the first time.</summary>
+    private void Set(DependencyObject target, DependencyProperty property, object value)
+    {
+        if (!_standardValues.ContainsKey((target, property)))
+        {
+            // Unset is remembered as unset, so the Standard style decides again later. Otherwise the base value, as a
+            // visual state for a narrow window may be holding the property now.
+            object local = target.ReadLocalValue(property);
+            _standardValues[(target, property)] = local == DependencyProperty.UnsetValue ? local : target.GetAnimationBaseValue(property);
+        }
+
+        target.SetValue(property, value);
+    }
+
+    private static Visibility ShowWhen(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility HideWhen(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
@@ -183,7 +461,11 @@ public sealed partial class PlayerControls : UserControl
 
     private static GridLength Star(double value) => new(Math.Max(0, value), GridUnitType.Star);
 
-    private void Clip_OnPropertyChanged(object sender, PropertyChangedEventArgs e) => UpdateClipReadout();
+    private void Clip_OnPropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+        UpdateClipReadout();
+        UpdateBar();
+    }
 
     /// <summary>Fills the readout: the marked range with its times in bold, or why the file can't be clipped.</summary>
     private void UpdateClipReadout()

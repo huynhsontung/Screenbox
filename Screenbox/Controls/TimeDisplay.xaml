@@ -39,6 +39,7 @@
             Visibility="Collapsed" />
 
         <TextBlock
+            x:Name="LengthSeparator"
             Grid.Column="1"
             Margin="4,0,4,3"
             VerticalAlignment="Bottom"
@@ -47,6 +48,7 @@
             Text="/" />
 
         <TextBlock
+            x:Name="LengthText"
             Grid.Column="2"
             Margin="0,0,0,3"
             VerticalAlignment="Bottom"

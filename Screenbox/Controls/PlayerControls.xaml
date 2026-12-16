@@ -25,6 +25,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///Styles/Flyout.xaml" />
+                <ResourceDictionary Source="ms-appx:///Styles/PlayBar.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <converters:ToggleButtonCheckToRepeatModeConverter x:Key="ToggleButtonCheckToRepeatModeConverter" />
@@ -324,7 +325,8 @@
     </UserControl.Resources>
 
     <Grid
-        Padding="{x:Bind Padding, Mode=OneWay}"
+        Margin="{x:Bind controls:PlayerControls.GetBarMargin(ViewModel.BarLayout), Mode=OneWay}"
+        Padding="{x:Bind controls:PlayerControls.GetBarPadding(ViewModel.BarLayout, Padding), Mode=OneWay}"
         Background="{x:Bind Background, Mode=OneWay}"
         BackgroundTransition="{x:Bind BackgroundTransition, Mode=OneWay}"
         KeyTipPlacementMode="Top">
@@ -337,13 +339,39 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
+        <!--
+            The Expressive bar's own surface. Everything the Expressive bar changes is set in UpdateBar, which puts the
+            Standard values written here back afterwards.
+        -->
+        <Grid
+            x:Name="BarSurface"
+            Grid.Row="0"
+            Grid.RowSpan="3"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            Margin="{x:Bind controls:PlayerControls.GetSurfaceMargin(ViewModel.BarLayout), Mode=OneWay}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <Border
+                Background="{ThemeResource EmberInkBrush}"
+                CornerRadius="28"
+                Opacity="{ThemeResource PlayBarSurfaceOpacity}" />
+            <Border
+                BorderBrush="{ThemeResource EmberOnArtBrush}"
+                BorderThickness="1"
+                CornerRadius="28"
+                Opacity="{ThemeResource PlayBarStrokeOpacity}" />
+        </Grid>
+
         <!--  The marked clip: a band with light ends, so it reads without colour. Drawn under the seek bar's thumb.  -->
         <Grid
+            x:Name="ClipBand"
             Grid.Row="0"
             Grid.Column="0"
             Grid.ColumnSpan="2"
             Margin="12,0"
             AutomationProperties.AccessibilityView="Raw"
+            FlowDirection="LeftToRight"
             IsHitTestVisible="False"
             Visibility="{x:Bind Clip.HasMarkIn, Mode=OneWay}">
             <Grid.ColumnDefinitions>
@@ -352,6 +380,7 @@
                 <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandAfter(Clip.MarkIn, Clip.MarkOut, SeekBar.ViewModel.Time, SeekBar.ViewModel.Length), Mode=OneWay}" />
             </Grid.ColumnDefinitions>
             <Rectangle
+                x:Name="BandFill"
                 Grid.Column="1"
                 Height="22"
                 Fill="{ThemeResource EmberAccentBrush}"
@@ -359,6 +388,7 @@
                 RadiusX="3"
                 RadiusY="3" />
             <Rectangle
+                x:Name="BandOutline"
                 Grid.Column="1"
                 Height="22"
                 RadiusX="3"
@@ -366,6 +396,7 @@
                 Stroke="{ThemeResource EmberAccentBrush}"
                 StrokeThickness="1" />
             <Rectangle
+                x:Name="BandStart"
                 Grid.Column="1"
                 Width="3"
                 Height="28"
@@ -375,6 +406,7 @@
                 RadiusX="1.5"
                 RadiusY="1.5" />
             <Rectangle
+                x:Name="BandEnd"
                 Grid.Column="1"
                 Width="3"
                 Height="28"
@@ -397,6 +429,52 @@
             Background="Transparent"
             Foreground="Transparent" />
 
+        <!--  The Expressive bar's marks, over the track. On a canvas, which lets them past the ends of a short band.  -->
+        <Grid
+            x:Name="ClipGrips"
+            Grid.Row="0"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            Margin="8,0,8,4"
+            AutomationProperties.AccessibilityView="Raw"
+            FlowDirection="LeftToRight"
+            IsHitTestVisible="False"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandBefore(Clip.MarkIn), Mode=OneWay}" />
+                <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandRange(Clip.MarkIn, Clip.MarkOut, SeekBar.ViewModel.Time), Mode=OneWay}" />
+                <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandAfter(Clip.MarkIn, Clip.MarkOut, SeekBar.ViewModel.Time, SeekBar.ViewModel.Length), Mode=OneWay}" />
+            </Grid.ColumnDefinitions>
+            <Canvas
+                Grid.Column="1"
+                Width="0"
+                Height="34"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center">
+                <Rectangle
+                    Canvas.Left="-3"
+                    Width="6"
+                    Height="34"
+                    Fill="{ThemeResource EmberOnArtBrush}"
+                    RadiusX="3"
+                    RadiusY="3" />
+            </Canvas>
+            <Canvas
+                Grid.Column="1"
+                Width="0"
+                Height="34"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center">
+                <Rectangle
+                    Canvas.Left="-3"
+                    Width="6"
+                    Height="34"
+                    Fill="{ThemeResource EmberOnArtBrush}"
+                    RadiusX="3"
+                    RadiusY="3" />
+            </Canvas>
+        </Grid>
+
         <!--#region Primary Controls-->
         <Grid Grid.Row="1" Grid.Column="0">
             <Grid.ColumnDefinitions>
@@ -404,104 +482,118 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!--  Play/Pause: the only filled control, so it is found without looking  -->
-            <Button
-                x:Name="PlayPauseButton"
-                Grid.Column="0"
-                Width="52"
-                Height="52"
-                Margin="0,0,4,0"
-                Padding="0"
-                extensions:AcceleratorService.ToolTip="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerPlayPauseKey}"
-                AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
-                Command="{x:Bind ViewModel.PlayPauseCommand}"
-                CornerRadius="{StaticResource CircularCornerRadius}"
-                Style="{StaticResource AccentButtonStyle}">
-                <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.IsPlaying), Mode=OneWay}" />
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
-                    <KeyboardAccelerator Key="K" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
-                    <!--<KeyboardAccelerator Key="Space" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />-->
-                </Button.KeyboardAccelerators>
-            </Button>
+            <!--  Play, Previous, Next. The Expressive bar puts Play between the other two.  -->
+            <Grid x:Name="TransportGroup" TabFocusNavigation="Local">
+                <Border
+                    x:Name="TransportFill"
+                    Style="{StaticResource PlayBarGroupStyle}"
+                    Visibility="Collapsed" />
+                <Grid x:Name="TransportButtons">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <!--  Previous + Next  -->
-            <Button
-                x:Name="PreviousButton"
-                Grid.Column="1"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Previous}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerPreviousKey}"
-                AutomationProperties.Name="{x:Bind PreviousButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                Command="{x:Bind ViewModel.PreviousCommand}"
-                CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource LeftCornerRadiusFilterConverter}}"
-                Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
-                <FontIcon Glyph="&#xE892;" />
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator
-                        Key="P"
-                        Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
-                        Modifiers="Shift" />
-                    <KeyboardAccelerator Key="PageUp" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
-                </Button.KeyboardAccelerators>
-            </Button>
-            <Button
-                x:Name="NextButton"
-                Grid.Column="2"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Next}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerNextKey}"
-                AutomationProperties.Name="{x:Bind NextButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                Command="{x:Bind ViewModel.NextCommand}"
-                CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource RightCornerRadiusFilterConverter}}"
-                Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
-                <FontIcon Glyph="&#xE893;" />
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator
-                        Key="N"
-                        Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
-                        Modifiers="Shift" />
-                    <KeyboardAccelerator Key="PageDown" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
-                </Button.KeyboardAccelerators>
-            </Button>
+                    <!--  Play/Pause: the only filled control, so it is found without looking  -->
+                    <Button
+                        x:Name="PlayPauseButton"
+                        Grid.Column="{x:Bind controls:PlayerControls.GetPlayColumn(ViewModel.BarLayout), Mode=OneWay}"
+                        Width="52"
+                        Height="52"
+                        Margin="0,0,4,0"
+                        Padding="0"
+                        extensions:AcceleratorService.ToolTip="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerPlayPauseKey}"
+                        AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.PlayPauseCommand}"
+                        CornerRadius="{StaticResource CircularCornerRadius}"
+                        Style="{StaticResource AccentButtonStyle}">
+                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.IsPlaying), Mode=OneWay}" />
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
+                            <KeyboardAccelerator Key="K" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
+                            <!--<KeyboardAccelerator Key="Space" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />-->
+                        </Button.KeyboardAccelerators>
+                    </Button>
+
+                    <!--  Previous + Next  -->
+                    <Button
+                        x:Name="PreviousButton"
+                        Grid.Column="{x:Bind controls:PlayerControls.GetSkipColumn(ViewModel.BarLayout, x:False), Mode=OneWay}"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Previous}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerPreviousKey}"
+                        AutomationProperties.Name="{x:Bind PreviousButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.PreviousCommand}"
+                        CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:False), Mode=OneWay}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
+                        <FontIcon Glyph="&#xE892;" />
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator
+                                Key="P"
+                                Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                                Modifiers="Shift" />
+                            <KeyboardAccelerator Key="PageUp" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
+                        </Button.KeyboardAccelerators>
+                    </Button>
+                    <Button
+                        x:Name="NextButton"
+                        Grid.Column="{x:Bind controls:PlayerControls.GetSkipColumn(ViewModel.BarLayout, x:True), Mode=OneWay}"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Next}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerNextKey}"
+                        AutomationProperties.Name="{x:Bind NextButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.NextCommand}"
+                        CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:True), Mode=OneWay}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
+                        <FontIcon Glyph="&#xE893;" />
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator
+                                Key="N"
+                                Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                                Modifiers="Shift" />
+                            <KeyboardAccelerator Key="PageDown" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
+                        </Button.KeyboardAccelerators>
+                    </Button>
+                </Grid>
+            </Grid>
 
             <!--  Mark in + Mark out take Previous and Next's place while clipping  -->
             <StackPanel
+                x:Name="MarkButtons"
                 Grid.Column="1"
-                Grid.ColumnSpan="2"
                 Orientation="Horizontal"
                 Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}">
                 <Button
                     x:Name="MarkInButton"
                     AutomationProperties.Name="{x:Bind strings:Resources.ClipMarkIn}"
                     Command="{x:Bind Clip.SetMarkInCommand}"
-                    CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource LeftCornerRadiusFilterConverter}}"
+                    CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:False), Mode=OneWay}"
                     IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
                     Style="{StaticResource PlayerButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind MarkInHint}">
-                    <PathIcon Data="M4.16,3.34 H8.34 V4.59 H5.41 V15.41 H8.34 V16.66 H4.16 Z M10,9.38 H14.25 L12.09,7.16 L13,6.25 L16.75,10 L13,13.75 L12.09,12.84 L14.25,10.62 H10 Z" />
+                    <PathIcon x:Name="MarkInIcon" Data="M4.16,3.34 H8.34 V4.59 H5.41 V15.41 H8.34 V16.66 H4.16 Z M10,9.38 H14.25 L12.09,7.16 L13,6.25 L16.75,10 L13,13.75 L12.09,12.84 L14.25,10.62 H10 Z" />
                 </Button>
                 <Button
                     x:Name="MarkOutButton"
                     AutomationProperties.Name="{x:Bind strings:Resources.ClipMarkOut}"
                     Command="{x:Bind Clip.SetMarkOutCommand}"
-                    CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource RightCornerRadiusFilterConverter}}"
+                    CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:True), Mode=OneWay}"
                     IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
                     Style="{StaticResource PlayerButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind MarkOutHint}">
-                    <PathIcon Data="M15.84,3.34 H11.66 V4.59 H14.59 V15.41 H11.66 V16.66 H15.84 Z M3.34,9.38 H7.59 L5.41,7.16 L6.34,6.25 L10.09,10 L6.34,13.75 L5.41,12.84 L7.59,10.62 H3.34 Z" />
+                    <PathIcon x:Name="MarkOutIcon" Data="M15.84,3.34 H11.66 V4.59 H14.59 V15.41 H11.66 V16.66 H15.84 Z M3.34,9.38 H7.59 L5.41,7.16 L6.34,6.25 L10.09,10 L6.34,13.75 L5.41,12.84 L7.59,10.62 H3.34 Z" />
                 </Button>
             </StackPanel>
 
             <!--  Time  -->
             <controls:TimeDisplay
                 x:Name="TimeDisplay"
-                Grid.Column="3"
+                Grid.Column="2"
                 MinWidth="0"
                 Margin="8,0,0,2"
                 VerticalAlignment="Center"
@@ -512,21 +604,21 @@
 
             <!--  Chapter  -->
             <TextBlock
-                Grid.Column="4"
+                Grid.Column="3"
                 Margin="5,0,0,2"
                 VerticalAlignment="Center"
                 Text="•"
-                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, Clip.IsClipping), Mode=OneWay}" />
+                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, Clip.IsClipping, ViewModel.BarLayout), Mode=OneWay}" />
 
             <Button
                 x:Name="ChapterButton"
-                Grid.Column="5"
+                Grid.Column="4"
                 Width="Auto"
                 Padding="4,0,4,1"
                 AutomationProperties.Name="{x:Bind converters:ChapterTitleConverter.GetChapterTitle(SeekBar.ViewModel.CurrentChapterCue, SeekBar.ViewModel.Chapters), Mode=OneWay}"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                 Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, Clip.IsClipping), Mode=OneWay}">
+                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, Clip.IsClipping, ViewModel.BarLayout), Mode=OneWay}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -577,7 +669,7 @@
 
             <TextBlock
                 x:Name="ClipReadout"
-                Grid.Column="5"
+                Grid.Column="4"
                 Margin="16,0,0,2"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource EmberTextMutedBrush}"
@@ -589,186 +681,217 @@
 
         <!--#region Secondary Controls-->
         <StackPanel
+            x:Name="SecondaryControls"
             Grid.Row="1"
             Grid.Column="1"
             HorizontalAlignment="Right"
             Orientation="Horizontal">
-            <!--  Volume  -->
-            <Button
-                x:Name="VolumeButton"
-                Margin="0,0,4,0"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Volume}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerVolumeButtonSliderKey}"
-                AutomationProperties.Name="{x:Bind VolumeButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                Flyout="{StaticResource VolumeControlFlyout}"
-                IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                Style="{StaticResource PlayerButtonStyle}"
-                Visibility="Collapsed">
-                <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(VolumeControl.ViewModel.IsMute, VolumeControl.ViewModel.Volume), Mode=OneWay}" MirroredWhenRightToLeft="True" />
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="M" />
-                </Button.KeyboardAccelerators>
-            </Button>
-            <controls:VolumeControl
-                x:Name="VolumeControl"
-                Width="140"
-                Margin="0,0,8,0"
-                ShowValueText="False"
-                VolumeToggleButtonStyle="{StaticResource PlayerToggleButtonStyle}" />
-            <!--  Shuffle  -->
-            <ToggleButton
-                x:Name="ShuffleButton"
-                Margin="0,0,4,0"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.ShuffleMode(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerShuffleKey}"
-                AutomationProperties.Name="{x:Bind ShuffleButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                IsChecked="{x:Bind ViewModel.PlayQueue.ShuffleMode, Mode=TwoWay}"
-                IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                Style="{StaticResource PlayerToggleButtonStyle}"
-                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
-                <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToShuffleGlyph(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}" />
-                <ToggleButton.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="S" Modifiers="Control" />
-                </ToggleButton.KeyboardAccelerators>
-            </ToggleButton>
-            <!--  Repeat  -->
-            <ToggleButton
-                x:Name="RepeatButton"
-                Margin="0,0,4,0"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.RepeatMode(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerRepeatKey}"
-                AutomationProperties.Name="{x:Bind RepeatButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                IsChecked="{x:Bind ViewModel.PlayQueue.RepeatMode, Converter={StaticResource ToggleButtonCheckToRepeatModeConverter}, Mode=TwoWay}"
-                IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                IsThreeState="True"
-                Style="{StaticResource PlayerToggleButtonStyle}"
-                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
-                <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToRepeatGlyph(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}" />
-                <ToggleButton.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="R" Modifiers="Control" />
-                </ToggleButton.KeyboardAccelerators>
-            </ToggleButton>
-            <!--  Audio & Captions  -->
-            <Button
-                x:Name="AudioAndCaptionButton"
-                Margin="0,0,4,0"
-                HorizontalContentAlignment="Stretch"
-                VerticalContentAlignment="Stretch"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.AudioAndCaption}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerAudioAndCaptionsKey}"
-                AutomationProperties.Name="{x:Bind controls:CompositeTrackPicker.GetButtonName(strings:Resources.AudioAndCaption, AudioTrackSubtitlePicker.ViewModel.MissingAudio, AudioTrackSubtitlePicker.ViewModel.MissingSubtitle, AudioTrackSubtitlePicker.ViewModel.DefaultsFailed, AudioTrackSubtitlePicker.ViewModel.ShowName), Mode=OneWay}"
-                IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
-                <Grid>
-                    <FontIcon
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Glyph="&#xED1F;"
-                        MirroredWhenRightToLeft="True" />
-                    <!--  A show default this episode could not use. The menu's first line says why.  -->
-                    <Border
-                        Width="14"
-                        Height="14"
-                        Margin="0,0,3,3"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Bottom"
-                        Background="{ThemeResource EmberAccentBrush}"
-                        BorderBrush="{ThemeResource EmberInkBrush}"
-                        BorderThickness="1"
-                        CornerRadius="7"
-                        IsHitTestVisible="False"
-                        Visibility="{x:Bind AudioTrackSubtitlePicker.ViewModel.HasTrackWarning, Mode=OneWay}">
-                        <TextBlock
-                            Margin="0,-1,0,0"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontSize="10"
-                            FontWeight="ExtraBold"
-                            Foreground="{ThemeResource EmberOnAccentBrush}"
-                            Text="!" />
-                    </Border>
-                </Grid>
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="C" Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked" />
-                    <KeyboardAccelerator
-                        Key="C"
-                        Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
-                        Modifiers="Control" />
-                    <KeyboardAccelerator
-                        Key="C"
-                        Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
-                        Modifiers="Control,Shift" />
-                </Button.KeyboardAccelerators>
-                <Button.Flyout>
-                    <Flyout
-                        x:Name="AudioSubtitlePickerFlyout"
-                        Closed="{x:Bind AudioTrackSubtitlePicker.ViewModel.OnFlyoutClosed}"
-                        FlyoutPresenterStyle="{StaticResource FlyoutPresenterMenuFlyoutStyle}"
-                        Opening="{x:Bind AudioTrackSubtitlePicker.ViewModel.OnFlyoutOpening}"
-                        ShouldConstrainToRootBounds="False">
-                        <controls:CompositeTrackPicker x:Name="AudioTrackSubtitlePicker" IsAccessKeyScope="True" />
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-            <!--  Compact overlay  -->
-            <Button
-                x:Name="CompactOverlayButton"
-                Margin="0,0,4,0"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.CompactOverlayToggle(ViewModel.IsCompact), Mode=OneWay}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerCompactOverlayKey}"
-                AutomationProperties.Name="{x:Bind CompactOverlayButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                Command="{x:Bind ViewModel.ToggleCompactLayoutCommand}"
-                Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind controls:PlayerControls.ShowUnless(helpers:DeviceInfoHelper.IsDesktop, Clip.IsClipping), Mode=OneWay}">
-                <FontIcon
-                    x:Name="CompactOverlayButtonIcon"
-                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                    Glyph="{StaticResource MiniContract2MirroredGlyph}"
-                    MirroredWhenRightToLeft="True" />
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="M" Modifiers="Control" />
-                </Button.KeyboardAccelerators>
-            </Button>
-            <!--  Fullscreen  -->
-            <Button
-                x:Name="FullscreenButton"
-                Margin="0,0,4,0"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.FullscreenToggle(ViewModel.IsFullscreen), Mode=OneWay}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerFullscreenKey}"
-                AutomationProperties.Name="{x:Bind FullscreenButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
-                Command="{x:Bind ViewModel.ToggleFullscreenCommand}"
-                Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
-                <FontIcon
-                    x:Name="FullscreenButtonIcon"
-                    Glyph="&#xE740;"
-                    MirroredWhenRightToLeft="True" />
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="F" />
-                    <KeyboardAccelerator Key="F11" />
-                </Button.KeyboardAccelerators>
-            </Button>
-            <!--  More  -->
-            <Button
-                x:Name="MoreButton"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerMoreKey}"
-                AutomationProperties.Name="{x:Bind strings:Resources.More}"
-                Flyout="{StaticResource NormalPlayerContextMenu}"
-                IsAccessKeyScope="True"
-                IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                Style="{StaticResource PlayerButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind strings:Resources.More}"
-                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
-                <FontIcon Glyph="&#xE712;" />
-            </Button>
-            <StackPanel Orientation="Horizontal" Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}">
+            <Grid x:Name="VolumeGroup">
+                <Border
+                    x:Name="VolumeFill"
+                    Style="{StaticResource PlayBarGroupStyle}"
+                    Visibility="Collapsed" />
+                <StackPanel x:Name="VolumeButtons" Orientation="Horizontal">
+                    <!--  Volume  -->
+                    <Button
+                        x:Name="VolumeButton"
+                        Margin="0,0,4,0"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Volume}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerVolumeButtonSliderKey}"
+                        AutomationProperties.Name="{x:Bind VolumeButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        Flyout="{StaticResource VolumeControlFlyout}"
+                        IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        Visibility="Collapsed">
+                        <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(VolumeControl.ViewModel.IsMute, VolumeControl.ViewModel.Volume), Mode=OneWay}" MirroredWhenRightToLeft="True" />
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="M" />
+                        </Button.KeyboardAccelerators>
+                    </Button>
+                    <controls:VolumeControl
+                        x:Name="VolumeControl"
+                        Width="140"
+                        Margin="0,0,8,0"
+                        ShowValueText="False"
+                        VolumeToggleButtonStyle="{StaticResource PlayerToggleButtonStyle}" />
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="TrackGroup">
+                <Border
+                    x:Name="TrackFill"
+                    Style="{StaticResource PlayBarGroupStyle}"
+                    Visibility="Collapsed" />
+                <StackPanel x:Name="TrackButtons" Orientation="Horizontal">
+                    <!--  Shuffle  -->
+                    <ToggleButton
+                        x:Name="ShuffleButton"
+                        Margin="0,0,4,0"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.ShuffleMode(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerShuffleKey}"
+                        AutomationProperties.Name="{x:Bind ShuffleButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        IsChecked="{x:Bind ViewModel.PlayQueue.ShuffleMode, Mode=TwoWay}"
+                        IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                        Style="{StaticResource PlayerToggleButtonStyle}"
+                        Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
+                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToShuffleGlyph(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}" />
+                        <ToggleButton.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="S" Modifiers="Control" />
+                        </ToggleButton.KeyboardAccelerators>
+                    </ToggleButton>
+                    <!--  Repeat  -->
+                    <ToggleButton
+                        x:Name="RepeatButton"
+                        Margin="0,0,4,0"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.RepeatMode(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerRepeatKey}"
+                        AutomationProperties.Name="{x:Bind RepeatButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        IsChecked="{x:Bind ViewModel.PlayQueue.RepeatMode, Converter={StaticResource ToggleButtonCheckToRepeatModeConverter}, Mode=TwoWay}"
+                        IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                        IsThreeState="True"
+                        Style="{StaticResource PlayerToggleButtonStyle}"
+                        Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
+                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToRepeatGlyph(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}" />
+                        <ToggleButton.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="R" Modifiers="Control" />
+                        </ToggleButton.KeyboardAccelerators>
+                    </ToggleButton>
+                    <!--  Audio & Captions  -->
+                    <Button
+                        x:Name="AudioAndCaptionButton"
+                        Margin="0,0,4,0"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.AudioAndCaption}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerAudioAndCaptionsKey}"
+                        AutomationProperties.Name="{x:Bind controls:CompositeTrackPicker.GetButtonName(strings:Resources.AudioAndCaption, AudioTrackSubtitlePicker.ViewModel.MissingAudio, AudioTrackSubtitlePicker.ViewModel.MissingSubtitle, AudioTrackSubtitlePicker.ViewModel.DefaultsFailed, AudioTrackSubtitlePicker.ViewModel.ShowName), Mode=OneWay}"
+                        IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
+                        <Grid>
+                            <FontIcon
+                                x:Name="AudioAndCaptionIcon"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Glyph="&#xED1F;"
+                                MirroredWhenRightToLeft="True" />
+                            <!--  A show default this episode could not use. The menu's first line says why.  -->
+                            <Border
+                                x:Name="TrackWarningBadge"
+                                Width="14"
+                                Height="14"
+                                Margin="0,0,3,3"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Background="{ThemeResource EmberAccentBrush}"
+                                BorderBrush="{ThemeResource EmberInkBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                IsHitTestVisible="False"
+                                Visibility="{x:Bind AudioTrackSubtitlePicker.ViewModel.HasTrackWarning, Mode=OneWay}">
+                                <TextBlock
+                                    Margin="0,-1,0,0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="10"
+                                    FontWeight="ExtraBold"
+                                    Foreground="{ThemeResource EmberOnAccentBrush}"
+                                    Text="!" />
+                            </Border>
+                        </Grid>
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="C" Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked" />
+                            <KeyboardAccelerator
+                                Key="C"
+                                Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
+                                Modifiers="Control" />
+                            <KeyboardAccelerator
+                                Key="C"
+                                Invoked="ToggleSubtitleKeyboardAccelerator_OnInvoked"
+                                Modifiers="Control,Shift" />
+                        </Button.KeyboardAccelerators>
+                        <Button.Flyout>
+                            <Flyout
+                                x:Name="AudioSubtitlePickerFlyout"
+                                Closed="{x:Bind AudioTrackSubtitlePicker.ViewModel.OnFlyoutClosed}"
+                                FlyoutPresenterStyle="{StaticResource FlyoutPresenterMenuFlyoutStyle}"
+                                Opening="{x:Bind AudioTrackSubtitlePicker.ViewModel.OnFlyoutOpening}"
+                                ShouldConstrainToRootBounds="False">
+                                <controls:CompositeTrackPicker x:Name="AudioTrackSubtitlePicker" IsAccessKeyScope="True" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Grid x:Name="WindowGroup">
+                <Border
+                    x:Name="WindowFill"
+                    Style="{StaticResource PlayBarGroupStyle}"
+                    Visibility="Collapsed" />
+                <StackPanel x:Name="WindowButtons" Orientation="Horizontal">
+                    <!--  Compact overlay  -->
+                    <Button
+                        x:Name="CompactOverlayButton"
+                        Margin="0,0,4,0"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.CompactOverlayToggle(ViewModel.IsCompact), Mode=OneWay}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerCompactOverlayKey}"
+                        AutomationProperties.Name="{x:Bind CompactOverlayButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.ToggleCompactLayoutCommand}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        Visibility="{x:Bind controls:PlayerControls.ShowUnless(helpers:DeviceInfoHelper.IsDesktop, Clip.IsClipping), Mode=OneWay}">
+                        <FontIcon
+                            x:Name="CompactOverlayButtonIcon"
+                            FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                            Glyph="{StaticResource MiniContract2MirroredGlyph}"
+                            MirroredWhenRightToLeft="True" />
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="M" Modifiers="Control" />
+                        </Button.KeyboardAccelerators>
+                    </Button>
+                    <!--  Fullscreen  -->
+                    <Button
+                        x:Name="FullscreenButton"
+                        Margin="0,0,4,0"
+                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.FullscreenToggle(ViewModel.IsFullscreen), Mode=OneWay}"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerFullscreenKey}"
+                        AutomationProperties.Name="{x:Bind FullscreenButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.ToggleFullscreenCommand}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
+                        <FontIcon
+                            x:Name="FullscreenButtonIcon"
+                            Glyph="&#xE740;"
+                            MirroredWhenRightToLeft="True" />
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F" />
+                            <KeyboardAccelerator Key="F11" />
+                        </Button.KeyboardAccelerators>
+                    </Button>
+                    <!--  More  -->
+                    <Button
+                        x:Name="MoreButton"
+                        AccessKey="{x:Bind strings:KeyboardResources.PlayerMoreKey}"
+                        AutomationProperties.Name="{x:Bind strings:Resources.More}"
+                        Flyout="{StaticResource NormalPlayerContextMenu}"
+                        IsAccessKeyScope="True"
+                        IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                        Style="{StaticResource PlayerButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind strings:Resources.More}"
+                        Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
+                        <FontIcon Glyph="&#xE712;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <StackPanel
+                x:Name="ClipButtons"
+                Orientation="Horizontal"
+                Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}">
                 <StackPanel
+                    x:Name="LimitedAudioNote"
                     Margin="0,0,10,0"
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
                     Spacing="6"
-                    Visibility="{x:Bind Clip.HasLimitedAudio, Mode=OneWay}">
+                    Visibility="Collapsed">
                     <FontIcon
                         FontSize="14"
                         Foreground="{ThemeResource EmberTextMutedBrush}"
@@ -794,10 +917,16 @@
                             FontSize="14"
                             Glyph="&#xE73E;"
                             Visibility="{x:Bind Clip.ConvertAudio, Mode=OneWay}" />
-                        <TextBlock Text="{x:Bind strings:Resources.ClipConvertAudio}" />
+                        <FontIcon
+                            x:Name="ConvertAudioIcon"
+                            FontSize="18"
+                            Glyph="&#xE8D6;"
+                            Visibility="Collapsed" />
+                        <TextBlock x:Name="ConvertAudioText" Text="{x:Bind strings:Resources.ClipConvertAudio}" />
                     </StackPanel>
                 </ToggleButton>
                 <Border
+                    x:Name="ClipDivider"
                     Width="1"
                     Height="24"
                     Margin="6,0"
@@ -813,8 +942,11 @@
                     Style="{StaticResource PlayerButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind SaveClipHint}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="16" Glyph="&#xE74E;" />
-                        <TextBlock Text="{x:Bind strings:Resources.ClipSaveAs}" />
+                        <FontIcon
+                            x:Name="SaveClipIcon"
+                            FontSize="16"
+                            Glyph="&#xE74E;" />
+                        <TextBlock x:Name="SaveClipText" Text="{x:Bind strings:Resources.ClipSaveAs}" />
                     </StackPanel>
                     <Button.KeyboardAccelerators>
                         <KeyboardAccelerator Key="S" Modifiers="Control,Shift" />
@@ -827,7 +959,7 @@
                     Command="{x:Bind Clip.CancelCommand}"
                     Style="{StaticResource PlayerButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind CancelClipHint}">
-                    <FontIcon Glyph="&#xE711;" />
+                    <FontIcon x:Name="CancelClipIcon" Glyph="&#xE711;" />
                 </Button>
             </StackPanel>
         </StackPanel>
@@ -928,20 +1060,6 @@
                         <Setter Target="CompactOverlayButton.Style" Value="{StaticResource SmallPlayerButtonStyle}" />
                         <Setter Target="FullscreenButton.Style" Value="{StaticResource SmallPlayerButtonStyle}" />
                         <Setter Target="MoreButton.Style" Value="{StaticResource SmallPlayerButtonStyle}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-
-            <VisualStateGroup x:Name="FlowDirectionStates">
-                <VisualState x:Name="LeftToRight" />
-
-                <VisualState x:Name="RightToLeft">
-                    <VisualState.StateTriggers>
-                        <StateTrigger IsActive="{x:Bind helpers:GlobalizationHelper.IsRightToLeftLanguage}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="PreviousButton.(Grid.Column)" Value="2" />
-                        <Setter Target="NextButton.(Grid.Column)" Value="1" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
