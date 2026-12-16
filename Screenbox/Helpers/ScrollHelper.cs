@@ -1,6 +1,5 @@
 using System.Linq;
 using CommunityToolkit.WinUI;
-using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -15,6 +14,6 @@ internal static class ScrollHelper
     public static void ScrollToTop(DependencyObject? root)
     {
         ScrollViewer? viewer = root?.FindDescendants().OfType<ScrollViewer>().FirstOrDefault(s => s.ScrollableHeight > 0);
-        viewer?.ChangeView(null, 0, null, !new UISettings().AnimationsEnabled);
+        viewer?.ChangeView(null, 0, null, !MotionHelper.IsMotionAllowed);
     }
 }

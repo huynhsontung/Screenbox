@@ -14,6 +14,7 @@
 
     <TextBox
         x:Name="PlaylistNameTextBox"
+        AutomationProperties.Name="{x:Bind strings:Resources.RenamePlaylistPlaceholder}"
         MaxLength="100"
         PlaceholderText="{x:Bind strings:Resources.RenamePlaylistPlaceholder}"
         TextChanged="PlaylistNameTextBox_OnTextChanged" />

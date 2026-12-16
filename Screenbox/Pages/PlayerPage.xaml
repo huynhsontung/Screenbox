@@ -283,6 +283,7 @@
             x:Name="HiddenButton"
             Grid.Row="0"
             Grid.Column="0"
+            AutomationProperties.Name="{x:Bind strings:Resources.PlayPause}"
             Click="{x:Bind ViewModel.HiddenButtonOnClick}"
             Opacity="0"
             Style="{x:Null}"

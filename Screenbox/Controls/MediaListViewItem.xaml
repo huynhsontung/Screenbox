@@ -273,7 +273,7 @@
 
                     <VisualTransition
                         GeneratedDuration="0:0:0.333"
-                        From="MultiSelectedEnabled"
+                        From="MultiSelectEnabled"
                         To="MultiSelectDisabled">
                         <VisualTransition.GeneratedEasingFunction>
                             <QuadraticEase EasingMode="EaseIn" />

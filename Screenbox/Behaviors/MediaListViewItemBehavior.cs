@@ -2,6 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.WinUI;
 using Microsoft.Xaml.Interactivity;
 using Screenbox.Controls;
+using Screenbox.Helpers;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
@@ -215,6 +216,6 @@ internal sealed partial class MediaListViewItemBehavior : Behavior<Control>
     {
         VisualStateManager.GoToState(AssociatedObject,
             selectionMode == ListViewSelectionMode.Multiple ? "MultiSelectEnabled" : "MultiSelectDisabled",
-            true);
+            MotionHelper.IsMotionAllowed);
     }
 }

@@ -341,7 +341,7 @@
                         <sbuc:SplitButtonEx
                             x:Name="HeaderOpenButton"
                             AutomationProperties.HelpText="{x:Bind strings:Resources.OpenFilesToolTip}"
-                            AutomationProperties.Name="{x:Bind HeaderOpenButtonText.Text}"
+                            AutomationProperties.Name="{x:Bind strings:Resources.OpenFiles}"
                             Command="{x:Bind Common.OpenFilesCommand}"
                             Flyout="{StaticResource OpenFlyout}"
                             IsSecondaryButtonTabStop="True"

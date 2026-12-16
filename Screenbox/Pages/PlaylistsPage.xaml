@@ -168,7 +168,7 @@
                 Visibility="Collapsed">
                 <controls:SelectionBarControl.AdditionalCommands>
                     <AppBarButton
-                        Command="{x:Bind ViewModel.DeleteSelectedCommand}"
+                        Command="{x:Bind DeleteSelectedPlaylistsCommand}"
                         Icon="Delete"
                         Label="{x:Bind strings:Resources.Delete}">
                         <AppBarButton.KeyboardAccelerators>

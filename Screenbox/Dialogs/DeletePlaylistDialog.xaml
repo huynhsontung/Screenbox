@@ -54,5 +54,5 @@
         </ResourceDictionary>
     </ContentDialog.Resources>
 
-    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind strings:Resources.DeletePlaylistConfirmation(PlaylistName)}" />
+    <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind Message}" />
 </ContentDialog>

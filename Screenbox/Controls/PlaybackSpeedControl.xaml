@@ -68,8 +68,9 @@
             <Slider
                 x:Name="SpeedSlider"
                 Grid.Column="1"
+                AutomationProperties.Name="{x:Bind strings:Resources.PlaybackSpeed}"
                 IsThumbToolTipEnabled="False"
-                Maximum="2"
+                Maximum="4"
                 Minimum="0"
                 SmallChange="0.01"
                 StepFrequency="0.05"

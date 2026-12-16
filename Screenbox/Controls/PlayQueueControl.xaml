@@ -108,7 +108,7 @@
                     x:Name="ClearButton"
                     Margin="0,0,8,0"
                     AccessKey="{x:Bind strings:KeyboardResources.CommandClearKey}"
-                    AutomationProperties.Name="{x:Bind ClearButtonLabel.Text}"
+                    AutomationProperties.Name="{x:Bind strings:Resources.Clear}"
                     Command="{x:Bind ViewModel.ClearCommand}"
                     IsEnabled="{x:Bind ViewModel.HasItems, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal">
@@ -126,7 +126,7 @@
                 <muxc:DropDownButton
                     x:Name="AddToPlaylistButton"
                     Margin="0,0,8,0"
-                    AutomationProperties.Name="{x:Bind AddToPlaylistButtonLabel.Text}"
+                    AutomationProperties.Name="{x:Bind strings:Resources.AddToPlaylist}"
                     IsEnabled="{x:Bind ViewModel.HasItems, Mode=OneWay}">
                     <muxc:DropDownButton.Flyout>
                         <MenuFlyout Placement="Bottom">
@@ -151,7 +151,7 @@
                 <ToggleButton
                     x:Name="MultiSelectToggle"
                     AccessKey="{x:Bind strings:KeyboardResources.CommandMultiSelectKey}"
-                    AutomationProperties.Name="{x:Bind MultiSelectToggleLabel.Text}"
+                    AutomationProperties.Name="{x:Bind strings:Resources.Multiselect}"
                     IsChecked="{x:Bind ViewModel.Selection.IsSelectionModeActive, Mode=TwoWay}"
                     IsEnabled="{x:Bind ViewModel.HasItems, Mode=OneWay}"
                     XYFocusLeft="{x:Bind ClearButton}">

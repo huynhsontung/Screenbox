@@ -143,6 +143,7 @@
                     Width="32"
                     Height="32"
                     Padding="0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.RemoveFolder}"
                     Command="{StaticResource RemoveVideosFolderCommand}"
                     CommandParameter="{x:Bind}"
                     Style="{StaticResource SubtleButtonStyle}">
@@ -157,6 +158,7 @@
                     Width="32"
                     Height="32"
                     Padding="0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.RemoveFolder}"
                     Command="{StaticResource RemoveMusicFolderCommand}"
                     CommandParameter="{x:Bind}"
                     Style="{StaticResource SubtleButtonStyle}">
@@ -650,7 +652,7 @@
                                 <PasswordBox
                                     x:Name="TmdbApiKeyPasswordBox"
                                     MinWidth="220"
-                                    AutomationProperties.Name="{x:Bind TmdbApiKeyCard.Header}"
+                                    AutomationProperties.Name="{x:Bind strings:Resources.SettingsMetadataTmdbApiKeyHeader}"
                                     Password="{x:Bind ViewModel.TmdbApiKey, Mode=TwoWay}"
                                     PlaceholderText="{x:Bind strings:Resources.SettingsMetadataTmdbApiKeyPlaceholder}" />
                                 <TextBlock
@@ -675,7 +677,7 @@
                                     x:Name="ScanLibraryNowButton"
                                     MinWidth="{StaticResource SettingsCardButtonMinWidth}"
                                     AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}"
-                                    AutomationProperties.Name="{x:Bind ScanLibraryNowCard.Header}"
+                                    AutomationProperties.Name="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
                                     Command="{x:Bind ViewModel.ScanLibraryMetadataCommand}"
                                     Content="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}" />
                                 <muxc:ProgressBar
@@ -961,7 +963,7 @@
                         </ctc:SettingsCard>
                         <ctc:SettingsCard
                             x:Name="SettingsImportVisualsCard"
-                            AutomationProperties.Name="{x:Bind SettingsImportVisualsCard.Header}"
+                            AutomationProperties.Name="{x:Bind strings:Resources.SettingsImportVisualsHeader}"
                             Description="{x:Bind strings:Resources.SettingsImportVisualsDescription}"
                             Header="{x:Bind strings:Resources.SettingsImportVisualsHeader}">
                             <Button Command="{x:Bind AudioVisualSelector.ViewModel.BrowseVisualizerCommand}" Content="{x:Bind strings:Resources.BrowseFiles}" />
@@ -969,7 +971,7 @@
                     </ctc:SettingsExpander.Items>
                     <ctc:SettingsExpander.ItemsFooter>
                         <ctc:SettingsCard
-                            AutomationProperties.Name="{x:Bind SettingsRelatedLinksText.Text}"
+                            AutomationProperties.Name="{x:Bind strings:Resources.RelatedLinks}"
                             ContentAlignment="Left"
                             Style="{StaticResource LinksSettingsExpanderItemStyle}">
                             <Grid ColumnSpacing="12">
@@ -1050,7 +1052,7 @@
                     <ctc:SettingsExpander.Items>
                         <ctc:SettingsCard
                             x:Name="SettingsGlobalArgumentsCard"
-                            AutomationProperties.Name="{x:Bind SettingsGlobalArgumentsCard.Header}"
+                            AutomationProperties.Name="{x:Bind strings:Resources.SettingsGlobalArgumentsHeader}"
                             Description="{x:Bind strings:Resources.SettingsGlobalArgumentsDescription}"
                             Header="{x:Bind strings:Resources.SettingsGlobalArgumentsHeader}"
                             IsEnabled="{x:Bind AdvancedModeToggleSwitch.IsOn, Mode=OneWay}">
@@ -1164,7 +1166,7 @@
                     <ctc:SettingsExpander.Items>
                         <ctc:SettingsCard
                             x:Name="SettingsClearRecentCard"
-                            AutomationProperties.Name="{x:Bind SettingsClearRecentCard.Header}"
+                            AutomationProperties.Name="{x:Bind strings:Resources.SettingsClearRecentHeader}"
                             Header="{x:Bind strings:Resources.SettingsClearRecentHeader}">
                             <Button
                                 MinWidth="{StaticResource SettingsCardButtonMinWidth}"
