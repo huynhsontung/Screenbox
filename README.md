@@ -8,6 +8,12 @@
   A personal media centre for Windows, built on Screenbox
 </p>
 
+https://github.com/user-attachments/assets/4c8db39d-c0b5-47b7-9701-bce180e60ba6
+
+<p align="center">
+  <sub>Two minutes, with sound. The app's screens are redrawn for the video, and the last section shows ideas that are planned but not in the app yet.</sub>
+</p>
+
 Screenbox Enhanced is a fork of [Screenbox](https://github.com/huynhsontung/Screenbox), the modern media player by [Tung Huynh](https://github.com/huynhsontung). Everything that makes Screenbox a fast, friendly player is still here. This fork adds a library layer on top, for people who keep a collection of series and films on their own drives.
 
 Screenbox is licensed under GPL-3.0, and so is this fork. Credit for the player belongs to the original project. If you just want a great player, [get Screenbox from the Microsoft Store](https://www.microsoft.com/store/apps/9NTSNMSVCB5L).
