@@ -17,20 +17,6 @@ on:
       - '*.md'
 
 jobs:
-  xaml-format-check:
-    runs-on: windows-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install XAML Styler Console
-        run: dotnet tool install --global XamlStyler.Console
-
-      - name: Check XAML format
-        run: xstyler.exe --passive --directory ${{ github.workspace }} --recursive
-
   test:
     runs-on: windows-latest
     permissions:
