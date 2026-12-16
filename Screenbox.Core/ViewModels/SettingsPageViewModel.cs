@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,6 +12,7 @@ using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.Devices.Enumeration;
 using Windows.Storage;
@@ -70,9 +70,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool IsRelaunchRequired { get; set; }
     [ObservableProperty] public partial StorageFolder? FrameCaptureFolder { get; set; }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ScanLibraryMetadataCommand))]
-    public partial bool MetadataEnabled { get; set; }
+    [ObservableProperty] public partial bool MetadataEnabled { get; set; }
 
     [ObservableProperty] public partial bool MetadataUseAniList { get; set; }
     [ObservableProperty] public partial bool MetadataUseJikan { get; set; }
@@ -81,11 +79,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     // PasswordBox.Password is a real DependencyProperty on this SDK, so it binds with {x:Bind, Mode=TwoWay}.
     [ObservableProperty] public partial string TmdbApiKey { get; set; }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ScanLibraryMetadataCommand))]
-    public partial bool IsScanningLibraryMetadata { get; set; }
-
-    [ObservableProperty] public partial int MetadataScanProgress { get; set; }
+    /// <summary>Gets the library scan, which runs on when this page is left.</summary>
+    public MetadataScanContext MetadataScan { get; }
 
     /// <summary>Gets or sets whether Discord shows what is playing.</summary>
     [ObservableProperty] public partial bool DiscordEnabled { get; set; }
@@ -131,7 +126,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     private static InitialValues? _initialValues;
     private StorageLibrary? _videosLibrary;
     private StorageLibrary? _musicLibrary;
-    private CancellationTokenSource? _metadataScanCts;
 
     private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, string Language, int AccentMode, string CustomAccent, ThemeOption Theme, int ColourTheme, int ButtonShape)
     {
@@ -153,6 +147,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettingsContext generalSettings,
         IFilesService filesService,
         LibraryContext libraryContext,
+        MetadataScanContext metadataScan,
         ILibraryCoordinator libraryCoordinator,
         IMetadataScrapeCoordinator metadataScrapeCoordinator,
         IRecentMediaCoordinator recentMediaCoordinator,
@@ -166,6 +161,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettings = generalSettings;
         _filesService = filesService;
         _libraryContext = libraryContext;
+        MetadataScan = metadataScan;
         _libraryCoordinator = libraryCoordinator;
         _metadataScrapeCoordinator = metadataScrapeCoordinator;
         _recentMediaCoordinator = recentMediaCoordinator;
@@ -349,7 +345,13 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         _dispatcherQueue.TryEnqueue(() => DiscordConnectionStatus = message.Value);
     }
 
-    partial void OnMetadataEnabledChanged(bool value) => LibrarySettings.MetadataEnabled = value;
+    partial void OnMetadataEnabledChanged(bool value)
+    {
+        LibrarySettings.MetadataEnabled = value;
+
+        // Off means nothing more is looked up, and a running scan's Stop button is disabled along with its card.
+        if (!value) MetadataScan.Stop();
+    }
 
     partial void OnMetadataUseAniListChanged(bool value) => LibrarySettings.MetadataUseAniList = value;
 
@@ -492,26 +494,26 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
     }
 
-    private bool CanScanLibraryMetadata() => MetadataEnabled && !IsScanningLibraryMetadata;
-
-    [RelayCommand(CanExecute = nameof(CanScanLibraryMetadata))]
-    private async Task ScanLibraryMetadataAsync()
+    /// <summary>Starts the library scan, or stops the one that is running, whichever page started it.</summary>
+    public async void ToggleLibraryScan()
     {
-        // Nothing from this command may escape to the caller: it is invoked from a Button.Command,
-        // and any unhandled exception on that path is unhandled on the UI thread with no crash log.
-        IsScanningLibraryMetadata = true;
-        MetadataScanProgress = 0;
-        _metadataScanCts = new CancellationTokenSource();
+        if (MetadataScan.IsScanning)
+        {
+            MetadataScan.Stop();
+            return;
+        }
 
+        // async void: nothing may escape from here, or the app ends with no crash log.
         try
         {
-            // The coordinator owns the scan itself. This command only reports progress and owns the cancellation.
+            // The scan outlives this page, so it reports to the context and not to this view model.
+            MetadataScanContext scan = MetadataScan;
             await _metadataScrapeCoordinator.ScrapeLibraryAsync(
-                new Progress<int>(value => MetadataScanProgress = value), _metadataScanCts.Token);
+                new Progress<MetadataScanProgress>(value => scan.Progress = value), scan.Begin());
         }
         catch (OperationCanceledException)
         {
-            // Navigating away (see OnNavigatedFrom) or app teardown cancelled the scan.
+            // Stopped by the user.
         }
         catch (Exception e)
         {
@@ -519,10 +521,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
         finally
         {
-            IsScanningLibraryMetadata = false;
-            MetadataScanProgress = 0;
-            _metadataScanCts?.Dispose();
-            _metadataScanCts = null;
+            MetadataScan.End();
         }
     }
 
@@ -530,9 +529,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     {
         if (SystemInformation.IsXbox)
             _portableStorageDeviceWatcher?.Stop();
-
-        // A scan still running when the page is left stops rather than report to a view model nothing observes.
-        _metadataScanCts?.Cancel();
     }
 
     public async Task LoadLibraryLocations()

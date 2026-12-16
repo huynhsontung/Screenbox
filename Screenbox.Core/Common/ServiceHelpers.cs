@@ -65,6 +65,7 @@ public static class ServiceHelpers
         services.AddSingleton<WatchStateContext>();
         services.AddSingleton<CastContext>();
         services.AddSingleton<LibraryContext>();
+        services.AddSingleton<MetadataScanContext>();
         services.AddSingleton<PlayQueueContext>();
         services.AddSingleton<WindowContext>();
         services.AddSingleton<PlayerSettingsContext>();

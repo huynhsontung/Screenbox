@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Controls;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Windows.Globalization;
@@ -96,6 +97,13 @@ public sealed partial class SettingsPage : Page
         ViewModel.PropertyChanged -= ViewModel_OnPropertyChanged;
         ViewModel.OnNavigatedFrom();
     }
+
+    private string GetScanLabel(MetadataScanProgress progress) => progress.FolderCount == 0
+        ? Strings.Resources.SettingsMetadataScanStarting
+        : Strings.Resources.SettingsMetadataScanProgress(progress.Folder, progress.FolderCount);
+
+    private string GetScanButtonText(bool isScanning) =>
+        isScanning ? Strings.Resources.SettingsMetadataScanStop : Strings.Resources.SettingsMetadataScanNowHeader;
 
     private async void ManageSystemIndexingCard_Click(object sender, Windows.UI.Xaml.RoutedEventArgs e)
     {
