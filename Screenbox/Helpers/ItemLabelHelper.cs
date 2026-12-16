@@ -82,12 +82,13 @@ public static class ItemLabelHelper
     /// <param name="isFile"><see langword="true"/> if the item is a file; otherwise <see langword="false"/>.</param>
     /// <param name="name">The name of the storage item.</param>
     /// <param name="fileInfo">The file information string.</param>
-    /// <param name="itemsCount">The number of items contained in the folder.</param>
+    /// <param name="itemsCount">The number of items contained in the folder, or <see langword="null"/> when not known.</param>
     /// <returns>A formatted accessible name consisting of the item type, name, and caption.</returns>
-    public static string FormatAccessibleStorageItemName(bool isFile, string name, string fileInfo, uint itemsCount)
+    public static string FormatAccessibleStorageItemName(bool isFile, string name, string fileInfo, uint? itemsCount)
     {
         string type = isFile ? Strings.Resources.File : Strings.Resources.Folder;
-        string caption = isFile ? fileInfo : Strings.Resources.ItemsCount(itemsCount);
+        if (!isFile && itemsCount is null) return string.Concat(type, CommaSeparator, name);
+        string caption = isFile ? fileInfo : GetItemsCountCaption(itemsCount);
         return string.Concat(type, CommaSeparator, name, ItemSeparator, caption);
     }
 
@@ -100,10 +101,10 @@ public static class ItemLabelHelper
     /// <param name="episodeTitle">The parsed episode title, or an empty string.</param>
     /// <param name="name">The name of the storage item.</param>
     /// <param name="fileInfo">The file information string.</param>
-    /// <param name="itemsCount">The number of items contained in the folder.</param>
+    /// <param name="itemsCount">The number of items contained in the folder, or <see langword="null"/> when not known.</param>
     /// <returns>A formatted accessible name.</returns>
     public static string FormatAccessibleEpisodeName(
-        bool isFile, string episodeNumber, string episodeTitle, string name, string fileInfo, uint itemsCount)
+        bool isFile, string episodeNumber, string episodeTitle, string name, string fileInfo, uint? itemsCount)
     {
         if (string.IsNullOrEmpty(episodeNumber))
         {
@@ -123,7 +124,7 @@ public static class ItemLabelHelper
     /// does. Music has no episodes, so a song keeps its file's name and a counted folder says how many songs it holds.
     /// </summary>
     public static string FormatAccessibleTileName(bool isFile, bool isInMusicLibrary, string episodeNumber, string episodeTitle,
-        string name, string fileInfo, uint itemsCount, FolderStats? stats)
+        string name, string fileInfo, uint? itemsCount, FolderStats? stats)
     {
         if (!isInMusicLibrary) return FormatAccessibleEpisodeName(isFile, episodeNumber, episodeTitle, name, fileInfo, itemsCount);
         if (isFile || stats is not { EpisodeCount: > 0 } s) return FormatAccessibleStorageItemName(isFile, name, fileInfo, itemsCount);
@@ -240,7 +241,7 @@ public static class ItemLabelHelper
     /// </summary>
     /// <param name="isFile"><see langword="true"/> if the item is a file; otherwise <see langword="false"/>.</param>
     /// <param name="fileInfo">The file information string.</param>
-    /// <param name="itemCount">The number of items contained in the folder.</param>
+    /// <param name="itemCount">The number of items contained in the folder, or <see langword="null"/> when not known.</param>
     /// <param name="stats">
     /// Aggregate folder statistics, or <see langword="null"/> if not yet loaded or not applicable.
     /// </param>
@@ -249,19 +250,23 @@ public static class ItemLabelHelper
     /// <paramref name="stats"/>, falling back to a localized item count caption when
     /// <paramref name="stats"/> is unavailable.
     /// </returns>
-    public static string GetStorageItemCaption(bool isFile, string fileInfo, uint itemCount, FolderStats? stats, bool isInMusicLibrary)
+    public static string GetStorageItemCaption(bool isFile, string fileInfo, uint? itemCount, FolderStats? stats, bool isInMusicLibrary)
     {
         if (isFile) return fileInfo;
         return isInMusicLibrary ? GetMusicFolderCaption(itemCount, stats) : GetFolderStatsCaption(itemCount, stats);
     }
 
+    /// <summary>Gets a folder's item count caption, empty until it has been counted so "Empty" only ever means none.</summary>
+    private static string GetItemsCountCaption(uint? itemCount) =>
+        itemCount is { } count ? Strings.Resources.ItemsCount(count) : string.Empty;
+
     /// <summary>
     /// Builds a Music library folder's caption, such as "24 songs · 1:12:40". Music has no watched state, so there is no
     /// unwatched count. Falls back to the plain item count until the songs have been counted.
     /// </summary>
-    public static string GetMusicFolderCaption(uint itemCount, FolderStats? stats)
+    public static string GetMusicFolderCaption(uint? itemCount, FolderStats? stats)
     {
-        if (stats is not { EpisodeCount: > 0 } s) return Strings.Resources.ItemsCount(itemCount);
+        if (stats is not { EpisodeCount: > 0 } s) return GetItemsCountCaption(itemCount);
         return $"{Strings.Resources.SongsCount(s.EpisodeCount)} · {Humanizer.ToDuration(s.TotalDuration)}";
     }
 
@@ -269,15 +274,15 @@ public static class ItemLabelHelper
     /// Builds a folder caption from aggregate statistics, falling back to the plain item
     /// count when statistics are not available yet.
     /// </summary>
-    /// <param name="itemCount">The number of items contained in the folder.</param>
+    /// <param name="itemCount">The number of items contained in the folder, or <see langword="null"/> when not known.</param>
     /// <param name="stats">Aggregate folder statistics, or <see langword="null"/> if not yet loaded.</param>
     /// <returns>
     /// A caption combining episode count, runtime, and unwatched count when <paramref name="stats"/>
     /// has a positive episode count; otherwise the localized plain item count caption.
     /// </returns>
-    public static string GetFolderStatsCaption(uint itemCount, FolderStats? stats)
+    public static string GetFolderStatsCaption(uint? itemCount, FolderStats? stats)
     {
-        if (stats is not { EpisodeCount: > 0 } s) return Strings.Resources.ItemsCount(itemCount);
+        if (stats is not { EpisodeCount: > 0 } s) return GetItemsCountCaption(itemCount);
 
         string episodes = Strings.Resources.EpisodesCount(s.EpisodeCount);
         string runtime = Humanizer.ToDuration(s.TotalDuration);

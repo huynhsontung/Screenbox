@@ -16,8 +16,16 @@ public interface IFilesService
         StorageFileQueryResult neighboringFilesQuery);
     public Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile,
         StorageFileQueryResult neighboringFilesQuery);
-    public StorageItemQueryResult GetSupportedItems(StorageFolder folder);
-    public IAsyncOperation<uint> GetSupportedItemCountAsync(StorageFolder folder);
+
+    /// <summary>
+    /// Lists a folder's subfolders and supported files, a page at a time. Falls back to listing the folder directly
+    /// when the Windows query fails or does not answer.
+    /// </summary>
+    public IAsyncEnumerable<IReadOnlyList<IStorageItem>> GetSupportedItemsAsync(StorageFolder folder);
+
+    /// <summary>Counts what <see cref="GetSupportedItemsAsync"/> would list.</summary>
+    public Task<uint> GetSupportedItemCountAsync(StorageFolder folder);
+
     public IAsyncOperation<StorageFile> PickFileAsync(params string[] formats);
     public IAsyncOperation<IReadOnlyList<StorageFile>> PickMultipleFilesAsync(params string[] formats);
     public IAsyncOperation<StorageFile> PickSaveFileAsync(string suggestedFileName, IDictionary<string, IList<string>> fileTypes, PickerLocationId startLocation = PickerLocationId.ComputerFolder);

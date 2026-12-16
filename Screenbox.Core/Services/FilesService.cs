@@ -18,6 +18,11 @@ namespace Screenbox.Core.Services;
 
 public sealed class FilesService : IFilesService
 {
+    private const uint QueryPageSize = 30;
+
+    /// <summary>How long a folder query may take to answer before the folder is listed directly.</summary>
+    private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(5);
+
     private readonly ILogger<FilesService> _logger;
 
     public FilesService(ILogger<FilesService> logger)
@@ -57,18 +62,80 @@ public sealed class FilesService : IFilesService
         return index < 0 ? null : files.ElementAtOrDefault(index + step);
     }
 
-    public StorageItemQueryResult GetSupportedItems(StorageFolder folder)
+    public IAsyncEnumerable<IReadOnlyList<IStorageItem>> GetSupportedItemsAsync(StorageFolder folder)
+    {
+        StorageItemQueryResult? query = null;
+        return ReadPagesAsync(folder,
+            index => (query ??= CreateSupportedItemsQuery(folder)).GetItemsAsync(index, QueryPageSize).AsTask(), QueryTimeout);
+    }
+
+    public Task<uint> GetSupportedItemCountAsync(StorageFolder folder) =>
+        CountAsync(folder, () => CreateSupportedItemsQuery(folder).GetItemCountAsync().AsTask(), QueryTimeout);
+
+    private static StorageItemQueryResult CreateSupportedItemsQuery(StorageFolder folder)
     {
         // Don't use indexer when querying. Potential incomplete result.
         QueryOptions queryOptions = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedFormats);
         return folder.CreateItemQueryWithOptions(queryOptions);
     }
 
-    public IAsyncOperation<uint> GetSupportedItemCountAsync(StorageFolder folder)
+    internal async IAsyncEnumerable<IReadOnlyList<IStorageItem>> ReadPagesAsync(
+        StorageFolder folder, Func<uint, Task<IReadOnlyList<IStorageItem>>> readPage, TimeSpan timeout)
     {
-        QueryOptions queryOptions = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedFormats);
-        return folder.CreateItemQueryWithOptions(queryOptions).GetItemCountAsync();
+        HashSet<string> listed = new(StringComparer.OrdinalIgnoreCase);
+        uint index = 0;
+        bool queryFailed = false;
+        while (!queryFailed)
+        {
+            IReadOnlyList<IStorageItem> page;
+            try
+            {
+                // Only the first page is timed. Once the query has answered, a slow page is worth waiting for.
+                Task<IReadOnlyList<IStorageItem>> reading = readPage(index);
+                page = await (index == 0 ? reading.WaitAsync(timeout) : reading);
+            }
+            // Media server items have no path, so what is missing from a partial list can't be told. That is an error.
+            catch (Exception e) when (!listed.Contains(string.Empty))
+            {
+                LogQueryFailure(e);
+                queryFailed = true;
+
+                // The query may have given some pages already, and the two orders can differ.
+                page = (await ListSupportedItemsAsync(folder)).Where(item => !listed.Contains(item.Path)).ToArray();
+            }
+
+            if (page.Count == 0) yield break;
+            index += (uint)page.Count;
+            listed.UnionWith(page.Select(item => item.Path));
+            yield return page;
+        }
     }
+
+    internal async Task<uint> CountAsync(StorageFolder folder, Func<Task<uint>> count, TimeSpan timeout)
+    {
+        try
+        {
+            return await count().WaitAsync(timeout);
+        }
+        catch (Exception e)
+        {
+            LogQueryFailure(e);
+            return (uint)(await ListSupportedItemsAsync(folder)).Count;
+        }
+    }
+
+    /// <summary>Lists the same items as the query, without one. Windows can refuse a query on a folder it has not indexed.</summary>
+    private static async Task<IReadOnlyList<IStorageItem>> ListSupportedItemsAsync(StorageFolder folder)
+    {
+        IReadOnlyList<IStorageItem> items = await folder.GetItemsAsync();
+        return items
+            .Where(item => item.IsOfType(StorageItemTypes.Folder) || (item is IStorageFile file && file.IsSupported()))
+            .ToArray();
+    }
+
+    // Type and HRESULT only: the message can hold the folder's path.
+    private void LogQueryFailure(Exception e) =>
+        _logger.LogWarning("A folder query failed ({ExceptionType}, 0x{HResult:X8}); listing the folder directly.", e.GetType().Name, e.HResult);
 
     public IAsyncOperation<StorageFile> PickFileAsync(params string[] formats)
     {

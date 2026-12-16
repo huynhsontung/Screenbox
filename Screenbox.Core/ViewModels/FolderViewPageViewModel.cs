@@ -49,6 +49,9 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool IsEmpty { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
 
+    /// <summary>Gets whether the folder could not be read. <see cref="IsEmpty"/> stays false then: nothing is known.</summary>
+    [ObservableProperty] public partial bool HasLoadError { get; set; }
+
     /// <summary>
     /// Gets how many folders this page lists, or null until they have all been read. A partial count would be a wrong
     /// number, so there is none to show while loading, or at all if reading them fails.
@@ -194,51 +197,53 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     {
         FolderCount = null;
         IsCategoryRoot = false;
+        HasLoadError = false;
         Library = parameter is "MusicLibrary" || NavData?.RootViewModelType == typeof(MusicPageViewModel)
             ? MediaPlaybackType.Music
             : MediaPlaybackType.Video;
-        switch (parameter)
+        try
         {
-            case IReadOnlyList<StorageFolder> { Count: > 0 } breadcrumbs:
-                BreadcrumbLocations = [.. breadcrumbs];
-                Breadcrumbs = breadcrumbs.Select(f => f.DisplayName).ToArray();
-                await FetchFolderContentAsync(breadcrumbs.Last());
-                break;
-            case StorageLibrary library:
-                await FetchFolderContentAsync(library);
-                break;
-            case StorageFileQueryResult queryResult:
-                await FetchQueryItemAsync(queryResult);
-                break;
-            case "VideosLibrary":   // Special case for VideosPage
-                // VideosPage needs to serialize navigation state so it cannot set nav data
-                try
-                {
+            switch (parameter)
+            {
+                case IReadOnlyList<StorageFolder> { Count: > 0 } breadcrumbs:
+                    BreadcrumbLocations = [.. breadcrumbs];
+                    Breadcrumbs = breadcrumbs.Select(f => f.DisplayName).ToArray();
+                    await FetchFolderContentAsync(breadcrumbs.Last());
+                    break;
+                case StorageLibrary library:
+                    await FetchFolderContentAsync(library);
+                    break;
+                case StorageFileQueryResult queryResult:
+                    await FetchQueryItemAsync(queryResult);
+                    break;
+                case "VideosLibrary":   // Special case for VideosPage
+                    // VideosPage needs to serialize navigation state so it cannot set nav data
                     BreadcrumbLocations = [SystemInformation.IsXbox ? KnownFolders.RemovableDevices : KnownFolders.VideosLibrary];
                     Breadcrumbs = [BreadcrumbLocations[0].DisplayName];
                     NavData = new NavigationMetadata(typeof(VideosPageViewModel), BreadcrumbLocations);
                     await FetchFolderContentAsync(BreadcrumbLocations[0]);
                     IsCategoryRoot = _isActive;
-                }
-                catch (Exception)
-                {
-                    // pass
-                }
-                break;
-            case "MusicLibrary":   // The Music page's Folders tab, which serializes its navigation state the same way
-                try
-                {
+                    break;
+                case "MusicLibrary":   // The Music page's Folders tab, which serializes its navigation state the same way
                     BreadcrumbLocations = [SystemInformation.IsXbox ? KnownFolders.RemovableDevices : KnownFolders.MusicLibrary];
                     Breadcrumbs = [BreadcrumbLocations[0].DisplayName];
                     NavData = new NavigationMetadata(typeof(MusicPageViewModel), BreadcrumbLocations);
                     await FetchFolderContentAsync(BreadcrumbLocations[0]);
                     IsCategoryRoot = _isActive;
-                }
-                catch (Exception)
-                {
-                    // pass
-                }
-                break;
+                    break;
+            }
+        }
+        catch (Exception e)
+        {
+            // Type and HRESULT only: the message can hold the folder's path.
+            _logger.LogError("Failed to read a folder ({ExceptionType}, 0x{HResult:X8}).", e.GetType().Name, e.HResult);
+            IsEmpty = false;
+            HasLoadError = true;
+        }
+        finally
+        {
+            _loadingTimer.Stop();
+            IsLoading = false;
         }
 
         await LoadCategoriesAsync();
@@ -602,8 +607,6 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
             }
         }
 
-        _loadingTimer.Stop();
-        IsLoading = false;
         IsEmpty = Items.Count == 0;
     }
 
@@ -612,14 +615,9 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         Items.Clear();
         _playableItems.Clear();
 
-        StorageItemQueryResult itemQuery = _filesService.GetSupportedItems(folder);
-        uint fetchIndex = 0;
-        while (_isActive)
+        _loadingTimer.Debounce(() => IsLoading = true, TimeSpan.FromMilliseconds(800));
+        await foreach (IReadOnlyList<IStorageItem> items in _filesService.GetSupportedItemsAsync(folder))
         {
-            _loadingTimer.Debounce(() => IsLoading = true, TimeSpan.FromMilliseconds(800));
-            IReadOnlyList<IStorageItem> items = await itemQuery.GetItemsAsync(fetchIndex, 30);
-            if (items.Count == 0) break;
-            fetchIndex += (uint)items.Count;
             foreach (IStorageItem storageItem in items)
             {
                 StorageItemViewModel item = _storageVmFactory.GetInstance(storageItem);
@@ -627,6 +625,9 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 Items.Add(item);
                 if (item.Media != null && item.Media.Source is not IExpandableMediaSource) _playableItems.Add(item.Media);
             }
+
+            if (!_isActive) break;
+            _loadingTimer.Debounce(() => IsLoading = true, TimeSpan.FromMilliseconds(800));
         }
 
         // Separate folders (keep in original order) and files (sort by episode)
@@ -664,8 +665,6 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 _playableItems.Add(item.Media);
         }
 
-        _loadingTimer.Stop();
-        IsLoading = false;
         IsEmpty = Items.Count == 0;
 
         // Leaving the page stops the loop above early, which leaves the list short.
@@ -697,7 +696,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 StorageItemViewModel item = _storageVmFactory.GetInstance(folder);
                 item.IsInMusicLibrary = Library is MediaPlaybackType.Music;
                 Items.Add(item);
-                await item.UpdateCaptionAsync();
+                _ = item.UpdateCaptionAsync(); // Handles its own errors, and a slow count must not hold up the list.
             }
 
             IsEmpty = Items.Count == 0;
@@ -707,6 +706,14 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
 
     private async void RefreshFolderContent()
     {
-        await FetchContentAsync(NavData?.Parameter ?? _source);
+        // async void: an exception escaping here ends the process.
+        try
+        {
+            await FetchContentAsync(NavData?.Parameter ?? _source);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError("Failed to refresh the folder page ({ExceptionType}, 0x{HResult:X8}).", e.GetType().Name, e.HResult);
+        }
     }
 }

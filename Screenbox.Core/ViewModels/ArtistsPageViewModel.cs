@@ -50,6 +50,7 @@ public sealed partial class ArtistsPageViewModel : BaseMusicContentViewModel,
     public void FetchArtists()
     {
         // No need to run fetch async. HomePageViewModel should already called the method.
+        IsLoading = _libraryContext.IsLoadingMusic;
         Songs = _libraryContext.Music.Songs;
 
         var groups = GetDefaultGrouping(_libraryContext);

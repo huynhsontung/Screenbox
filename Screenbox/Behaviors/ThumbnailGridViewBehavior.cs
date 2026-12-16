@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Microsoft.Xaml.Interactivity;
 using Screenbox.Core.Services;
@@ -42,7 +43,9 @@ internal sealed partial class ThumbnailGridViewBehavior : Behavior<GridView>
                 await playlist.LoadThumbnailAsync();
                 break;
             case StorageItemViewModel storageItem:
-                await storageItem.UpdateCaptionAsync();
+                // Not awaited first: counting a folder Windows can't query is slow, and must not hold up its artwork.
+                Task caption = storageItem.UpdateCaptionAsync();
+                if (storageItem.IsFile) await caption;
                 if (storageItem.Media != null)
                 {
                     await storageItem.Media.LoadThumbnailAsync(_thumbnailService);
@@ -51,6 +54,7 @@ internal sealed partial class ThumbnailGridViewBehavior : Behavior<GridView>
                 }
                 await storageItem.LoadArtworkAsync();
                 await storageItem.LoadFolderStatsAsync();
+                await caption;
                 break;
         }
     }

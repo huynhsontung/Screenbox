@@ -16,7 +16,9 @@ using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
+using Windows.Media.Core;
 using Windows.Storage;
+using AudioTrack = Screenbox.Core.Playback.AudioTrack;
 
 namespace Screenbox.Core.ViewModels;
 
@@ -33,6 +35,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
     private readonly PlayQueueContext _playQueue;
     private readonly IFilesService _filesService;
     private StorageFile? _source;
+    private ISingleSelectMediaTrackList<AudioTrack>? _audioTracks;
     private CancellationTokenSource? _saving;
 
     public ClipViewModel(PlayerContext playerContext, PlayQueueContext playQueue, IFilesService filesService)
@@ -93,15 +96,49 @@ public sealed partial class ClipViewModel : ObservableRecipient
     {
         if (IsClipping) return;
         IsClipping = true;
-        _source = await ResolveSourceAsync();
-        if (_source is null)
+        StorageFile? source = await ResolveSourceAsync();
+
+        // Cancelled, or the video changed, while the file was being found.
+        if (!IsClipping) return;
+        _source = source;
+        if (source is null)
         {
             Problem = ClipOutcome.NotSupported;
             return;
         }
 
-        // shortcut: read once when clipping starts; switching audio track mid-clip doesn't update the warning.
-        StorageFile file = _source;
+        WatchAudioTracks(MediaPlayer?.PlaybackItem?.AudioTracks);
+        await UpdateLimitedAudioAsync();
+
+        // Cancelled, or the video changed, while the file was being read. Marking now would start clipping again.
+        if (!ReferenceEquals(source, _source)) return;
+        await SetMarkInAsync();
+    }
+
+    /// <summary>Follows the audio tracks of the video being clipped, or of none when <paramref name="tracks"/> is null.</summary>
+    private void WatchAudioTracks(ISingleSelectMediaTrackList<AudioTrack>? tracks)
+    {
+        if (_audioTracks is not null) _audioTracks.SelectedIndexChanged -= AudioTracksOnSelectedIndexChanged;
+        _audioTracks = tracks;
+        if (_audioTracks is not null) _audioTracks.SelectedIndexChanged += AudioTracksOnSelectedIndexChanged;
+    }
+
+    private async void AudioTracksOnSelectedIndexChanged(ISingleSelectMediaTrackList sender, object? args)
+    {
+        try
+        {
+            await UpdateLimitedAudioAsync();
+        }
+        catch (Exception)
+        {
+            // async void: an exception escaping here ends the process. Saving reads the same file and reports it.
+        }
+    }
+
+    private async Task UpdateLimitedAudioAsync()
+    {
+        if (_source is not { } file) return;
+        int? selected = _audioTracks?.SelectedIndex;
         var (audioOf, _, audioPosition) = SelectedTracks();
         string? limited = await Task.Run(async () =>
         {
@@ -111,9 +148,9 @@ public sealed partial class ClipViewModel : ObservableRecipient
             ulong? number = header is null ? null : audioOf(header);
             return ClipTracks.LimitedAudioName(header?.Tracks.FirstOrDefault(t => t.Number == number)?.CodecId);
         });
-        if (ReferenceEquals(file, _source)) LimitedAudio = limited;
 
-        await SetMarkInAsync();
+        // Another video or track may have been chosen while this one was read.
+        if (ReferenceEquals(file, _source) && _audioTracks?.SelectedIndex == selected) LimitedAudio = limited;
     }
 
     /// <summary>Moves Mark in to the playhead, or starts clipping.</summary>
@@ -264,6 +301,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
     private void Reset()
     {
         _saving?.Cancel();
+        WatchAudioTracks(null);
         _source = null;
         IsClipping = false;
         MarkIn = null;
