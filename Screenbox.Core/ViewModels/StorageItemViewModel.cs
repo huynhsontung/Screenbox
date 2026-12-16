@@ -46,7 +46,9 @@ public sealed partial class StorageItemViewModel : ObservableObject
     public string EpisodeTitle { get; } = string.Empty;
 
     [ObservableProperty] public partial string CaptionText { get; set; }
-    [ObservableProperty] public partial uint ItemCount { get; set; }
+
+    /// <summary>Gets or sets how many items this folder holds, or null until they have been counted.</summary>
+    [ObservableProperty] public partial uint? ItemCount { get; set; }
     [ObservableProperty] public partial BitmapImage? Thumbnail { get; set; }
 
     /// <summary>

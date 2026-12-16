@@ -8,15 +8,17 @@ namespace Screenbox.Dialogs;
 
 public sealed partial class DeletePlaylistDialog : ContentDialog
 {
-    private string PlaylistName { get; }
+    private string Message { get; }
 
     [DynamicWindowsRuntimeCast(typeof(FrameworkElement))]
-    public DeletePlaylistDialog(string playlistName)
+    public DeletePlaylistDialog(string playlistName, int count = 1)
     {
         this.DefaultStyleKey = typeof(ContentDialog);
         this.InitializeComponent();
         FlowDirection = GlobalizationHelper.GetFlowDirection();
         RequestedTheme = ((FrameworkElement)Window.Current.Content).RequestedTheme;
-        PlaylistName = playlistName;
+        Message = count > 1
+            ? Strings.Resources.DeletePlaylistsConfirmation(count)
+            : Strings.Resources.DeletePlaylistConfirmation(playlistName);
     }
 }

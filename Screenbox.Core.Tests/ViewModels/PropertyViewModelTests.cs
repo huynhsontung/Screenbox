@@ -298,8 +298,8 @@ public partial class PropertyViewModelTests
         public Task<StorageFileQueryResult?> GetNeighboringFilesQueryAsync(StorageFile file, QueryOptions? options = null) => throw new NotImplementedException();
         public Task<StorageFile?> GetNextFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) => throw new NotImplementedException();
         public Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) => throw new NotImplementedException();
-        public StorageItemQueryResult GetSupportedItems(StorageFolder folder) => throw new NotImplementedException();
-        public IAsyncOperation<uint> GetSupportedItemCountAsync(StorageFolder folder) => throw new NotImplementedException();
+        public IAsyncEnumerable<IReadOnlyList<IStorageItem>> GetSupportedItemsAsync(StorageFolder folder) => throw new NotImplementedException();
+        public Task<uint> GetSupportedItemCountAsync(StorageFolder folder) => throw new NotImplementedException();
         public IAsyncOperation<StorageFile> PickFileAsync(params string[] formats) => throw new NotImplementedException();
         public IAsyncOperation<IReadOnlyList<StorageFile>> PickMultipleFilesAsync(params string[] formats) => throw new NotImplementedException();
         public IAsyncOperation<StorageFile> PickSaveFileAsync(string suggestedFileName, IDictionary<string, IList<string>> fileTypes, PickerLocationId startLocation = PickerLocationId.ComputerFolder) => throw new NotImplementedException();

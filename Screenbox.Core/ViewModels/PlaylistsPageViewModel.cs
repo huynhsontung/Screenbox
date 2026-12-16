@@ -152,10 +152,9 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void DeleteSelected()
+    private void DeleteSelected(IReadOnlyList<PlaylistViewModel> playlists)
     {
-        var selectedItems = Selection.GetSelectedItems<PlaylistViewModel>();
-        foreach (var item in selectedItems)
+        foreach (var item in playlists)
         {
             _ = DeletePlaylistAsync(item);
         }

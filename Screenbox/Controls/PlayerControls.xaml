@@ -54,7 +54,6 @@
                 <StackPanel Width="180" Orientation="Vertical">
                     <TextBox
                         x:Name="AspectRatioTextBox"
-                        AutomationProperties.Name="Custom aspect ratio TextBox"
                         PlaceholderText="16:9"
                         TextChanged="AspectRatioTextBox_OnTextChanged" />
                 </StackPanel>
@@ -754,7 +753,7 @@
             <Button
                 x:Name="MoreButton"
                 AccessKey="{x:Bind strings:KeyboardResources.PlayerMoreKey}"
-                AutomationProperties.Name="{x:Bind MoreButton.(ToolTipService.ToolTip)}"
+                AutomationProperties.Name="{x:Bind strings:Resources.More}"
                 Flyout="{StaticResource NormalPlayerContextMenu}"
                 IsAccessKeyScope="True"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"

@@ -14,6 +14,7 @@
 
     <TextBox
         x:Name="PlaylistNameTextBox"
+        AutomationProperties.Name="{x:Bind strings:Resources.CreatePlaylistPlaceholder}"
         MaxLength="100"
         PlaceholderText="{x:Bind strings:Resources.CreatePlaylistPlaceholder}"
         SelectedText="{x:Bind strings:Resources.NewPlaylistDefaultName}"

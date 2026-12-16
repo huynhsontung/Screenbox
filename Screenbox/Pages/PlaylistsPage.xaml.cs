@@ -31,6 +31,7 @@ public sealed partial class PlaylistsPage : Page
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
 
         _selectionCommand = new SelectDeselectAllCommand();
+        ViewModel.DeleteSelectedCommand.CanExecuteChanged += (_, _) => DeleteSelectedPlaylistsCommand.NotifyCanExecuteChanged();
     }
 
     private void SelectDeselectAllKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -71,6 +72,20 @@ public sealed partial class PlaylistsPage : Page
         var result = await deleteConfirmation.ShowAsync();
         if (result == ContentDialogResult.Primary)
             await ViewModel.DeletePlaylistAsync(playlist);
+    }
+
+    private bool CanDeleteSelectedPlaylists() => ViewModel.DeleteSelectedCommand.CanExecute(null);
+
+    [RelayCommand(CanExecute = nameof(CanDeleteSelectedPlaylists))]
+    private async Task DeleteSelectedPlaylistsAsync()
+    {
+        var playlists = ViewModel.Selection.GetSelectedItems<PlaylistViewModel>();
+        if (playlists.Count == 0) return;
+
+        var deleteConfirmation = new DeletePlaylistDialog(playlists[0].Name, playlists.Count);
+        var result = await deleteConfirmation.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+            ViewModel.DeleteSelectedCommand.Execute(playlists);
     }
 
     [RelayCommand]

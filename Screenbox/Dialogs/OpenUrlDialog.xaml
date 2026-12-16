@@ -14,6 +14,9 @@
     mc:Ignorable="d">
 
     <Grid>
-        <TextBox x:Name="UrlBox" PlaceholderText="{x:Bind strings:Resources.OpenUrlPlaceholder}" />
+        <TextBox
+            x:Name="UrlBox"
+            AutomationProperties.Name="{x:Bind strings:Resources.OpenUrlPlaceholder}"
+            PlaceholderText="{x:Bind strings:Resources.OpenUrlPlaceholder}" />
     </Grid>
 </ContentDialog>

@@ -275,7 +275,7 @@
                         Padding="{StaticResource ContentPagePadding}">
                         <TextBlock
                             HorizontalAlignment="Left"
-                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            Style="{StaticResource SectionHeaderTextBlockStyle}"
                             Text="{x:Bind strings:Resources.Playlists}" />
                         <HyperlinkButton
                             HorizontalAlignment="Right"

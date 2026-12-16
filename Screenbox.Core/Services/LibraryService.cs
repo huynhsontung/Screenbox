@@ -53,7 +53,8 @@ public sealed class LibraryService : ILibraryService
     public StorageFileQueryResult CreateMusicLibraryQuery(bool useIndexer)
     {
         // Uses the same query options as the service's fetch logic. Centralized to avoid duplication.
-        QueryOptions queryOptions = new(CommonFileQuery.OrderByTitle, FilesHelpers.SupportedAudioFormats)
+        // By name, because Windows refuses OrderByTitle on some folders it has not indexed and on network drives.
+        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedAudioFormats)
         {
             IndexerOption = useIndexer ? IndexerOption.UseIndexerWhenAvailable : IndexerOption.DoNotUseIndexer
         };
@@ -123,6 +124,7 @@ public sealed class LibraryService : ILibraryService
 
         useCache = useCache && !SystemInformation.IsXbox;
         bool hasCache = false;
+        bool scanFailed = false;
 
         List<MediaViewModel> cachedSongs = new();
         List<MediaViewModel> songs = new();
@@ -165,7 +167,7 @@ public sealed class LibraryService : ILibraryService
         if (!hasCache)
         {
             songs = new List<MediaViewModel>();
-            await BatchFetchMusicAsync(libraryQuery, songs, albumFactory, artistFactory, cancellationToken, progress);
+            scanFailed = !await BatchFetchMusicAsync(libraryQuery, songs, albumFactory, artistFactory, cancellationToken, progress);
 
             if (SearchRemovableStorage)
             {
@@ -184,6 +186,8 @@ public sealed class LibraryService : ILibraryService
                     await BatchFetchMusicAsync(libraryQuery, songs, albumFactory, artistFactory, cancellationToken, progress);
                 }
             }
+
+            songs = OrderByTitle(songs);
         }
         else
         {
@@ -206,6 +210,9 @@ public sealed class LibraryService : ILibraryService
             ExtractGenres(songs),
             albumFactory.UnknownAlbum,
             artistFactory.UnknownArtist);
+
+        // A scan that failed part way says nothing about what is gone, so the cache and the change tracker stay as they are.
+        if (scanFailed) return result;
 
         if (!hasCache || !songs.SequenceEqual(cachedSongs))
         {
@@ -237,6 +244,7 @@ public sealed class LibraryService : ILibraryService
 
         useCache = useCache && !SystemInformation.IsXbox;
         bool hasCache = false;
+        bool scanFailed = false;
 
         List<MediaViewModel> cachedVideos = new();
         List<MediaViewModel> videos = new();
@@ -276,7 +284,7 @@ public sealed class LibraryService : ILibraryService
         if (!hasCache)
         {
             videos = new List<MediaViewModel>();
-            await BatchFetchVideosAsync(libraryQuery, videos, cancellationToken, progress);
+            scanFailed = !await BatchFetchVideosAsync(libraryQuery, videos, cancellationToken, progress);
 
             if (SearchRemovableStorage)
             {
@@ -303,6 +311,9 @@ public sealed class LibraryService : ILibraryService
                 video.IsFromLibrary = true;
             }
         }
+
+        // A scan that failed part way says nothing about what is gone, so the cache and the change tracker stay as they are.
+        if (scanFailed) return new VideosLibrary(videos);
 
         if (!hasCache || !videos.SequenceEqual(cachedVideos))
         {
@@ -531,7 +542,8 @@ public sealed class LibraryService : ILibraryService
         }
     }
 
-    private async Task BatchFetchMusicAsync(
+    /// <summary>Adds everything the query finds to <paramref name="target"/>. False when the query failed before the end.</summary>
+    private async Task<bool> BatchFetchMusicAsync(
         StorageFileQueryResult queryResult,
         List<MediaViewModel> target,
         AlbumViewModelFactory albumFactory,
@@ -543,8 +555,9 @@ public sealed class LibraryService : ILibraryService
         DateTime lastReport = DateTime.MinValue;
         while (true)
         {
-            IReadOnlyList<StorageFile> files = await FetchFilesFromStorage(queryResult, (uint)target.Count);
-            if (files.Count == 0) break;
+            IReadOnlyList<StorageFile>? files = await FetchFilesFromStorage(queryResult, (uint)target.Count);
+            if (files is null) return false;
+            if (files.Count == 0) return true;
 
             foreach (StorageFile file in files)
             {
@@ -571,7 +584,8 @@ public sealed class LibraryService : ILibraryService
         }
     }
 
-    private async Task BatchFetchVideosAsync(
+    /// <summary>Adds everything the query finds to <paramref name="target"/>. False when the query failed before the end.</summary>
+    private async Task<bool> BatchFetchVideosAsync(
         StorageFileQueryResult queryResult,
         List<MediaViewModel> target,
         CancellationToken cancellationToken,
@@ -581,8 +595,9 @@ public sealed class LibraryService : ILibraryService
         DateTime lastReport = DateTime.MinValue;
         while (true)
         {
-            IReadOnlyList<StorageFile> files = await FetchFilesFromStorage(queryResult, (uint)target.Count);
-            if (files.Count == 0) break;
+            IReadOnlyList<StorageFile>? files = await FetchFilesFromStorage(queryResult, (uint)target.Count);
+            if (files is null) return false;
+            if (files.Count == 0) return true;
 
             foreach (StorageFile file in files)
             {
@@ -610,13 +625,17 @@ public sealed class LibraryService : ILibraryService
         ArtistViewModelFactory artistFactory)
     {
         return new MusicLibrary(
-            new List<MediaViewModel>(songs),
+            OrderByTitle(songs),
             new Dictionary<string, AlbumViewModel>(albumFactory.Albums),
             new Dictionary<string, ArtistViewModel>(artistFactory.Artists),
             ExtractGenres(songs),
             albumFactory.UnknownAlbum,
             artistFactory.UnknownArtist);
     }
+
+    /// <summary>The Songs page and search list songs in the order given here, and the query gives them by file name.</summary>
+    private static List<MediaViewModel> OrderByTitle(IEnumerable<MediaViewModel> songs) =>
+        songs.OrderBy(song => song.Name, StringComparer.CurrentCulture).ToList();
 
     private static IReadOnlyList<string> ExtractGenres(IEnumerable<MediaViewModel> songs)
     {
@@ -627,7 +646,8 @@ public sealed class LibraryService : ILibraryService
             .ToList();
     }
 
-    private async Task<IReadOnlyList<StorageFile>> FetchFilesFromStorage(StorageFileQueryResult queryResult, uint fetchIndex, uint batchSize = 50)
+    /// <summary>Reads one batch of files, empty at the end of the query, or null when it failed.</summary>
+    private async Task<IReadOnlyList<StorageFile>?> FetchFilesFromStorage(StorageFileQueryResult queryResult, uint fetchIndex, uint batchSize = 50)
     {
         try
         {
@@ -636,14 +656,12 @@ public sealed class LibraryService : ILibraryService
         catch (Exception e)
         {
             // System.Exception: The library, drive, or media pool is empty.
-            if (e.HResult != unchecked((int)0x800710D2))
-            {
-                e.Data[nameof(fetchIndex)] = fetchIndex;
-                e.Data[nameof(batchSize)] = batchSize;
-                _logger.LogError(e, "Failed to fetch files from storage.");
-            }
+            if (e.HResult == unchecked((int)0x800710D2)) return Array.Empty<StorageFile>();
 
-            return Array.Empty<StorageFile>();
+            e.Data[nameof(fetchIndex)] = fetchIndex;
+            e.Data[nameof(batchSize)] = batchSize;
+            _logger.LogError(e, "Failed to fetch files from storage.");
+            return null;
         }
     }
 

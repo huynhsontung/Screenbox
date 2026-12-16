@@ -51,7 +51,8 @@ public sealed partial class PlayQueuePageViewModel : ObservableRecipient
         {
             StorageFolder? folder = await _filesService.PickFolderAsync();
             if (folder == null) return;
-            IReadOnlyList<IStorageItem> items = await _filesService.GetSupportedItems(folder).GetItemsAsync();
+            List<IStorageItem> items = [];
+            await foreach (IReadOnlyList<IStorageItem> page in _filesService.GetSupportedItemsAsync(folder)) items.AddRange(page);
             var playlist = await _queueService.TryParseQueueAsync(items.OrderBy(item => item.Name, EpisodeComparer.Instance).ToList());
             if (playlist?.Items.Count > 0)
             {

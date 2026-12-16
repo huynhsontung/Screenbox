@@ -14,7 +14,8 @@ using Windows.System;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class VideosPageViewModel : ObservableRecipient,
-    IRecipient<PropertyChangedMessage<VideosLibrary>>
+    IRecipient<PropertyChangedMessage<VideosLibrary>>,
+    IRecipient<PropertyChangedMessage<bool>>
 {
     [ObservableProperty] public partial bool HasVideos { get; set; }
 
@@ -31,6 +32,7 @@ public sealed partial class VideosPageViewModel : ObservableRecipient,
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         Messenger.Register<PropertyChangedMessage<VideosLibrary>>(this);
+        Messenger.Register<PropertyChangedMessage<bool>>(this);
     }
 
     public void Receive(PropertyChangedMessage<VideosLibrary> message)
@@ -38,9 +40,15 @@ public sealed partial class VideosPageViewModel : ObservableRecipient,
         _dispatcherQueue.TryEnqueue(UpdateVideos);
     }
 
+    public void Receive(PropertyChangedMessage<bool> message)
+    {
+        // A scan that fails ends without a new library to announce.
+        if (message.PropertyName == nameof(LibraryContext.IsLoadingVideos)) _dispatcherQueue.TryEnqueue(UpdateVideos);
+    }
+
     public void UpdateVideos()
     {
-        HasVideos = _libraryContext.Videos.Videos.Count > 0;
+        HasVideos = _libraryContext.Videos.Videos.Count > 0 || _libraryContext.IsLoadingVideos;
         AddFolderCommand.NotifyCanExecuteChanged();
     }
 

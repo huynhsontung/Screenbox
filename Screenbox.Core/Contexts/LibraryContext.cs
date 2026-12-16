@@ -18,6 +18,7 @@ public sealed partial class LibraryContext : ObservableRecipient
     public partial StorageLibrary? VideosStorageLibrary { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedRecipients]
     public partial bool IsLoadingVideos { get; set; }
 
     /// <summary>The user's custom folder titles by folder path, which name the shows their videos belong to.</summary>

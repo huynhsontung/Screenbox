@@ -84,7 +84,7 @@
                 Margin="{StaticResource PageHeaderButtonMargin}"
                 VerticalAlignment="Bottom"
                 AutomationProperties.HelpText="{x:Bind strings:Resources.AddFilesToPlayQueueToolTip}"
-                AutomationProperties.Name="{x:Bind HeaderAddButtonText.Text}"
+                AutomationProperties.Name="{x:Bind strings:Resources.AddFiles}"
                 Command="{x:Bind PlayQueue.ViewModel.AddFilesCommand}"
                 Flyout="{StaticResource AddToPlayQueueFlyout}"
                 IsSecondaryButtonTabStop="True"

@@ -14,7 +14,6 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
-using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Automation.Peers;
@@ -194,13 +193,13 @@ public sealed partial class PlayerPage : Page
             case nameof(PlayerPageViewModel.ControlsHidden):
                 // With animations off in Windows, the controls appear and disappear at once.
                 VisualStateManager.GoToState(this, ViewModel.ControlsHidden ? "ControlsHidden" : "ControlsVisible",
-                    new UISettings().AnimationsEnabled);
+                    MotionHelper.IsMotionAllowed);
                 if (!ViewModel.ControlsHidden)
                 {
                     PlayerControls.FocusFirstButton();
                 }
 
-                MoveSkipOpening(new UISettings().AnimationsEnabled);
+                MoveSkipOpening(MotionHelper.IsMotionAllowed);
                 break;
             case nameof(PlayerPageViewModel.ViewMode):
                 switch (ViewModel.ViewMode)
@@ -264,7 +263,10 @@ public sealed partial class PlayerPage : Page
                         PlayerControls.FocusFirstButton();
                     }
 
-                    BackgroundArtAnimation.Resume();
+                    if (MotionHelper.IsMotionAllowed)
+                        BackgroundArtAnimation.Resume();
+                    else
+                        BackgroundArtAnimation.Stop();
                 }
                 else
                 {
@@ -297,8 +299,11 @@ public sealed partial class PlayerPage : Page
         // AnimationSet does not throw exception on cancellation
         _animationCancellationTokenSource?.Cancel();
         if (BackgroundElement.Visibility == Visibility.Collapsed ||
-        BackgroundArt.Visibility == Visibility.Collapsed)
+        BackgroundArt.Visibility == Visibility.Collapsed ||
+        !MotionHelper.IsMotionAllowed)
         {
+            // A fade that was cut short, or that ended on no artwork, leaves the image see-through.
+            BackgroundImage.GetVisual().Opacity = 1;
             BackgroundImage.Source = AlbumArtImage.ImageSource;
             return;
         }
@@ -336,7 +341,11 @@ public sealed partial class PlayerPage : Page
                 ? "AudioWithVisualizer"
                 : "AudioOnly")
             : "Video";
-        VisualStateManager.GoToState(this, contentVisualStateName, true);
+        bool animate = MotionHelper.IsMotionAllowed;
+        VisualStateManager.GoToState(this, contentVisualStateName, animate);
+
+        // The drift belongs to the AudioOnly state itself, so skipping the transition still starts it.
+        if (!animate) BackgroundArtAnimation.Stop();
 
         // Update lively options button visibility
         // TODO: Use XAML visual state to encode this logic
@@ -452,7 +461,7 @@ public sealed partial class PlayerPage : Page
 
         // Fading in stops it flashing up; fading out says it is going rather than vanishing. Both are instant with
         // animations off in Windows.
-        bool animate = new UISettings().AnimationsEnabled;
+        bool animate = MotionHelper.IsMotionAllowed;
         if (SkipOpeningViewModel.IsVisible)
         {
             SkipOpeningRing.Visibility = Visibility.Visible;

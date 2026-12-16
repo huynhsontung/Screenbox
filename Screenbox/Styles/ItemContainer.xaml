@@ -29,7 +29,7 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <x:Double x:Key="TextFillColorSecondaryOpacity">0.695</x:Double>
-            <x:Double x:Key="TextFillColorTertiaryOpacity">0.5</x:Double>
+            <x:Double x:Key="TextFillColorTertiaryOpacity">0.64</x:Double>
 
             <StaticResource x:Key="MediaGridViewItemBackgroundPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
             <StaticResource x:Key="MediaGridViewItemBackgroundPressed" ResourceKey="SubtleFillColorTransparentBrush" />

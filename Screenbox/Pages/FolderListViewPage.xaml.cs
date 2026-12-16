@@ -1,6 +1,9 @@
+using System;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.WinUI;
+using Microsoft.Extensions.Logging;
 using Screenbox.Behaviors;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -19,12 +22,14 @@ public sealed partial class FolderListViewPage : Page
 
     internal CommonViewModel Common { get; }
 
+    private readonly ILogger<FolderListViewPage> _logger;
     private double _contentVerticalOffset;
     private ScrollViewer? _scrollViewer;
 
     public FolderListViewPage()
     {
         this.InitializeComponent();
+        _logger = DefaultLogging.CreateLogger<FolderListViewPage>();
         DataContext = Ioc.Default.GetRequiredService<FolderListViewPageViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         ListView.ChoosingItemContainer += FolderViewOnChoosingItemContainer;
@@ -45,8 +50,16 @@ public sealed partial class FolderListViewPage : Page
             _contentVerticalOffset = verticalOffset;
         }
 
-        await ViewModel.OnNavigatedTo(e.Parameter);
-        RestoreScrollVerticalOffset();
+        // async void: an exception escaping here ends the process. The view model reports a folder it cannot read.
+        try
+        {
+            await ViewModel.OnNavigatedTo(e.Parameter);
+            RestoreScrollVerticalOffset();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Failed to load the folder list ({ExceptionType}, 0x{HResult:X8}).", ex.GetType().Name, ex.HResult);
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)

@@ -2,9 +2,9 @@ using System;
 using System.Diagnostics;
 using System.Numerics;
 using System.Windows.Input;
+using Screenbox.Helpers;
 using Windows.Foundation;
 using Windows.UI.Composition;
-using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Hosting;
@@ -197,7 +197,7 @@ public sealed partial class CommonGridViewItem : UserControl
             _ => 1f
         };
 
-        if (scale != 1f && !new UISettings().AnimationsEnabled)
+        if (scale != 1f && !MotionHelper.IsMotionAllowed)
         {
             scale = 1f;
         }
