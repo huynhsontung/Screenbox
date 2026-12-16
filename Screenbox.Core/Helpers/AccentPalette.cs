@@ -30,6 +30,9 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
     private const double MenuHoverShare = 0.2;
     private const double MenuPressedExtraShare = 0.08;
 
+    // The light menus and Ultra dark's greys sit under this, and have no colour to lose.
+    private const int MenuColourThreshold = 16;
+
     /// <summary>The least a menu item under the pointer needs to stand out from its menu.</summary>
     public const double MenuHoverThreshold = 1.25;
 
@@ -116,16 +119,17 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
 
     /// <summary>
     /// The background of a menu item under the pointer: the accent mixed into the menu's surface, 20% or as much more as
-    /// it takes to reach <see cref="MenuHoverThreshold"/>. A grey accent on a grey surface needs the extra.
+    /// it takes to reach <see cref="MenuHoverThreshold"/>. A grey accent on a grey surface needs the extra. An accent
+    /// opposite the surface's own colour, such as Tidepool's coral on teal, would only mix to grey, so white stands in.
     /// </summary>
     /// <param name="accent">The accent, as made for the menu's theme.</param>
     /// <param name="surface">The menu's own surface colour.</param>
-    public static Color MenuHover(Color accent, Color surface) => Mix(accent, surface, GetMenuHoverShare(accent, surface));
+    public static Color MenuHover(Color accent, Color surface) => MixIntoMenu(accent, surface, 0);
 
     /// <summary>The background of a pressed menu item: more of the accent again than <see cref="MenuHover"/>.</summary>
     /// <param name="accent">The accent, as made for the menu's theme.</param>
     /// <param name="surface">The menu's own surface colour.</param>
-    public static Color MenuPressed(Color accent, Color surface) => Mix(accent, surface, GetMenuHoverShare(accent, surface) + MenuPressedExtraShare);
+    public static Color MenuPressed(Color accent, Color surface) => MixIntoMenu(accent, surface, MenuPressedExtraShare);
 
     /// <summary>Formats an opaque colour for storage, as <c>#RRGGBB</c>.</summary>
     public static string ToHex(Color colour) => $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}";
@@ -213,6 +217,17 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
     }
 
     private static bool StandsOut(Color accent, Color[] surfaces) => surfaces.All(surface => ContrastRatio(accent, surface) >= PageThreshold);
+
+    private static Color MixIntoMenu(Color accent, Color surface, double extraShare)
+    {
+        bool isMuddy = Colourfulness(surface) >= MenuColourThreshold &&
+                       Colourfulness(Mix(accent, surface, MenuHoverShare)) < Colourfulness(surface) / 2;
+        Color tint = isMuddy ? Rgb(0xFF, 0xFF, 0xFF) : accent;
+        return Mix(tint, surface, GetMenuHoverShare(tint, surface) + extraShare);
+    }
+
+    private static int Colourfulness(Color colour) =>
+        Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B));
 
     private static double GetMenuHoverShare(Color accent, Color surface)
     {

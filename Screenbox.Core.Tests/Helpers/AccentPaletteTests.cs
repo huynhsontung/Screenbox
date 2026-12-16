@@ -183,6 +183,16 @@ public sealed class AccentPaletteTests
     }
 
     [Test]
+    public async Task MenuHover_AccentOppositeTheSurface_LightensTheSurfaceInstead()
+    {
+        // Tidepool's coral on its teal menu would mix to a flat grey.
+        Color hover = AccentPalette.MenuHover(Hex(0xFF8F73), Hex(0x16323A));
+
+        await Assert.That(hover).IsEqualTo(Hex(0x455B61));
+        await Assert.That(AccentPalette.ContrastRatio(Hex(0xE6F5F3), hover)).IsGreaterThan(4.5);
+    }
+
+    [Test]
     [Arguments(0xFF6D45, 0x2B221D, 0x663728)]
     [Arguments(0xBF3517, 0xFFFAF4, 0xEDC3B6)]
     public async Task MenuPressed_MixesMoreOfTheAccentIn(int accent, int surface, int expected)
