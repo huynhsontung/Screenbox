@@ -210,6 +210,16 @@
                         <KeyboardAccelerator Key="K" Modifiers="Control" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
+                <!--  Stands in for the bar's own button when there is no room for it.  -->
+                <MenuFlyoutItem
+                    x:Name="AudioAndCaptionMenuItem"
+                    Click="AudioAndCaptionMenuItem_OnClick"
+                    Icon="{ui:FontIcon Glyph=&#xED1F;,
+                                       MirroredWhenRightToLeft=True}"
+                    IsEnabled="{x:Bind ViewModel.HasActiveItem, Mode=OneWay}"
+                    KeyTipPlacementMode="Left"
+                    Text="{x:Bind strings:Resources.AudioAndCaption}"
+                    Visibility="Collapsed" />
                 <MenuFlyoutSubItem
                     x:Name="AspectRatioSubMenu"
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemAspectRatioKey}"
@@ -428,6 +438,41 @@
             VerticalAlignment="Center"
             Background="Transparent"
             Foreground="Transparent" />
+
+        <!--  Floats above the bar while clipping. Its top margin is its own height, set in code, so the bar never grows for it.  -->
+        <Border
+            x:Name="SeparateSubtitlesNote"
+            Grid.Row="0"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            MaxWidth="560"
+            Margin="8,-56,8,0"
+            Padding="12,9"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="{ThemeResource EmberOverlayBrush}"
+            BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            IsHitTestVisible="False"
+            SizeChanged="SeparateSubtitlesNote_OnSizeChanged"
+            Visibility="{x:Bind Clip.HasSeparateSubtitles, Mode=OneWay}">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                    VerticalAlignment="Center"
+                    FontSize="16"
+                    Glyph="&#xE946;" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind strings:Resources.ClipSeparateSubtitles}"
+                    TextWrapping="Wrap" />
+            </Grid>
+        </Border>
 
         <!--  The Expressive bar's marks, over the track. On a canvas, which lets them past the ends of a short band.  -->
         <Grid
@@ -981,6 +1026,7 @@
                         <Setter Target="AudioAndCaptionButton.Visibility" Value="Collapsed" />
                         <Setter Target="CompactOverlayButton.Visibility" Value="Collapsed" />
                         <Setter Target="FullscreenButton.Visibility" Value="Collapsed" />
+                        <Setter Target="AudioAndCaptionMenuItem.Visibility" Value="Visible" />
                         <Setter Target="ExtraOptionsSeparator.Visibility" Value="Visible" />
                         <Setter Target="FullscreenMenuItem.Visibility" Value="Visible" />
                         <Setter Target="FullscreenMenuItemKeyboardAccelerator.IsEnabled" Value="True" />

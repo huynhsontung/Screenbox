@@ -1,7 +1,6 @@
 using Screenbox.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
 
@@ -129,7 +128,7 @@ public sealed partial class TimeDisplay : UserControl
         }
     }
 
-    private void RootGrid_OnTapped(object sender, TappedRoutedEventArgs e)
+    private void TimeButton_OnClick(object sender, RoutedEventArgs e)
     {
         IsRemainingTimeVisible = !IsRemainingTimeVisible;
     }
@@ -139,6 +138,12 @@ public sealed partial class TimeDisplay : UserControl
         var control = (TimeDisplay)d;
         control.UpdateVisualState();
     }
+
+    private string GetToggleLabel(bool isRemainingTimeVisible) =>
+        isRemainingTimeVisible ? Strings.Resources.ShowElapsedTime : Strings.Resources.ShowRemainingTime;
+
+    private string GetShownTimeLabel(bool isRemainingTimeVisible) =>
+        isRemainingTimeVisible ? Strings.Resources.TimeRemaining : Strings.Resources.TimeElapsed;
 
     private string GetRemainingTime(double currentTime) => Humanizer.ToDuration(currentTime - Length);
 

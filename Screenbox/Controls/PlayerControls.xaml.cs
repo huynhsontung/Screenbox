@@ -100,6 +100,16 @@ public sealed partial class PlayerControls : UserControl
         _castFlyout.ShowAt(MoreButton, new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
     }
 
+    private void AudioAndCaptionMenuItem_OnClick(object sender, RoutedEventArgs e)
+    {
+        AudioSubtitlePickerFlyout.ShowAt(MoreButton, new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
+    }
+
+    private void SeparateSubtitlesNote_OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SeparateSubtitlesNote.Margin = new Thickness(8, -e.NewSize.Height - 12, 8, 0);
+    }
+
     [DynamicWindowsRuntimeCast(typeof(Flyout))]
     private void CustomSpeedMenuItem_OnClick(object sender, RoutedEventArgs e)
     {
@@ -473,6 +483,7 @@ public sealed partial class PlayerControls : UserControl
         AutomationProperties.SetName(MarkInButton, MarkName(Strings.Resources.ClipMarkIn, Clip.MarkIn));
         LimitedAudioText.Text = Clip.LimitedAudio is { } codec ? Strings.Resources.ClipLimitedAudio(codec) : string.Empty;
         AutomationProperties.SetHelpText(ConvertAudioButton, LimitedAudioText.Text);
+        AutomationProperties.SetHelpText(SaveClipButton, Clip.HasSeparateSubtitles ? Strings.Resources.ClipSeparateSubtitles : string.Empty);
         AutomationProperties.SetName(MarkOutButton, MarkName(Strings.Resources.ClipMarkOut, Clip.MarkOut));
         InlineCollection inlines = ClipReadout.Inlines;
         inlines.Clear();
