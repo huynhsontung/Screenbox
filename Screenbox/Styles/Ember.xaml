@@ -23,6 +23,10 @@
         Screenbox.Core.Tests measures the contrast of these tokens, so an edit that breaks contrast fails the tests.
     -->
     <ResourceDictionary.ThemeDictionaries>
+        <!--
+            WinUI's control keys that take these tokens are in ColourThemes.ControlBrushes, not here: an alias in a dictionary
+            that start-up writes to is fixed to the app's dark or light at that moment, so Light would hand out dark brushes.
+        -->
         <ResourceDictionary x:Key="Default">
             <!--  Tokens  -->
             <SolidColorBrush x:Key="EmberPageBrush" Color="#15100D" />
@@ -135,46 +139,11 @@
             <Color x:Key="SystemAccentColorDark2">#E8542C</Color>
             <Color x:Key="SystemAccentColorDark3">#E8542C</Color>
 
-            <!--  Surfaces that float over the page  -->
-            <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="AutoSuggestBoxSuggestionsListBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ContentDialogBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ToolTipBackground" ResourceKey="EmberOverlayBrush" />
-
-            <!--  WinUI's own menu hover brush is the surface hover colour, the same as the menu's surface. Other controls share it, so only menu items move. Toggle and radio items use these keys too.  -->
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" ResourceKey="EmberMenuHoverBrush" />
-
-            <!--  The rest of what opens over the page: drop-down rows, the buttons in an overflow menu, and a text box's own menu.  -->
-            <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedDisabled" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedUnfocused" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="AppBarButtonBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="AppBarButtonBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="AppBarButtonBackgroundSubMenuOpened" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="CommandBarFlyoutBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="CommandBarFlyoutAppBarButtonBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="CommandBarFlyoutAppBarButtonBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-
             <!--  Caption buttons ignore foreground alpha, so these need the opaque tokens. Windows keeps close red on hover.  -->
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackground" Color="Transparent" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPointerOver" Color="#1FFFFFFF" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPressed" Color="#33FFFFFF" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundDisabled" Color="Transparent" />
-            <StaticResource x:Key="TitleBarCaptionButtonForeground" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPointerOver" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPressed" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundDisabled" ResourceKey="EmberTextMutedBrush" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
@@ -289,46 +258,11 @@
             <Color x:Key="SystemAccentColorDark2">#BF3517</Color>
             <Color x:Key="SystemAccentColorDark3">#BF3517</Color>
 
-            <!--  Surfaces that float over the page  -->
-            <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="AutoSuggestBoxSuggestionsListBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ContentDialogBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ToolTipBackground" ResourceKey="EmberOverlayBrush" />
-
-            <!--  WinUI's own menu hover brush is the surface hover colour, the same as the menu's surface. Other controls share it, so only menu items move. Toggle and radio items use these keys too.  -->
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" ResourceKey="EmberMenuHoverBrush" />
-
-            <!--  The rest of what opens over the page: drop-down rows, the buttons in an overflow menu, and a text box's own menu.  -->
-            <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedDisabled" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ComboBoxItemBackgroundSelectedUnfocused" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="AppBarButtonBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="AppBarButtonBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="AppBarButtonBackgroundSubMenuOpened" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="CommandBarFlyoutBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="CommandBarFlyoutAppBarButtonBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="CommandBarFlyoutAppBarButtonBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-
             <!--  Caption buttons ignore foreground alpha, so these need the opaque tokens. Windows keeps close red on hover.  -->
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackground" Color="Transparent" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPointerOver" Color="#14000000" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPressed" Color="#24000000" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundDisabled" Color="Transparent" />
-            <StaticResource x:Key="TitleBarCaptionButtonForeground" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPointerOver" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPressed" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundDisabled" ResourceKey="EmberTextMutedBrush" />
         </ResourceDictionary>
 
         <!--  Every token gives way to a Windows system colour. WinUI's own brushes already do, so nothing else is replaced here.  -->

@@ -111,6 +111,8 @@ internal static class EmberThemeResources
             {
                 // Before the tokens are copied into WinUI's brushes, which only take colours at start-up.
                 ApplyColourTheme(ember, colourTheme);
+                ApplyToControls(ember, DarkThemeKey);
+                ApplyToControls(ember, LightThemeKey);
                 ApplyToTheme(native, ember, DarkThemeKey);
                 ApplyToTheme(native, ember, LightThemeKey);
                 ApplyToTextStyles(native, ember);
@@ -137,6 +139,20 @@ internal static class EmberThemeResources
     {
         if (GetThemeDictionary(ember, DarkThemeKey) is { } dark) ApplyTokens(dark, colourTheme, isDarkTheme: true);
         if (GetThemeDictionary(ember, LightThemeKey) is { } light) ApplyTokens(light, colourTheme, isDarkTheme: false);
+    }
+
+    /// <summary>Gives WinUI's control keys the theme's own brush objects, which every later change recolours in place.</summary>
+    private static void ApplyToControls(ResourceDictionary ember, string themeKey)
+    {
+        if (GetThemeDictionary(ember, themeKey) is not { } theme) return;
+
+        foreach ((string token, string[] keys) in ColourThemes.ControlBrushes)
+        {
+            foreach (string key in keys)
+            {
+                theme[key] = theme[token];
+            }
+        }
     }
 
     /// <summary>

@@ -202,7 +202,18 @@ public sealed class EmberContrastGuardTests
     [Arguments("CommandBarFlyoutAppBarButtonBackgroundPointerOver", "EmberMenuHoverBrush")]
     [Arguments("CommandBarFlyoutAppBarButtonBackgroundPressed", "EmberMenuPressedBrush")]
     [Arguments("CommandBarFlyoutBackground", "EmberOverlayBrush")]
-    public async Task MenuStates_TakeTheMenuBrushes(string key, string brush) => await AssertAlias("Ember.xaml", key, brush);
+    public async Task MenuStates_TakeTheMenuBrushes(string key, string brush) =>
+        await Assert.That(ColourThemes.ControlBrushes.Single(entry => entry.Keys.Contains(key)).Token).IsEqualTo(brush);
+
+    /// <summary>
+    /// Start-up writes to these dictionaries, which fixes every alias in them to the app's dark or light at that moment.
+    /// With Windows dark and the app light, menus came out dark with dark text.
+    /// </summary>
+    [Test]
+    [Arguments("Default")]
+    [Arguments("Light")]
+    public async Task EmberThemes_HoldNoAliases(string theme) =>
+        await Assert.That(ThemeDictionary(theme, "Ember.xaml").Elements().Any(element => element.Name.LocalName == "StaticResource")).IsFalse();
 
     /// <summary>The same for a list on a flyout, where a page's lists keep WinUI's own brushes.</summary>
     [Test]

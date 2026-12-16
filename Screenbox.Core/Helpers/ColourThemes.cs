@@ -61,6 +61,59 @@ public static class ColourThemes
     /// <summary>The colour resources that fade ink, each keeping its own opacity.</summary>
     public static IReadOnlyList<string> InkColours { get; } = new[] { "EmberInkColor", "EmberScrimHeroColor", "EmberScrimPlayerColor" };
 
+    /// <summary>
+    /// The control keys of WinUI that take a token directly: what floats over the page, and rows and items on it under
+    /// the pointer or pressed. WinUI's own menu hover brush is the surface hover colour, the same as the menu's surface,
+    /// and other controls share it, so only these move. Toggle and radio items read the MenuFlyoutItem keys.
+    /// </summary>
+    public static IReadOnlyList<(string Token, string[] Keys)> ControlBrushes { get; } =
+    [
+        ("EmberOverlayBrush",
+        [
+            "FlyoutPresenterBackground",
+            "MenuFlyoutPresenterBackground",
+            "AutoSuggestBoxSuggestionsListBackground",
+            "ComboBoxDropDownBackground",
+            "CommandBarOverflowPresenterBackground",
+            "ContentDialogBackground",
+            "ToolTipBackground",
+            "CommandBarFlyoutBackground",
+        ]),
+        ("EmberMenuHoverBrush",
+        [
+            "MenuFlyoutItemBackgroundPointerOver",
+            "MenuFlyoutSubItemBackgroundPointerOver",
+            "MenuFlyoutSubItemBackgroundSubMenuOpened",
+            "ComboBoxItemBackgroundPointerOver",
+            "ComboBoxItemBackgroundSelected",
+            "ComboBoxItemBackgroundSelectedDisabled",
+            "ComboBoxItemBackgroundSelectedUnfocused",
+            "AppBarButtonBackgroundPointerOver",
+            "AppBarButtonBackgroundSubMenuOpened",
+            "CommandBarFlyoutAppBarButtonBackgroundPointerOver",
+        ]),
+        ("EmberMenuPressedBrush",
+        [
+            "MenuFlyoutItemBackgroundPressed",
+            "MenuFlyoutSubItemBackgroundPressed",
+            "ComboBoxItemBackgroundSelectedPressed",
+            "ComboBoxItemBackgroundPressed",
+            "ComboBoxItemBackgroundSelectedPointerOver",
+            "AppBarButtonBackgroundPressed",
+            "CommandBarFlyoutAppBarButtonBackgroundPressed",
+        ]),
+        ("EmberTextBrush",
+        [
+            "TitleBarCaptionButtonForeground",
+            "TitleBarCaptionButtonForegroundPointerOver",
+            "TitleBarCaptionButtonForegroundPressed",
+        ]),
+        ("EmberTextMutedBrush",
+        [
+            "TitleBarCaptionButtonForegroundDisabled",
+        ]),
+    ];
+
     private static readonly Dictionary<ColourThemeOption, ColourTheme> Themes = new()
     {
         [ColourThemeOption.Ember] = new(
