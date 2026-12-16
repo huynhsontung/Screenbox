@@ -239,4 +239,9 @@ public sealed partial class PlayerControls : UserControl
 
         return true;
     }
+
+    private void AdaptiveControlStates_OnCurrentStateChanged(object sender, VisualStateChangedEventArgs e)
+    {
+        if (e.NewState?.Name == nameof(AdaptiveHidden)) MotionHelper.SkipIfStill(AdaptiveHiddenEntrance);
+    }
 }

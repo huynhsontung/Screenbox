@@ -17,47 +17,53 @@
     d:DesignWidth="280"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <ctConverters:DoubleToVisibilityConverter x:Key="GreaterThanZeroVisibilityConverter" GreaterThan="0" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Styles/OverlayListItem.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
-        <DataTemplate x:Key="MediaTrackItemDataTemplate" x:DataType="x:String">
-            <TextBlock
-                HorizontalTextAlignment="DetectFromContent"
-                Text="{x:Bind}"
-                TextTrimming="{StaticResource MenuFlyoutItemTextTrimming}">
-                <interactivity:Interaction.Behaviors>
-                    <behaviors:OverflowTextToolTipBehavior />
-                </interactivity:Interaction.Behaviors>
-            </TextBlock>
-        </DataTemplate>
+            <ctConverters:DoubleToVisibilityConverter x:Key="GreaterThanZeroVisibilityConverter" GreaterThan="0" />
 
-        <!--  Audio and subtitle rows carry a "Default for" note under the name  -->
-        <DataTemplate x:Key="TrackRowDataTemplate" x:DataType="controls:TrackRow">
-            <StackPanel Padding="0,4">
+            <DataTemplate x:Key="MediaTrackItemDataTemplate" x:DataType="x:String">
                 <TextBlock
                     HorizontalTextAlignment="DetectFromContent"
-                    Text="{x:Bind Label}"
+                    Text="{x:Bind}"
                     TextTrimming="{StaticResource MenuFlyoutItemTextTrimming}">
                     <interactivity:Interaction.Behaviors>
                         <behaviors:OverflowTextToolTipBehavior />
                     </interactivity:Interaction.Behaviors>
                 </TextBlock>
-                <StackPanel
-                    Margin="0,2,0,0"
-                    Orientation="Horizontal"
-                    Spacing="6"
-                    Visibility="{x:Bind HasNote, Mode=OneWay}">
-                    <FontIcon
-                        FontSize="12"
-                        Foreground="{ThemeResource EmberTextMutedBrush}"
-                        Glyph="&#xE718;" />
+            </DataTemplate>
+
+            <!--  Audio and subtitle rows carry a "Default for" note under the name  -->
+            <DataTemplate x:Key="TrackRowDataTemplate" x:DataType="controls:TrackRow">
+                <StackPanel Padding="0,4">
                     <TextBlock
-                        Foreground="{ThemeResource EmberTextMutedBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="{x:Bind Note, Mode=OneWay}"
-                        TextTrimming="{StaticResource MenuFlyoutItemTextTrimming}" />
+                        HorizontalTextAlignment="DetectFromContent"
+                        Text="{x:Bind Label}"
+                        TextTrimming="{StaticResource MenuFlyoutItemTextTrimming}">
+                        <interactivity:Interaction.Behaviors>
+                            <behaviors:OverflowTextToolTipBehavior />
+                        </interactivity:Interaction.Behaviors>
+                    </TextBlock>
+                    <StackPanel
+                        Margin="0,2,0,0"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        Visibility="{x:Bind HasNote, Mode=OneWay}">
+                        <FontIcon
+                            FontSize="12"
+                            Foreground="{ThemeResource EmberTextMutedBrush}"
+                            Glyph="&#xE718;" />
+                        <TextBlock
+                            Foreground="{ThemeResource EmberTextMutedBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind Note, Mode=OneWay}"
+                            TextTrimming="{StaticResource MenuFlyoutItemTextTrimming}" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
-        </DataTemplate>
+            </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid Width="280">
@@ -469,7 +475,7 @@
         <!--#endregion-->
 
         <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="DisplayModeStates">
+            <VisualStateGroup x:Name="DisplayModeStates" CurrentStateChanged="DisplayModeStates_OnCurrentStateChanged">
                 <VisualState x:Name="CompositeOptionsVisible" />
 
                 <VisualState x:Name="AudioOptionsVisible">
@@ -480,7 +486,7 @@
                         <Setter Target="CompositePanel.Visibility" Value="Collapsed" />
                         <Setter Target="AudioOptionsGrid.Visibility" Value="Visible" />
                     </VisualState.Setters>
-                    <Storyboard>
+                    <Storyboard x:Name="AudioOptionsEntrance">
                         <RepositionThemeAnimation FromHorizontalOffset="280" TargetName="AudioOptionsGrid" />
                     </Storyboard>
                 </VisualState>
@@ -493,7 +499,7 @@
                         <Setter Target="CompositePanel.Visibility" Value="Collapsed" />
                         <Setter Target="SubtitleOptionsGrid.Visibility" Value="Visible" />
                     </VisualState.Setters>
-                    <Storyboard>
+                    <Storyboard x:Name="SubtitleOptionsEntrance">
                         <RepositionThemeAnimation FromHorizontalOffset="280" TargetName="SubtitleOptionsGrid" />
                     </Storyboard>
                 </VisualState>

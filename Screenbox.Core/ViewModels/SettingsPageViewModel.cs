@@ -51,6 +51,18 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial int TileSize { get; set; }
 
     [ObservableProperty] public partial bool BackgroundGlow { get; set; }
+
+    /// <summary>Gets or sets the colour theme, as the index of a <see cref="ColourThemeOption"/>.</summary>
+    [ObservableProperty] public partial int ColourTheme { get; set; }
+
+    /// <summary>Gets or sets the button shape, as the index of a <see cref="ButtonShapeOption"/>.</summary>
+    [ObservableProperty] public partial int ButtonShape { get; set; }
+
+    /// <summary>Gets or sets the play bar's look, as the index of a <see cref="Enums.PlayBarStyle"/>.</summary>
+    [ObservableProperty] public partial int PlayBarStyle { get; set; }
+
+    [ObservableProperty] public partial bool FollowWindowsMotion { get; set; }
+    [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool SearchRemovableStorage { get; set; }
     [ObservableProperty] public partial bool AdvancedMode { get; set; }
     [ObservableProperty] public partial int VideoUpscaling { get; set; }
@@ -121,8 +133,10 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     private StorageLibrary? _musicLibrary;
     private CancellationTokenSource? _metadataScanCts;
 
-    private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, string Language, int AccentMode, string CustomAccent, ThemeOption Theme)
+    private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, string Language, int AccentMode, string CustomAccent, ThemeOption Theme, int ColourTheme, int ButtonShape)
     {
+        public int ColourTheme { get; } = ColourTheme;
+        public int ButtonShape { get; } = ButtonShape;
         public ThemeOption Theme { get; } = Theme;
         public int AccentMode { get; } = AccentMode;
         public string CustomAccent { get; } = CustomAccent;
@@ -185,6 +199,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         CustomAccent = GeneralSettings.CustomAccent;
         TileSize = (int)GeneralSettings.TileSize;
         BackgroundGlow = GeneralSettings.BackgroundGlow;
+        ColourTheme = (int)GeneralSettings.ColourTheme;
+        ButtonShape = (int)GeneralSettings.ButtonShape;
+        PlayBarStyle = (int)GeneralSettings.PlayBarStyle;
+        FollowWindowsMotion = GeneralSettings.FollowWindowsMotion;
+        ReduceMotion = GeneralSettings.ReduceMotion;
         MetadataEnabled = LibrarySettings.MetadataEnabled;
         MetadataUseAniList = LibrarySettings.MetadataUseAniList;
         MetadataUseJikan = LibrarySettings.MetadataUseJikan;
@@ -196,7 +215,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         DiscordConnectionStatus = _discordPresenceService.Status;
 
         // Setting initial values for relaunch check
-        _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, Language, AccentMode, CustomAccent, GeneralSettings.Theme);
+        _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, Language, AccentMode, CustomAccent, GeneralSettings.Theme, ColourTheme, ButtonShape);
         CheckForRelaunch();
     }
 
@@ -242,11 +261,44 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
 
     partial void OnBackgroundGlowChanged(bool value) => GeneralSettings.BackgroundGlow = value;
 
-    /// <summary>Puts the accent, tile size and glow back to their defaults. The app theme is left as it is.</summary>
+    partial void OnColourThemeChanged(int value)
+    {
+        // As above: nothing selected, or the page loading the stored value.
+        if (value < 0 || (ColourThemeOption)value == GeneralSettings.ColourTheme) return;
+        GeneralSettings.ColourTheme = (ColourThemeOption)value;
+
+        // Ember was the only default before there were themes, so it follows the theme rather than clashing with it.
+        if (AccentMode == (int)AccentOption.Ember) AccentMode = (int)AccentOption.Theme;
+        CheckForRelaunch();
+    }
+
+    partial void OnButtonShapeChanged(int value)
+    {
+        if (value < 0) return;
+        GeneralSettings.ButtonShape = (ButtonShapeOption)value;
+        CheckForRelaunch();
+    }
+
+    partial void OnPlayBarStyleChanged(int value)
+    {
+        if (value < 0) return;
+        GeneralSettings.PlayBarStyle = (PlayBarStyle)value;
+    }
+
+    partial void OnFollowWindowsMotionChanged(bool value) => GeneralSettings.FollowWindowsMotion = value;
+
+    partial void OnReduceMotionChanged(bool value) => GeneralSettings.ReduceMotion = value;
+
+    /// <summary>Puts the look, the play bar and the motion settings back to their defaults. The app theme is left as it is.</summary>
     [RelayCommand]
     private void ResetAppearance()
     {
-        AccentMode = (int)AccentOption.Ember;
+        ColourTheme = (int)ColourThemeOption.Ember;
+        AccentMode = (int)AccentOption.Theme;
+        ButtonShape = (int)ButtonShapeOption.Standard;
+        PlayBarStyle = (int)Enums.PlayBarStyle.Standard;
+        FollowWindowsMotion = true;
+        ReduceMotion = false;
         CustomAccent = string.Empty;
         TileSize = (int)TileSizeOption.Medium;
         BackgroundGlow = true;
@@ -630,7 +682,10 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         // Ultra dark's colours are written at start-up, so only a restart moves into or out of it
         bool ultraDarkChanged = (_initialValues.Theme == ThemeOption.UltraDark) != (GeneralSettings.Theme == ThemeOption.UltraDark);
 
+        // WinUI's controls keep the colours and corners they started with too
+        bool lookChanged = _initialValues.ColourTheme != ColourTheme || _initialValues.ButtonShape != ButtonShape;
+
         // Combine everything
-        IsRelaunchRequired = upscalingChanged || languageChanged || whenOn || whenOff || whenOnAndChanged || accentChanged || ultraDarkChanged;
+        IsRelaunchRequired = upscalingChanged || languageChanged || whenOn || whenOff || whenOnAndChanged || accentChanged || ultraDarkChanged || lookChanged;
     }
 }

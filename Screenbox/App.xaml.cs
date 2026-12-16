@@ -197,7 +197,7 @@ sealed partial class App : Application
         // Before anything applies a style, so every control picks up the Ember colours. It cannot
         // happen in the constructor, where reading Application.Resources throws E_UNEXPECTED.
         GeneralSettingsContext settings = _services.GetRequiredService<GeneralSettingsContext>();
-        EmberThemeResources.Apply(this, settings.Theme == ThemeOption.UltraDark);
+        EmberThemeResources.Apply(this, settings.ColourTheme, settings.Theme == ThemeOption.UltraDark);
         AppearanceResources.Initialize(settings);
     }
 

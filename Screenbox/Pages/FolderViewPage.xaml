@@ -130,7 +130,7 @@
                                 AutomationProperties.AccessibilityView="Raw"
                                 BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6">
+                                CornerRadius="{x:Bind helpers:AppearanceResources.TileCornerRadius}">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{x:Bind ViewModel.Poster, Mode=OneWay, FallbackValue={x:Null}}" Stretch="UniformToFill" />
                                 </Border.Background>
@@ -139,6 +139,7 @@
                         <Button
                             Height="44"
                             Margin="0,24,0,0"
+                            CornerRadius="{ThemeResource TallControlCornerRadius}"
                             HorizontalAlignment="Stretch"
                             AutomationProperties.Name="{x:Bind GetResumeLabel(ViewModel.ResumeItem.EpisodeNumberText), Mode=OneWay}"
                             Command="{x:Bind ViewModel.ResumeCommand}"
@@ -173,7 +174,7 @@
                     x:Name="DropHighlight"
                     BorderBrush="{ThemeResource EmberAccentBrush}"
                     BorderThickness="2"
-                    CornerRadius="8"
+                    CornerRadius="{ThemeResource MediaItemCornerRadius}"
                     Visibility="Collapsed">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">

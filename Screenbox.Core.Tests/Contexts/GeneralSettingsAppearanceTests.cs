@@ -11,14 +11,49 @@ namespace Screenbox.Core.Tests.Contexts;
 public sealed class GeneralSettingsAppearanceTests
 {
     [Test]
-    public async Task Defaults_AreEmberMediumTilesAndTheGlowOn()
+    public async Task Defaults_AreTheLookTheAppHasAlwaysHad()
     {
         GeneralSettingsContext settings = new(new SettingsStorage(new PropertySet()));
 
-        await Assert.That(settings.AccentMode).IsEqualTo(AccentOption.Ember);
+        await Assert.That(settings.ColourTheme).IsEqualTo(ColourThemeOption.Ember);
+        await Assert.That(settings.AccentMode).IsEqualTo(AccentOption.Theme);
         await Assert.That(settings.CustomAccent).IsEqualTo(string.Empty);
         await Assert.That(settings.TileSize).IsEqualTo(TileSizeOption.Medium);
         await Assert.That(settings.BackgroundGlow).IsTrue();
+        await Assert.That(settings.ButtonShape).IsEqualTo(ButtonShapeOption.Standard);
+        await Assert.That(settings.PlayBarStyle).IsEqualTo(PlayBarStyle.Standard);
+        await Assert.That(settings.FollowWindowsMotion).IsTrue();
+        await Assert.That(settings.ReduceMotion).IsFalse();
+    }
+
+    /// <summary>Settings are stored by number, so these numbers must never move.</summary>
+    [Test]
+    [Arguments(0, AccentOption.Ember)]
+    [Arguments(1, AccentOption.Windows)]
+    [Arguments(2, AccentOption.Custom)]
+    [Arguments(3, AccentOption.Theme)]
+    public async Task StoredAccentMode_KeepsItsMeaning(int stored, AccentOption expected)
+    {
+        PropertySet storage = new() { ["Appearance/AccentMode"] = stored };
+
+        await Assert.That(new GeneralSettingsContext(new SettingsStorage(storage)).AccentMode).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(true, false, true, true)]
+    [Arguments(true, false, false, false)]
+    [Arguments(true, true, true, true)]
+    [Arguments(false, false, false, true)]
+    [Arguments(false, true, true, false)]
+    public async Task Motion_FollowsWindowsUntilTheUserTakesOver(bool follow, bool reduce, bool windowsAllows, bool expected)
+    {
+        GeneralSettingsContext settings = new(new SettingsStorage(new PropertySet()))
+        {
+            FollowWindowsMotion = follow,
+            ReduceMotion = reduce,
+        };
+
+        await Assert.That(settings.IsMotionAllowed(windowsAllows)).IsEqualTo(expected);
     }
 
     [Test]

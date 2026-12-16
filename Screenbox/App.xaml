@@ -24,19 +24,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <muxc:XamlControlsResources />
                 <ResourceDictionary>
-                    <!--  Brushes  -->
-                    <ResourceDictionary.ThemeDictionaries>
-                        <ResourceDictionary x:Key="Default">
-                            <StaticResource x:Key="AccentFillColorCustomBrush" ResourceKey="SystemAccentColorLight2" />
-                        </ResourceDictionary>
-                        <ResourceDictionary x:Key="Light">
-                            <StaticResource x:Key="AccentFillColorCustomBrush" ResourceKey="SystemAccentColorDark1" />
-                        </ResourceDictionary>
-                        <ResourceDictionary x:Key="HighContrast">
-                            <StaticResource x:Key="AccentFillColorCustomBrush" ResourceKey="SystemColorHighlightColor" />
-                        </ResourceDictionary>
-                    </ResourceDictionary.ThemeDictionaries>
-
                     <!--  Commands  -->
                     <commands:SelectDeselectAllCommand x:Key="SelectDeselectAllCommand" />
                     <commands:ShowPropertiesCommand x:Key="ShowPropertiesCommand" />
@@ -101,6 +88,10 @@
                     <x:Double x:Key="ContentPageBottomPaddingHeight">148</x:Double>
 
                     <CornerRadius x:Key="CircularCornerRadius">99</CornerRadius>
+                    <!--  AppearanceResources replaces these three at start-up, for the button shape and the theme's tiles. Read them with ThemeResource.  -->
+                    <CornerRadius x:Key="TallControlCornerRadius">4</CornerRadius>
+                    <CornerRadius x:Key="CheckBoxCornerRadius">4</CornerRadius>
+                    <CornerRadius x:Key="MediaItemCornerRadius">8</CornerRadius>
 
                     <NavigationViewDisplayMode x:Key="MinimalNavigationViewDisplayMode">Minimal</NavigationViewDisplayMode>
 
@@ -199,6 +190,11 @@
 
             <Style BasedOn="{StaticResource DefaultScrollBarStyle}" TargetType="ScrollBar">
                 <Setter Property="UseLayoutRounding" Value="False" />
+            </Style>
+
+            <!--  A check box never goes round with the Rounder button shape, or it would read as a radio button.  -->
+            <Style BasedOn="{StaticResource DefaultCheckBoxStyle}" TargetType="CheckBox">
+                <Setter Property="CornerRadius" Value="{ThemeResource CheckBoxCornerRadius}" />
             </Style>
 
             <Style BasedOn="{StaticResource DefaultSliderStyle}" TargetType="Slider">

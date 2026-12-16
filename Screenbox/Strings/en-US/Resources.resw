@@ -1386,6 +1386,87 @@
   <data name="SettingsCategoryAppearance" xml:space="preserve">
     <value>Appearance</value>
   </data>
+  <data name="SettingsColourThemeHeader" xml:space="preserve">
+    <value>Colour theme</value>
+  </data>
+  <data name="SettingsColourThemeDescription" xml:space="preserve">
+    <value>The colours, the glow and the corners of tiles. Works with light and dark</value>
+  </data>
+  <data name="ColourThemeEmber" xml:space="preserve">
+    <value>Ember</value>
+    <comment>The name of a colour theme. A made-up name, so it may stay as it is.</comment>
+  </data>
+  <data name="ColourThemeMatinee" xml:space="preserve">
+    <value>Matinee</value>
+    <comment>The name of a colour theme. A made-up name, so it may stay as it is.</comment>
+  </data>
+  <data name="ColourThemeSilverScreen" xml:space="preserve">
+    <value>Silver Screen</value>
+    <comment>The name of a colour theme. A made-up name, so it may stay as it is.</comment>
+  </data>
+  <data name="ColourThemeTidepool" xml:space="preserve">
+    <value>Tidepool</value>
+    <comment>The name of a colour theme. A made-up name, so it may stay as it is.</comment>
+  </data>
+  <data name="ColourThemeMosslight" xml:space="preserve">
+    <value>Mosslight</value>
+    <comment>The name of a colour theme. A made-up name, so it may stay as it is.</comment>
+  </data>
+  <data name="ColourThemeAfterglow" xml:space="preserve">
+    <value>Afterglow</value>
+    <comment>The name of a colour theme. A made-up name, so it may stay as it is.</comment>
+  </data>
+  <data name="AccentColourTheme" xml:space="preserve">
+    <value>On theme</value>
+    <comment>An accent colour choice: the accent drawn for the chosen colour theme.</comment>
+  </data>
+  <data name="SettingsButtonShapeHeader" xml:space="preserve">
+    <value>Button shape</value>
+  </data>
+  <data name="SettingsButtonShapeDescription" xml:space="preserve">
+    <value>The corners of buttons, fields and choices</value>
+  </data>
+  <data name="ButtonShapeStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ButtonShapeRounder" xml:space="preserve">
+    <value>Rounder</value>
+  </data>
+  <data name="ButtonShapeSquare" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="SettingsPlayBarHeader" xml:space="preserve">
+    <value>Play bar</value>
+  </data>
+  <data name="SettingsPlayBarDescription" xml:space="preserve">
+    <value>How the controls look while something plays</value>
+  </data>
+  <data name="PlayBarStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="PlayBarExpressive" xml:space="preserve">
+    <value>Expressive</value>
+  </data>
+  <data name="SettingsFollowWindowsMotionHeader" xml:space="preserve">
+    <value>Follow Windows for animations</value>
+  </data>
+  <data name="SettingsFollowWindowsMotionOn" xml:space="preserve">
+    <value>Windows has Animation effects turned on</value>
+    <comment>Animation effects is the name of a setting in Windows.</comment>
+  </data>
+  <data name="SettingsFollowWindowsMotionOff" xml:space="preserve">
+    <value>Windows has Animation effects turned off</value>
+    <comment>Animation effects is the name of a setting in Windows.</comment>
+  </data>
+  <data name="SettingsReduceMotionHeader" xml:space="preserve">
+    <value>Reduce motion</value>
+  </data>
+  <data name="SettingsReduceMotionDescription" xml:space="preserve">
+    <value>For Screenbox's own animations. Menus and other Windows parts still follow Windows</value>
+  </data>
+  <data name="SettingsReduceMotionUnavailable" xml:space="preserve">
+    <value>Turn off Follow Windows to choose here</value>
+  </data>
   <data name="SettingsAccentColourHeader" xml:space="preserve">
     <value>Accent colour</value>
   </data>

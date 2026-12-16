@@ -51,7 +51,7 @@
                         Margin="4,0,8,0"
                         BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
                         BorderThickness="1"
-                        CornerRadius="{StaticResource ControlCornerRadius}"
+                        CornerRadius="4"
                         FlowDirection="LeftToRight"
                         Shadow="{StaticResource ElevationThemeShadow}"
                         Translation="0,0,8">
@@ -60,7 +60,7 @@
                         </Grid.Background>
                         <Border
                             Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
-                            CornerRadius="{StaticResource ControlCornerRadius}"
+                            CornerRadius="4"
                             Visibility="{x:Bind Key.AlbumArt, Converter={StaticResource EmptyObjectToVisibilityConverter}, ConverterParameter=true, Mode=OneWay}">
                             <FontIcon
                                 FontSize="32"

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
+using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
@@ -78,12 +80,25 @@ internal static class EmberThemeResources
         ("EmberFocusInnerBrush", ["FocusStrokeColorInnerBrush"]),
     ];
 
+    /// <summary>The accent colours behind older system brushes, and whether the dark theme gives each the pressed shade.</summary>
+    private static readonly (string Key, bool IsPressed)[] SystemAccentKeys =
+    [
+        ("SystemAccentColor", false),
+        ("SystemAccentColorLight1", false),
+        ("SystemAccentColorLight2", false),
+        ("SystemAccentColorLight3", false),
+        ("SystemAccentColorDark1", true),
+        ("SystemAccentColorDark2", true),
+        ("SystemAccentColorDark3", true),
+    ];
+
     /// <summary>
-    /// Writes the token colours into WinUI's brushes for the dark and light themes.
+    /// Writes a colour theme over the tokens, and the tokens into WinUI's brushes, for the dark and light themes.
     /// </summary>
     /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c> first and Ember last.</param>
-    /// <param name="isUltraDark">Whether the app theme is Ultra dark, whose colours replace the dark theme's.</param>
-    public static void Apply(Application application, bool isUltraDark)
+    /// <param name="colourTheme">The colour theme setting.</param>
+    /// <param name="isUltraDark">Whether the app theme is Ultra dark, whose black and greys replace the dark theme's.</param>
+    public static void Apply(Application application, ColourThemeOption colourTheme, bool isUltraDark)
     {
         if (_isApplied) return;
         _isApplied = true;
@@ -94,12 +109,8 @@ internal static class EmberThemeResources
             ResourceDictionary appResources = application.Resources;
             if (FindEmberDictionary(appResources) is { } ember && FindNativeDictionary(appResources) is { } native)
             {
-                // Before the dark tokens are copied into WinUI's brushes, which only take colours at start-up.
-                if (isUltraDark && GetThemeDictionary(ember, DarkThemeKey) is { } dark)
-                {
-                    ApplyUltraDark(dark);
-                }
-
+                // Before the tokens are copied into WinUI's brushes, which only take colours at start-up.
+                ApplyColourTheme(ember, colourTheme);
                 ApplyToTheme(native, ember, DarkThemeKey);
                 ApplyToTheme(native, ember, LightThemeKey);
                 ApplyToTextStyles(native, ember);
@@ -114,6 +125,21 @@ internal static class EmberThemeResources
     }
 
     /// <summary>
+    /// Writes a colour theme over the tokens while the app runs. The app's own brushes follow at once; call
+    /// <see cref="ApplyAccent"/> after it, for the accent and for the WinUI brushes that still take a change.
+    /// </summary>
+    public static void ApplyColourTheme(Application application, ColourThemeOption colourTheme)
+    {
+        if (FindEmberDictionary(application.Resources) is { } ember) ApplyColourTheme(ember, colourTheme);
+    }
+
+    private static void ApplyColourTheme(ResourceDictionary ember, ColourThemeOption colourTheme)
+    {
+        if (GetThemeDictionary(ember, DarkThemeKey) is { } dark) ApplyTokens(dark, colourTheme, isDarkTheme: true);
+        if (GetThemeDictionary(ember, LightThemeKey) is { } light) ApplyTokens(light, colourTheme, isDarkTheme: false);
+    }
+
+    /// <summary>
     /// Writes an accent palette for each theme into the Ember accent tokens, the glow, the focused field edge, the menu
     /// hover colours, and the WinUI brushes mapped from them. Only colours change, never the brush objects, so open
     /// pages follow at once. High Contrast keeps its system colours.
@@ -121,7 +147,10 @@ internal static class EmberThemeResources
     /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c> first and Ember last.</param>
     /// <param name="dark">The palette made for the dark theme.</param>
     /// <param name="light">The palette made for the light theme.</param>
-    public static void ApplyAccent(Application application, AccentPalette dark, AccentPalette light)
+    /// <param name="colourTheme">The colour theme, which shapes the glow.</param>
+    /// <param name="accentMode">Where the accent came from, which decides whether a theme keeps a glow colour of its own.</param>
+    public static void ApplyAccent(
+        Application application, AccentPalette dark, AccentPalette light, ColourThemeOption colourTheme, AccentOption accentMode)
     {
         ResourceDictionary appResources = application.Resources;
         if (FindEmberDictionary(appResources) is not { } ember) return;
@@ -137,9 +166,14 @@ internal static class EmberThemeResources
 
             // Progress sits on the ink track in both themes, so it takes the accent made for the dark page.
             SetColour(theme, "EmberProgressOnArtBrush", dark.Accent);
-            RecolourGlow(theme, palette.Accent);
+            bool isDarkTheme = themeKey == DarkThemeKey;
+            ApplyGlow(theme, colourTheme, ColourThemes.GetGlowColour(colourTheme, accentMode, palette.Accent, isDarkTheme), isDarkTheme);
             RecolourFieldFocus(theme, palette.Accent);
             RecolourMenus(theme, palette.Accent);
+            foreach ((string key, bool isPressed) in SystemAccentKeys)
+            {
+                ReplaceColour(theme, key, isPressed && isDarkTheme ? palette.Pressed : palette.Accent);
+            }
         }
 
         // WinUI's brushes come last, so one that refuses a change cannot stop Ember's own tokens in the other theme.
@@ -169,8 +203,9 @@ internal static class EmberThemeResources
     }
 
     /// <summary>
-    /// Mixes the accent into the menu's surface for menu items under the pointer and pressed. WinUI's own hover brush
-    /// is the surface hover colour, which matches the menu's surface, and other controls share it, so it stays.
+    /// Mixes the accent into the menu's surface for menu items, and rows of any list that opens over the page,
+    /// under the pointer and pressed. WinUI's own hover brush is the surface hover colour, which matches the menu's
+    /// surface, and other controls share it, so it stays.
     /// </summary>
     [DynamicWindowsRuntimeCast(typeof(SolidColorBrush))]
     private static void RecolourMenus(ResourceDictionary theme, Color accent)
@@ -182,35 +217,67 @@ internal static class EmberThemeResources
     }
 
     /// <summary>
-    /// Writes the Ultra dark colours over the dark tokens, and turns the page gradient and the hero's scrims black.
+    /// Writes a colour theme over one theme dictionary: every token, the page gradient, and the scrims that fade ink.
     /// Tiles need nothing more: their 1 px hairline is the subtle stroke, and they cast no shadow.
     /// </summary>
     [DynamicWindowsRuntimeCast(typeof(SolidColorBrush))]
     [DynamicWindowsRuntimeCast(typeof(GradientBrush))]
-    private static void ApplyUltraDark(ResourceDictionary theme)
+    private static void ApplyTokens(ResourceDictionary theme, ColourThemeOption colourTheme, bool isDarkTheme)
     {
-        foreach ((string key, Color colour) in UltraDarkTokens.Colours)
+        IReadOnlyDictionary<string, Color> tokens = ColourThemes.GetTokens(colourTheme, isDarkTheme, isDarkTheme && IsUltraDark);
+        foreach ((string key, Color colour) in tokens)
         {
-            SetColour(theme, key, colour);
+            if (key.EndsWith("Brush", StringComparison.Ordinal)) SetColour(theme, key, colour);
+            else ReplaceColour(theme, key, colour);
         }
 
-        foreach (string key in UltraDarkTokens.BlackBrushes)
+        if (theme.TryGetValue("EmberPageGradientBrush", out object? page) && page is GradientBrush { GradientStops.Count: 2 } pageGradient)
+        {
+            pageGradient.GradientStops[0].Color = tokens["EmberPageTopBrush"];
+            pageGradient.GradientStops[1].Color = tokens["EmberPageBrush"];
+        }
+
+        Color ink = IsUltraDark ? Colors.Black : ColourThemes.Get(colourTheme).Dark.Page;
+        foreach (string key in ColourThemes.InkBrushes)
         {
             if (!theme.TryGetValue(key, out object? value)) continue;
 
             if (value is SolidColorBrush solid)
             {
-                solid.Color = Color.FromArgb(solid.Color.A, 0, 0, 0);
+                solid.Color = WithAlpha(ink, solid.Color.A);
             }
             else if (value is GradientBrush gradient)
             {
                 foreach (GradientStop stop in gradient.GradientStops)
                 {
-                    stop.Color = Color.FromArgb(stop.Color.A, 0, 0, 0);
+                    stop.Color = WithAlpha(ink, stop.Color.A);
                 }
             }
         }
+
+        foreach (string key in ColourThemes.InkColours)
+        {
+            if (theme.TryGetValue(key, out object? value) && value is Color colour) ReplaceColour(theme, key, WithAlpha(ink, colour.A));
+        }
     }
+
+    /// <summary>
+    /// Replaces a colour resource. Unlike a brush it cannot change in place, so only what looks it up afterwards sees it.
+    /// </summary>
+    private static void ReplaceColour(ResourceDictionary theme, string key, Color colour)
+    {
+        try
+        {
+            theme[key] = colour;
+        }
+        catch (Exception e)
+        {
+            // The old colour is a better outcome than losing every token after this one.
+            Debug.WriteLine($"Could not replace {key}: {e}");
+        }
+    }
+
+    private static Color WithAlpha(Color colour, byte alpha) => Color.FromArgb(alpha, colour.R, colour.G, colour.B);
 
     [DynamicWindowsRuntimeCast(typeof(SolidColorBrush))]
     private static void SetColour(ResourceDictionary theme, string key, Color colour)
@@ -221,24 +288,36 @@ internal static class EmberThemeResources
         }
     }
 
-    /// <summary>Gives each glow stop the accent's colour, keeping its opacity.</summary>
-    [DynamicWindowsRuntimeCast(typeof(RadialGradientBrush))]
-    private static void RecolourGlow(ResourceDictionary theme, Color accent)
+    /// <summary>
+    /// Shapes and colours the glow. A theme with a single patch leaves the second brush clear.
+    /// </summary>
+    private static void ApplyGlow(ResourceDictionary theme, ColourThemeOption colourTheme, Color colour, bool isDarkTheme)
     {
-        if (!theme.TryGetValue("EmberGlowBrush", out object? value) || value is not RadialGradientBrush glow) return;
+        IReadOnlyList<GlowPatch> patches = ColourThemes.Get(colourTheme).Glow;
+        SetGlow(theme, "EmberGlowBrush", patches[0], colour, isDarkTheme);
+        SetGlow(theme, "EmberGlowSecondBrush", patches.Count > 1 ? patches[1] : null, colour, isDarkTheme);
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(RadialGradientBrush))]
+    private static void SetGlow(ResourceDictionary theme, string key, GlowPatch? patch, Color colour, bool isDarkTheme)
+    {
+        if (!theme.TryGetValue(key, out object? value) || value is not RadialGradientBrush { GradientStops.Count: 2 } glow) return;
+
+        double opacity = patch is null ? 0 : isDarkTheme ? patch.DarkOpacity : patch.LightOpacity;
+        if (patch is not null)
+        {
+            Point centre = new(patch.CenterX, patch.CenterY);
+            glow.Center = centre;
+            glow.GradientOrigin = centre;
+            glow.RadiusX = patch.RadiusX;
+            glow.RadiusY = patch.RadiusY;
+        }
 
         // WinUI's radial brush redraws when its list of stops changes, not when a stop's colour does, so each stop is
         // replaced. The brush itself stays, so the window background keeps it.
         IList<GradientStop> stops = glow.GradientStops;
-        for (int i = 0; i < stops.Count; i++)
-        {
-            GradientStop stop = stops[i];
-            stops[i] = new GradientStop
-            {
-                Offset = stop.Offset,
-                Color = Color.FromArgb(stop.Color.A, accent.R, accent.G, accent.B),
-            };
-        }
+        stops[0] = new GradientStop { Offset = 0, Color = WithAlpha(colour, (byte)Math.Round(opacity * 255)) };
+        stops[1] = new GradientStop { Offset = patch?.EndStop ?? 1, Color = WithAlpha(colour, 0) };
     }
 
     /// <summary>

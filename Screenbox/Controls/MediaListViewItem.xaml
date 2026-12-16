@@ -21,7 +21,7 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
-        <animations:AnimatedPlayingVisualSource x:Key="AnimatedPlayingVisualSource" Color_FFFFFF="{ThemeResource AccentFillColorCustomBrush}" />
+        <animations:AnimatedPlayingVisualSource x:Key="AnimatedPlayingVisualSource" Color_FFFFFF="{Binding Color, Source={ThemeResource EmberAccentBrush}}" />
     </UserControl.Resources>
 
     <Grid XYFocusKeyboardNavigation="Enabled">

@@ -175,7 +175,7 @@ public sealed partial class CommonGridViewItem : UserControl
     public CommonGridViewItem()
     {
         this.InitializeComponent();
-        CornerRadius = new CornerRadius(6);
+        CornerRadius = AppearanceResources.TileCornerRadius;
         SizeChanged += OnSizeChanged;
     }
 
@@ -216,6 +216,14 @@ public sealed partial class CommonGridViewItem : UserControl
         PlayButton.IsTabStop = false;
     }
 
+    /// <summary>Redraws the tile with another corner radius, for the same preview. Tiles in the library take theirs once.</summary>
+    internal void SetPreviewCorners(double radius)
+    {
+        CornerRadius = new CornerRadius(radius);
+        Bindings.Update();
+        UpdateArtClip(new Size(ArtClip.ActualWidth, ArtClip.ActualHeight));
+    }
+
     /// <summary>An episode's title stays on one line beside its number, with the full title in the tile's name.</summary>
     private int GetTitleMaxLines(string episodeNumber) => string.IsNullOrEmpty(episodeNumber) ? 2 : 1;
 
@@ -229,8 +237,9 @@ public sealed partial class CommonGridViewItem : UserControl
 
     private CornerRadius GetInnerRingCornerRadius(CornerRadius artRadius) => Grow(artRadius, InnerRingOffset);
 
+    /// <summary>A square tile keeps square rings.</summary>
     private static CornerRadius Grow(CornerRadius radius, double by) =>
-        new(radius.TopLeft + by, radius.TopRight + by, radius.BottomRight + by, radius.BottomLeft + by);
+        radius.TopLeft == 0 ? radius : new(radius.TopLeft + by, radius.TopRight + by, radius.BottomRight + by, radius.BottomLeft + by);
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {

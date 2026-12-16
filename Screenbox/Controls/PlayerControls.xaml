@@ -834,7 +834,7 @@
         <!--#endregion-->
 
         <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="AdaptiveControlStates">
+            <VisualStateGroup x:Name="AdaptiveControlStates" CurrentStateChanged="AdaptiveControlStates_OnCurrentStateChanged">
                 <VisualState x:Name="AdaptiveHidden">
                     <VisualState.StateTriggers>
                         <ui:ControlSizeTrigger
@@ -856,7 +856,7 @@
                         <Setter Target="CompactOverlayMenuItem.Visibility" Value="Visible" />
                         <Setter Target="CompactOverlayMenuItemKeyboardAccelerator.IsEnabled" Value="True" />
                     </VisualState.Setters>
-                    <Storyboard>
+                    <Storyboard x:Name="AdaptiveHiddenEntrance">
                         <RepositionThemeAnimation FromHorizontalOffset="-100" TargetName="ShuffleButton" />
                         <RepositionThemeAnimation FromHorizontalOffset="-100" TargetName="RepeatButton" />
                         <RepositionThemeAnimation FromHorizontalOffset="-100" TargetName="VolumeButton" />

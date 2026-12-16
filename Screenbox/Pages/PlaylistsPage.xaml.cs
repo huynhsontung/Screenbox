@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Screenbox.Commands;
 using Screenbox.Core.ViewModels;
 using Screenbox.Dialogs;
+using Screenbox.Helpers;
 using Screenbox.Strings;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -27,6 +28,7 @@ public sealed partial class PlaylistsPage : Page
     public PlaylistsPage()
     {
         this.InitializeComponent();
+        MotionHelper.GateImplicitAnimations(SelectionBar);
         DataContext = Ioc.Default.GetRequiredService<PlaylistsPageViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
 

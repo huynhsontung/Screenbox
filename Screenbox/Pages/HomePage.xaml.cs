@@ -48,6 +48,7 @@ public sealed partial class HomePage : Page
     public HomePage()
     {
         this.InitializeComponent();
+        MotionHelper.GateImplicitAnimations(SelectionBar);
         DataContext = Ioc.Default.GetRequiredService<HomePageViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         _selectionCommand = new SelectDeselectAllCommand();

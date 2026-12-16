@@ -36,6 +36,10 @@ public sealed partial class PlayerPage : Page
 
     internal SkipOpeningViewModel SkipOpeningViewModel { get; } = Ioc.Default.GetRequiredService<SkipOpeningViewModel>();
 
+    /// <summary>The dark ring's corners, 1 px rounder than the button inside it. A square button keeps a square ring.</summary>
+    private CornerRadius SkipOpeningRingCornerRadius =>
+        new(AppearanceResources.TallControlRadius == 0 ? 0 : AppearanceResources.TallControlRadius + 1);
+
     private static readonly bool _isArabicLanguage = CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "ar";
 
     private readonly DispatcherQueueTimer _delayFlyoutOpenTimer;
@@ -55,6 +59,14 @@ public sealed partial class PlayerPage : Page
         ViewModel.PropertyChanged += ViewModelOnPropertyChanged;
         AlbumArtImage.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, AlbumArtImageOnSourceChanged);
         LayoutRoot.ActualThemeChanged += OnActualThemeChanged;
+
+        if (!MotionHelper.IsMotionAllowed) LayoutRoot.Transitions.Clear();
+        MotionHelper.GateImplicitAnimations(StatusMessage);
+        MotionHelper.GateImplicitAnimations(StatusBadgeBorder);
+        MotionHelper.FollowMotion(this, () =>
+        {
+            if (!MotionHelper.IsMotionAllowed) BackgroundArtAnimation.Stop();
+        });
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -118,12 +130,10 @@ public sealed partial class PlayerPage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (LayoutRoot.Transitions.Count != 0) return;
-        PaneThemeTransition transition = new()
+        if (MotionHelper.IsMotionAllowed)
         {
-            Edge = EdgeTransitionLocation.Bottom
-        };
-
-        LayoutRoot.Transitions.Add(transition);
+            LayoutRoot.Transitions.Add(new PaneThemeTransition { Edge = EdgeTransitionLocation.Bottom });
+        }
 
         if (ViewModel.PlayerVisibility == PlayerVisibilityState.Visible)
         {
@@ -188,6 +198,7 @@ public sealed partial class PlayerPage : Page
 
     private void ViewModelOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        bool animate = MotionHelper.IsMotionAllowed;
         switch (e.PropertyName)
         {
             case nameof(PlayerPageViewModel.ControlsHidden):
@@ -205,15 +216,16 @@ public sealed partial class PlayerPage : Page
                 switch (ViewModel.ViewMode)
                 {
                     case WindowViewMode.Default:
-                        VisualStateManager.GoToState(this, "Normal", true);
+                        VisualStateManager.GoToState(this, "Normal", animate);
                         break;
                     case WindowViewMode.Compact:
                         ViewModel.PlayerVisibility = PlayerVisibilityState.Visible;
-                        VisualStateManager.GoToState(this, "CompactOverlay", true);
+                        VisualStateManager.GoToState(this, "CompactOverlay", animate);
+                        MotionHelper.SkipIfStill(CompactOverlayEntrance);
                         break;
                     case WindowViewMode.FullScreen:
                         ViewModel.PlayerVisibility = PlayerVisibilityState.Visible;
-                        VisualStateManager.GoToState(this, "Fullscreen", true);
+                        VisualStateManager.GoToState(this, "Fullscreen", animate);
                         break;
                     default:
                         throw new ArgumentOutOfRangeException();
@@ -230,15 +242,16 @@ public sealed partial class PlayerPage : Page
                 switch (ViewModel.PlayerVisibility)
                 {
                     case PlayerVisibilityState.Visible:
-                        VisualStateManager.GoToState(this, "NoPreview", true);
-                        VisualStateManager.GoToState(this, "Normal", true);
+                        VisualStateManager.GoToState(this, "NoPreview", MotionHelper.IsMotionAllowed);
+                        VisualStateManager.GoToState(this, "Normal", animate);
                         PlayerTitleBar.RefreshDragRegion();
                         break;
                     case PlayerVisibilityState.Minimal:
-                        VisualStateManager.GoToState(this, "MiniPlayer", true);
+                        VisualStateManager.GoToState(this, "MiniPlayer", animate);
                         break;
                     case PlayerVisibilityState.Hidden:
-                        VisualStateManager.GoToState(this, "Hidden", true);
+                        VisualStateManager.GoToState(this, "Hidden", animate);
+                        MotionHelper.SkipIfStill(HiddenFade);
                         break;
                     default:
                         throw new ArgumentOutOfRangeException();
@@ -360,11 +373,11 @@ public sealed partial class PlayerPage : Page
     {
         if (ViewModel.PlayerVisibility == PlayerVisibilityState.Visible || ViewModel.ViewMode == WindowViewMode.Compact)
         {
-            VisualStateManager.GoToState(this, "NoPreview", true);
+            VisualStateManager.GoToState(this, "NoPreview", MotionHelper.IsMotionAllowed);
         }
         else
         {
-            VisualStateManager.GoToState(this, ViewModel.AudioOnly ? "AudioPreview" : "VideoPreview", true);
+            VisualStateManager.GoToState(this, ViewModel.AudioOnly ? "AudioPreview" : "VideoPreview", MotionHelper.IsMotionAllowed);
         }
     }
 

@@ -1,9 +1,11 @@
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Core.Enums;
 using Screenbox.Core.ViewModels;
+using Screenbox.Helpers;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -30,6 +32,8 @@ public sealed partial class MediaListViewItem : UserControl, INotifyPropertyChan
 
     public bool IsIconVisible { get; set; }
 
+    private const double StillIndicatorProgress = 0.5;
+
     private bool _firstPlay = true;
 
     private CommonViewModel Common { get; }
@@ -55,6 +59,7 @@ public sealed partial class MediaListViewItem : UserControl, INotifyPropertyChan
         this.InitializeComponent();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         PlayingStates.CurrentStateChanged += PlayingStatesOnCurrentStateChanged;
+        MotionHelper.FollowMotion(this, OnMotionChanged);
     }
 
     private GridLength BoolToGridLength(bool visibility) =>
@@ -75,8 +80,35 @@ public sealed partial class MediaListViewItem : UserControl, INotifyPropertyChan
         bool isPlaying = e.NewState?.Name == nameof(Playing);
         if (_firstPlay && isPlaying)
         {
-            _firstPlay = false;
-            await PlayingIndicator.PlayAsync(0, 1, true);
+            await StartPlayingIndicatorAsync();
         }
+    }
+
+    private async Task StartPlayingIndicatorAsync()
+    {
+        if (!MotionHelper.IsMotionAllowed)
+        {
+            // Part-way through the loop, where the bars stand at different heights and still read as playing.
+            PlayingIndicator.SetProgress(StillIndicatorProgress);
+            return;
+        }
+
+        _firstPlay = false;
+        await PlayingIndicator.PlayAsync(0, 1, true);
+    }
+
+    private async void OnMotionChanged()
+    {
+        if (PlayingStates.CurrentState?.Name != nameof(Playing)) return;
+
+        if (MotionHelper.IsMotionAllowed)
+        {
+            if (_firstPlay) await StartPlayingIndicatorAsync();
+            return;
+        }
+
+        PlayingIndicator.Stop();
+        PlayingIndicator.SetProgress(StillIndicatorProgress);
+        _firstPlay = true;
     }
 }
