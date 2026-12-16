@@ -7,16 +7,18 @@ namespace Screenbox.Core.Services;
 
 /// <summary>
 /// Manages the application's SQLite database.
-/// Most tables are a quick cache layer that can be rebuilt by rescanning the libraries, but
-/// <c>playlists</c>, <c>playlist_items</c> and <c>folder_metadata</c> hold durable, user-authored
-/// data that cannot be reconstructed. Schema changes migrate those tables rather than dropping
-/// them; whole-file recovery from a corrupt database still loses them.
+/// Cache tables (<c>library_folders</c>, <c>media_records</c>, <c>playback_progress</c>, <c>folder_scrape_cache</c> and
+/// <c>recent_entries</c>) are rebuildable. <c>playlists</c>, <c>playlist_items</c>, <c>folder_metadata</c> and the other
+/// durable tables hold user data that cannot be reconstructed, so schema changes migrate them rather than dropping them.
+/// Recovery from a corrupt file salvages only the playlists; the damaged file is kept as <c>screenbox.db.corrupt</c>.
 /// </summary>
 public interface IDatabaseService
 {
     /// <summary>
-    /// Initializes the database, creating it if necessary and applying the schema.
-    /// If corruption is detected, the database file is deleted and recreated from scratch.
+    /// Initializes the database, creating it if necessary, rebuilding cache tables on schema drift,
+    /// and running non-destructive migrations for durable playlist tables.
+    /// If database corruption is detected, attempts to salvage playlists, quarantines the corrupt file,
+    /// and recreates the database.
     /// </summary>
     Task InitializeAsync();
 
@@ -82,6 +84,12 @@ public interface IDatabaseService
     Task SetFolderCustomTitleAsync(string path, string? customTitle);
 
     /// <summary>
+    /// Sets the match the user chose for a folder ("provider:id"), or clears it when <paramref name="pin"/> is null,
+    /// without touching any other column.
+    /// </summary>
+    Task SetFolderProviderPinAsync(string path, string? pin);
+
+    /// <summary>
     /// Clears a folder's poster, but only when that poster is currently the user's own
     /// (<see cref="PosterSource.Manual"/>), and returns the file name that was cleared so the caller
     /// can delete it. Returns null, and changes nothing, when the folder has no row or its poster
@@ -129,4 +137,18 @@ public interface IDatabaseService
 
     /// <summary>Returns aggregate media statistics for a library folder.</summary>
     Task<FolderStats> GetFolderStatsAsync(string folderPath);
+    /// <summary>Loads recent entries ordered by <c>last_played</c> descending, up to <paramref name="maxEntries"/>.</summary>
+    Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100);
+
+    /// <summary>
+    /// Upserts a recent entry, optionally removing <paramref name="replaceEntryId"/>,
+    /// and pruning entries beyond <paramref name="maxEntries"/>.
+    /// </summary>
+    Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100);
+
+    /// <summary>Deletes a single recent entry.</summary>
+    Task DeleteRecentEntryAsync(string id);
+
+    /// <summary>Clears all recent entries.</summary>
+    Task ClearRecentEntriesAsync();
 }

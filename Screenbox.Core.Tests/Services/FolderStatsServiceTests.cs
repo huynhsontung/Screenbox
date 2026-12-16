@@ -146,6 +146,7 @@ public sealed class FolderStatsServiceTests
         public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => throw new NotSupportedException();
         public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => throw new NotSupportedException();
         public Task SetFolderCustomTitleAsync(string path, string? customTitle) => throw new NotSupportedException();
+        public Task SetFolderProviderPinAsync(string path, string? pin) => throw new NotSupportedException();
         public Task<string?> ClearManualFolderPosterAsync(string path) => throw new NotSupportedException();
         public Task DeleteFolderMetadataAsync(string path) => throw new NotSupportedException();
         public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => throw new NotSupportedException();
@@ -155,6 +156,10 @@ public sealed class FolderStatsServiceTests
         public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw new NotSupportedException();
         public Task<List<WatchStateDto>> ListWatchStateAsync() => throw new NotSupportedException();
         public Task DeleteWatchStateAsync(string location) => throw new NotSupportedException();
+        public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw new NotSupportedException();
+        public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotSupportedException();
+        public Task DeleteRecentEntryAsync(string id) => throw new NotSupportedException();
+        public Task ClearRecentEntriesAsync() => throw new NotSupportedException();
 
         public Task<FolderStats> GetFolderStatsAsync(string folderPath) =>
             throw new InvalidOperationException("Simulated database failure.");
@@ -185,6 +190,7 @@ public sealed class FolderStatsServiceTests
         public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => throw new NotSupportedException();
         public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => throw new NotSupportedException();
         public Task SetFolderCustomTitleAsync(string path, string? customTitle) => throw new NotSupportedException();
+        public Task SetFolderProviderPinAsync(string path, string? pin) => throw new NotSupportedException();
         public Task<string?> ClearManualFolderPosterAsync(string path) => throw new NotSupportedException();
         public Task DeleteFolderMetadataAsync(string path) => throw new NotSupportedException();
         public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => throw new NotSupportedException();
@@ -194,6 +200,10 @@ public sealed class FolderStatsServiceTests
         public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw new NotSupportedException();
         public Task<List<WatchStateDto>> ListWatchStateAsync() => throw new NotSupportedException();
         public Task DeleteWatchStateAsync(string location) => throw new NotSupportedException();
+        public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw new NotSupportedException();
+        public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotSupportedException();
+        public Task DeleteRecentEntryAsync(string id) => throw new NotSupportedException();
+        public Task ClearRecentEntriesAsync() => throw new NotSupportedException();
 
         public Task<FolderStats> GetFolderStatsAsync(string folderPath)
         {

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -30,10 +31,9 @@ internal sealed partial class OpenWithCommand : IRelayCommand<MediaViewModel>
     }
 
     /// <inheritdoc/>
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     public bool CanExecute(MediaViewModel? parameter)
     {
-        return parameter?.Source is StorageFile
+        return parameter?.Source is IFileMediaSource
             || (parameter?.IsFromLibrary == true
             && _asyncCommand.CanExecute(parameter));
     }
@@ -66,21 +66,20 @@ internal sealed partial class OpenWithCommand : IRelayCommand<MediaViewModel>
         CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     private async Task OpenWithAsync(MediaViewModel? parameter)
     {
         if (parameter == null)
             return;
 
-        if (parameter.Source is not StorageFile file)
+        StorageFile? file = null;
+        if (parameter.Source is IFileMediaSource fileSource)
         {
             var filesService = Ioc.Default.GetRequiredService<IFilesService>();
-            await parameter.LoadDetailsAsync(filesService);
-            if (parameter.Source is not StorageFile loadedFile)
-                return;
-
-            file = loadedFile;
+            file = await filesService.ResolveFileAsync(fileSource);
         }
+
+        if (file == null)
+            return;
 
         try
         {
@@ -97,7 +96,7 @@ internal sealed partial class OpenWithCommand : IRelayCommand<MediaViewModel>
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to open '{Path}' with an external application.", file.Path);
+            _logger.LogError(ex, "Failed to open file of type '{FileType}' with an external application.", file.FileType);
         }
     }
 }

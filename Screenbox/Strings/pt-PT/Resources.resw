@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Género desconhecido</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>Todos os géneros</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Adicionar pasta</value>
   </data>
@@ -559,6 +562,10 @@
     <value>Resultados de vídeo para "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Resultados de listas de reprodução para "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
   <data name="AlbumsCount_None" xml:space="preserve">
     <value>Sem álbuns</value>
     <comment>#Format[Plural Int]</comment>
@@ -779,7 +786,7 @@
     <value>Modo avançado</value>
   </data>
   <data name="SettingsAdvancedModeDescription" xml:space="preserve">
-    <value>O modo avançado permite personalizar o comportamento do LibVLC utilizando argumentos da linha de comandos.</value>
+    <value>O modo avançado permite personalizar o comportamento do LibVLC utilizando argumentos da linha de comandos</value>
   </data>
   <data name="SettingsGlobalArgumentsHeader" xml:space="preserve">
     <value>Argumentos universais</value>
@@ -872,6 +879,10 @@
     <value>Opção de ordenação {0} selecionada</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filtrar por género {0} selecionado</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Artista</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Adicionar todos os ficheiros na pasta à fila</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Utilizar definição do sistema</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Escuro</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Claro</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Selecionar o tema da aplicação a apresentar</value>
@@ -1054,6 +1056,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>Aumentar a velocidade</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Faixa seguinte</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Faixa anterior</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Capítulo seguinte</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Capítulo anterior</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Adicionar à lista de reprodução</value>
@@ -1160,8 +1174,31 @@
     <value>Alterar</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>Proporção: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Opções de áudio</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Opções de legenda</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Reduzir {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Aumentar {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Utilizar definição do sistema</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Claro</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Escuro</value>
   </data>
 </root>
 

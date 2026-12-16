@@ -1,5 +1,9 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Screenbox.Core.Helpers;
+using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Windows.Media;
 
@@ -16,17 +20,33 @@ namespace Screenbox.Core.Contexts;
 /// </remarks>
 public sealed partial class PlayQueueContext : ObservableObject
 {
+    private readonly BulkObservableCollection<QueueItemViewModel> _items = new();
+
     /// <summary>
-    /// The ordered list of media items in the current play queue.
+    /// The ordered list of queue items in the current play queue.
     /// Created once and mutated in-place by <see cref="Coordinators.PlayQueueCoordinator"/>.
     /// </summary>
-    public ObservableCollection<MediaViewModel> Items { get; } = new();
+    public ObservableCollection<QueueItemViewModel> Items => _items;
 
-    /// <summary>The media item currently playing or selected for playback.</summary>
-    [ObservableProperty] public partial MediaViewModel? CurrentItem { get; set; }
+    /// <summary>
+    /// Replaces all items in <see cref="Items"/> with a single reset notification.
+    /// </summary>
+    internal void ReplaceItems(IEnumerable<QueueItemViewModel> items) => _items.ReplaceAll(items);
+
+    /// <summary>The queue item currently playing or selected for playback.</summary>
+    [ObservableProperty] public partial QueueItemViewModel? CurrentItem { get; set; }
 
     /// <summary>The zero-based index of <see cref="CurrentItem"/> within <see cref="Items"/>, or -1 when nothing is active.</summary>
     [ObservableProperty] public partial int CurrentIndex { get; set; } = -1;
+
+    /// <summary>The identifier of the currently active play queue session, or <see cref="Guid.Empty"/> when cleared.</summary>
+    [ObservableProperty] public partial Guid ActiveSessionId { get; set; }
+
+    /// <summary>The origin metadata of the currently active play queue session.</summary>
+    [ObservableProperty] public partial QueueOrigin? ActiveOrigin { get; set; }
+
+    /// <summary>Whether the active item in the play queue is currently playing.</summary>
+    [ObservableProperty] public partial bool IsPlaying { get; set; }
 
     /// <summary>
     /// Whether shuffle mode is active.

@@ -1,5 +1,12 @@
+using System;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.WinUI;
+using Screenbox.Core.Messages;
 using Screenbox.Core.ViewModels;
+using Screenbox.Dialogs;
+using Windows.System;
 using Windows.UI.Input;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -9,7 +16,9 @@ using Windows.UI.Xaml.Input;
 
 namespace Screenbox.Controls;
 
-public sealed partial class PlayerElement : UserControl
+public sealed partial class PlayerElement : UserControl,
+    IRecipient<LoginDialogRequestMessage>,
+    IRecipient<QuestionDialogRequestMessage>
 {
     public static readonly DependencyProperty ButtonMarginProperty = DependencyProperty.Register(
         nameof(ButtonMargin),
@@ -23,8 +32,10 @@ public sealed partial class PlayerElement : UserControl
         set => SetValue(ButtonMarginProperty, value);
     }
 
+    private readonly DispatcherQueue _dispatcherQueue;
     private readonly GestureRecognizer _gestureRecognizer;
     private bool _shouldSuppressNextClick;
+    private uint? _trackedPointerId;
 
     public event RoutedEventHandler? Click;
 
@@ -33,6 +44,7 @@ public sealed partial class PlayerElement : UserControl
     public PlayerElement()
     {
         this.InitializeComponent();
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<PlayerElementViewModel>();
 
         _gestureRecognizer = new GestureRecognizer
@@ -41,10 +53,15 @@ public sealed partial class PlayerElement : UserControl
         };
 
         _gestureRecognizer.Holding += GestureRecognizer_OnHolding;
+
+        WeakReferenceMessenger.Default.Register<LoginDialogRequestMessage>(this);
+        WeakReferenceMessenger.Default.Register<QuestionDialogRequestMessage>(this);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+
         if (_gestureRecognizer is not null)
         {
             _gestureRecognizer.CompleteGesture();
@@ -85,35 +102,69 @@ public sealed partial class PlayerElement : UserControl
 
     private void VideoViewButton_OnPointerCanceled(object sender, PointerRoutedEventArgs e)
     {
-        _gestureRecognizer.CompleteGesture();
+        CompleteGestureRecognizerGesture();
         VideoViewButton.ReleasePointerCapture(e.Pointer);
         e.Handled = IsEnabled;
     }
 
     private void VideoViewButton_OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!IsEnabled || ViewModel.IsHolding) return;
+        if (!IsEnabled || ViewModel.IsHolding || _trackedPointerId != e.Pointer.PointerId || !_gestureRecognizer.IsActive)
+            return;
 
-        _gestureRecognizer.ProcessMoveEvents(e.GetIntermediatePoints(this));
+        try
+        {
+            _gestureRecognizer.ProcessMoveEvents(e.GetIntermediatePoints(this));
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            CompleteGestureRecognizerGesture();
+        }
     }
 
     private void VideoViewButton_OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!IsEnabled) return;
 
-        // If the gesture recognizer is already active, complete the current gesture before processing the new down event.
-        // If we don't do this, the gesture recognizer will throw an exception.
         if (_gestureRecognizer.IsActive)
-            _gestureRecognizer.CompleteGesture();
+            CompleteGestureRecognizerGesture();
 
-        _gestureRecognizer.ProcessDownEvent(e.GetCurrentPoint(this));
+        try
+        {
+            _gestureRecognizer.ProcessDownEvent(e.GetCurrentPoint(this));
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            CompleteGestureRecognizerGesture();
+            return;
+        }
+
+        _trackedPointerId = e.Pointer.PointerId;
         VideoViewButton.CapturePointer(e.Pointer);
         e.Handled = true;
     }
 
     private void VideoViewButton_OnPointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        _gestureRecognizer.ProcessUpEvent(e.GetCurrentPoint(this));
+        // Skip if no down event was processed, and recover gracefully if the
+        // recognizer cannot process the event (e.g. non-chronological timestamps).
+        if (IsEnabled && _trackedPointerId == e.Pointer.PointerId && _gestureRecognizer.IsActive)
+        {
+            try
+            {
+                _gestureRecognizer.ProcessUpEvent(e.GetCurrentPoint(this));
+            }
+            catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.COMException)
+            {
+                CompleteGestureRecognizerGesture();
+            }
+        }
+
+        if (_trackedPointerId == e.Pointer.PointerId)
+        {
+            _trackedPointerId = null;
+        }
+
         VideoViewButton.ReleasePointerCapture(e.Pointer);
         e.Handled = IsEnabled;
     }
@@ -150,5 +201,60 @@ public sealed partial class PlayerElement : UserControl
             && args.HoldingState is HoldingState.Completed or HoldingState.Canceled)
             _shouldSuppressNextClick = true;
         ViewModel.ProcessHoldingGesture(args.HoldingState);
+    }
+
+    private void CompleteGestureRecognizerGesture()
+    {
+        _trackedPointerId = null;
+        _gestureRecognizer.CompleteGesture();
+    }
+
+    public void Receive(LoginDialogRequestMessage message)
+    {
+        message.Reply(_dispatcherQueue.EnqueueAsync(() =>
+            VlcLoginDialog.GetCredentialsAsync(
+                message.Title,
+                message.Text,
+                message.DefaultUsername,
+                message.AskStoreCredential,
+                message.CancellationToken)));
+    }
+
+    public void Receive(QuestionDialogRequestMessage message)
+    {
+        message.Reply(_dispatcherQueue.EnqueueAsync(() => ShowQuestionDialogAsync(message)));
+    }
+
+    /// <summary>
+    /// Gets the app's dialog style, which a dialog made in code does not pick up on its own.
+    /// </summary>
+    private static Style DialogStyle
+    {
+        [DynamicWindowsRuntimeCast(typeof(Style))]
+        get => (Style)Application.Current.Resources["EmberContentDialogStyle"];
+    }
+
+    private static async Task<QuestionDialogResult> ShowQuestionDialogAsync(QuestionDialogRequestMessage message)
+    {
+        message.CancellationToken.ThrowIfCancellationRequested();
+
+        ContentDialog questionDialog = new()
+        {
+            Style = DialogStyle,
+            Title = message.Title,
+            Content = message.Text,
+            CloseButtonText = message.CancelText,
+            PrimaryButtonText = message.PrimaryActionText,
+            SecondaryButtonText = message.SecondaryActionText,
+            DefaultButton = ContentDialogButton.None
+        };
+
+        ContentDialogResult result = await questionDialog.ShowAsync().AsTask(message.CancellationToken);
+        return result switch
+        {
+            ContentDialogResult.Primary => QuestionDialogResult.Primary,
+            ContentDialogResult.Secondary => QuestionDialogResult.Secondary,
+            _ => QuestionDialogResult.None
+        };
     }
 }

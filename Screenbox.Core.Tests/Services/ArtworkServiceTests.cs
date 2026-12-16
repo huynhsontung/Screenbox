@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
@@ -214,7 +215,7 @@ public sealed class ArtworkServiceTests
         // what this test exercises directly below, via TryWriteScrapedPosterRowAsync.
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("1", "Dan Da Dan", "synopsis", 2024, "https://example.com/scraped-poster.jpg")]);
-        var settings = new TestSettingsService { MetadataEnabled = true };
+        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), settings, db, new FakeArtworkService(),
             NullLogger<MetadataScrapeCoordinator>.Instance);

@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
-using Windows.Foundation.Metadata;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Search;
@@ -21,22 +24,26 @@ namespace Screenbox.Core.Services;
 /// </summary>
 public sealed class LibraryService : ILibraryService
 {
-    private bool SearchRemovableStorage => _settingsService.SearchRemovableStorage && SystemInformation.IsXbox;
+    private bool SearchRemovableStorage => _librarySettings.SearchRemovableStorage && SystemInformation.IsXbox;
 
     private static readonly string[] CustomPropertyKeys = { SystemProperties.Title };
-    private readonly ISettingsService _settingsService;
-    private readonly IFilesService _filesService;
+    private readonly LibrarySettingsContext _librarySettings;
+    private readonly ISourceMetadataService _sourceMetadataService;
     private readonly IDatabaseService _databaseService;
     private readonly IArtworkService _artworkService;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly ILogger<LibraryService> _logger;
 
-    public LibraryService(ISettingsService settingsService, IFilesService filesService,
-        IDatabaseService databaseService, IArtworkService artworkService,
-        MediaViewModelFactory mediaFactory, ILogger<LibraryService> logger)
+    public LibraryService(
+        LibrarySettingsContext librarySettings,
+        ISourceMetadataService sourceMetadataService,
+        IDatabaseService databaseService,
+        IArtworkService artworkService,
+        MediaViewModelFactory mediaFactory,
+        ILogger<LibraryService> logger)
     {
-        _settingsService = settingsService;
-        _filesService = filesService;
+        _librarySettings = librarySettings;
+        _sourceMetadataService = sourceMetadataService;
         _databaseService = databaseService;
         _artworkService = artworkService;
         _mediaFactory = mediaFactory;
@@ -46,7 +53,7 @@ public sealed class LibraryService : ILibraryService
     public StorageFileQueryResult CreateMusicLibraryQuery(bool useIndexer)
     {
         // Uses the same query options as the service's fetch logic. Centralized to avoid duplication.
-        QueryOptions queryOptions = new(CommonFileQuery.OrderByTitle, FilesHelpers.SupportedAudioFormats.ToArray())
+        QueryOptions queryOptions = new(CommonFileQuery.OrderByTitle, FilesHelpers.SupportedAudioFormats)
         {
             IndexerOption = useIndexer ? IndexerOption.UseIndexerWhenAvailable : IndexerOption.DoNotUseIndexer
         };
@@ -60,7 +67,7 @@ public sealed class LibraryService : ILibraryService
     public StorageFileQueryResult CreateVideosLibraryQuery(bool useIndexer)
     {
         // Uses the same query options as the service's fetch logic. Centralized to avoid duplication.
-        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedVideoFormats.ToArray())
+        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedVideoFormats)
         {
             IndexerOption = useIndexer ? IndexerOption.UseIndexerWhenAvailable : IndexerOption.DoNotUseIndexer
         };
@@ -162,8 +169,16 @@ public sealed class LibraryService : ILibraryService
 
             if (SearchRemovableStorage)
             {
-                var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-                if (accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+                var hasAccess = true;
+                if (SystemInformation.IsKnownFolderRequestAccessSupported)
+                {
+                    var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
+                    hasAccess = accessStatus == KnownFoldersAccessStatus.Allowed ||
+                                (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                                 accessStatus == KnownFoldersAccessStatus.AllowedPerAppFolder);
+                }
+
+                if (hasAccess)
                 {
                     libraryQuery = CreateRemovableStorageMusicQuery();
                     await BatchFetchMusicAsync(libraryQuery, songs, albumFactory, artistFactory, cancellationToken, progress);
@@ -180,6 +195,7 @@ public sealed class LibraryService : ILibraryService
                 artistFactory.AddSong(song);
                 song.Album = albumFactory.SongsToAlbums[song];
                 song.Artists = artistFactory.SongsToArtists[song].ToArray();
+                song.Album.UpdateProperties();
             }
         }
 
@@ -187,6 +203,7 @@ public sealed class LibraryService : ILibraryService
             songs,
             albumFactory.Albums,
             artistFactory.Artists,
+            ExtractGenres(songs),
             albumFactory.UnknownAlbum,
             artistFactory.UnknownArtist);
 
@@ -263,8 +280,16 @@ public sealed class LibraryService : ILibraryService
 
             if (SearchRemovableStorage)
             {
-                var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-                if (accessStatus is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+                var hasAccess = true;
+                if (SystemInformation.IsKnownFolderRequestAccessSupported)
+                {
+                    var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
+                    hasAccess = accessStatus == KnownFoldersAccessStatus.Allowed ||
+                                (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                                 accessStatus == KnownFoldersAccessStatus.AllowedPerAppFolder);
+                }
+
+                if (hasAccess)
                 {
                     libraryQuery = CreateRemovableStorageVideosQuery();
                     await BatchFetchVideosAsync(libraryQuery, videos, cancellationToken, progress);
@@ -356,7 +381,7 @@ public sealed class LibraryService : ILibraryService
         {
             try
             {
-                MediaViewModel media = _mediaFactory.GetOrCreate(new Uri(record.Path));
+                MediaViewModel media = _mediaFactory.GetOrCreate(record.Path);
                 media.IsFromLibrary = true;
                 if (!media.DetailsLoaded)
                 {
@@ -387,7 +412,7 @@ public sealed class LibraryService : ILibraryService
             }
             catch (Exception e)
             {
-                _logger.LogError(e, "Failed to create a music MediaViewModel for path '{Path}'.", record.Path);
+                _logger.LogError(e, "Failed to create a music MediaViewModel for file type '{FileType}'.", Path.GetExtension(record.Path));
             }
         }
 
@@ -405,7 +430,7 @@ public sealed class LibraryService : ILibraryService
         {
             try
             {
-                MediaViewModel media = _mediaFactory.GetOrCreate(new Uri(record.Path));
+                MediaViewModel media = _mediaFactory.GetOrCreate(record.Path);
                 media.IsFromLibrary = true;
                 if (!media.DetailsLoaded)
                 {
@@ -435,7 +460,7 @@ public sealed class LibraryService : ILibraryService
             }
             catch (Exception e)
             {
-                _logger.LogError(e, "Failed to create a video MediaViewModel for path '{Path}'.", record.Path);
+                _logger.LogError(e, "Failed to create a video MediaViewModel for file type '{FileType}'.", Path.GetExtension(record.Path));
             }
         }
 
@@ -526,11 +551,13 @@ public sealed class LibraryService : ILibraryService
                 cancellationToken.ThrowIfCancellationRequested();
                 MediaViewModel song = _mediaFactory.Create(file);
                 song.IsFromLibrary = true;
-                await song.LoadDetailsAsync(_filesService);
+                await song.LoadDetailsAsync(_sourceMetadataService, cancellationToken);
                 albumFactory.AddSong(song);
                 artistFactory.AddSong(song);
                 song.Album = albumFactory.SongsToAlbums[song];
                 song.Artists = artistFactory.SongsToArtists[song].ToArray();
+                song.Album.UpdateProperties();
+                (song.Source as IFileMediaSource)?.ReleaseStorageFile();
                 target.Add(song);
             }
 
@@ -562,7 +589,8 @@ public sealed class LibraryService : ILibraryService
                 cancellationToken.ThrowIfCancellationRequested();
                 MediaViewModel video = _mediaFactory.Create(file);
                 video.IsFromLibrary = true;
-                await video.LoadDetailsAsync(_filesService);
+                await video.LoadDetailsAsync(_sourceMetadataService, cancellationToken);
+                (video.Source as IFileMediaSource)?.ReleaseStorageFile();
                 target.Add(video);
             }
 
@@ -585,8 +613,18 @@ public sealed class LibraryService : ILibraryService
             new List<MediaViewModel>(songs),
             new Dictionary<string, AlbumViewModel>(albumFactory.Albums),
             new Dictionary<string, ArtistViewModel>(artistFactory.Artists),
+            ExtractGenres(songs),
             albumFactory.UnknownAlbum,
             artistFactory.UnknownArtist);
+    }
+
+    private static IReadOnlyList<string> ExtractGenres(IEnumerable<MediaViewModel> songs)
+    {
+        return songs
+            .SelectMany(s => GenreHelpers.SplitGenres(s.MediaInfo.MusicProperties.Genre))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(g => g, StringComparer.CurrentCulture)
+            .ToList();
     }
 
     private async Task<IReadOnlyList<StorageFile>> FetchFilesFromStorage(StorageFileQueryResult queryResult, uint fetchIndex, uint batchSize = 50)
@@ -609,10 +647,9 @@ public sealed class LibraryService : ILibraryService
         }
     }
 
-    private Task<bool> TryResolveLibraryChangeAsync(List<MediaViewModel> mediaList, StorageLibraryChangeReader changeReader)
+    private Task<bool> TryResolveLibraryChangeAsync(List<MediaViewModel> items, StorageLibraryChangeReader changeReader)
     {
-        if (ApiInformation.IsMethodPresent("Windows.Storage.StorageLibraryChangeReader",
-                "GetLastChangeId"))
+        if (SystemInformation.IsStorageLibraryLastChangeIdSupported)
         {
             var changeId = changeReader.GetLastChangeId();
             if (changeId == StorageLibraryLastChangeId.Unknown)
@@ -622,19 +659,19 @@ public sealed class LibraryService : ILibraryService
 
             if (changeId > 0)
             {
-                return TryResolveLibraryBatchChangeAsync(mediaList, changeReader);
+                return TryResolveLibraryBatchChangeAsync(items, changeReader);
             }
         }
         else
         {
-            return TryResolveLibraryBatchChangeAsync(mediaList, changeReader);
+            return TryResolveLibraryBatchChangeAsync(items, changeReader);
         }
 
         return Task.FromResult(true);
     }
 
     [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    private async Task<bool> TryResolveLibraryBatchChangeAsync(List<MediaViewModel> mediaList, StorageLibraryChangeReader changeReader)
+    private async Task<bool> TryResolveLibraryBatchChangeAsync(List<MediaViewModel> items, StorageLibraryChangeReader changeReader)
     {
         var changeBatch = await changeReader.ReadBatchAsync();
         foreach (StorageLibraryChange change in changeBatch)
@@ -651,24 +688,24 @@ public sealed class LibraryService : ILibraryService
                 case StorageLibraryChangeType.Created:
                 case StorageLibraryChangeType.MovedIntoLibrary:
                     file = (StorageFile)await change.GetStorageItemAsync();
-                    mediaList.Add(_mediaFactory.GetOrCreate(file));
+                    items.Add(_mediaFactory.GetOrCreate(file));
                     break;
 
                 case StorageLibraryChangeType.Deleted:
                 case StorageLibraryChangeType.MovedOutOfLibrary:
-                    existing = mediaList.Find(s =>
+                    existing = items.Find(s =>
                         s.Location.Equals(change.PreviousPath, StringComparison.OrdinalIgnoreCase));
                     if (existing != null)
                     {
                         DetachMediaRelationships(existing);
-                        mediaList.Remove(existing);
+                        items.Remove(existing);
                     }
 
                     break;
 
                 case StorageLibraryChangeType.MovedOrRenamed:
                     file = (StorageFile)await change.GetStorageItemAsync();
-                    existing = mediaList.Find(s =>
+                    existing = items.Find(s =>
                         s.Location.Equals(change.PreviousPath, StringComparison.OrdinalIgnoreCase));
 
                     var newMedia = _mediaFactory.GetOrCreate(file);
@@ -676,17 +713,17 @@ public sealed class LibraryService : ILibraryService
                     {
                         var existingInfo = existing.MediaInfo;
                         DetachMediaRelationships(existing);
-                        mediaList.Remove(existing);
+                        items.Remove(existing);
                         newMedia.MediaInfo = existingInfo;
                     }
 
-                    mediaList.Add(newMedia);
+                    items.Add(newMedia);
                     break;
 
                 case StorageLibraryChangeType.ContentsChanged:
                 case StorageLibraryChangeType.ContentsReplaced:
                     file = (StorageFile)await change.GetStorageItemAsync();
-                    existing = mediaList.Find(s =>
+                    existing = items.Find(s =>
                         s.Location.Equals(file.Path, StringComparison.OrdinalIgnoreCase));
                     existing?.UpdateSource(file);
                     break;
@@ -765,7 +802,7 @@ public sealed class LibraryService : ILibraryService
     {
         // Removable storage does not support any other default queries.
         // Other than Default and SortByName, all other queries return empty results.
-        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedAudioFormats.ToArray());
+        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedAudioFormats);
         queryOptions.SetPropertyPrefetch(
             PropertyPrefetchOptions.BasicProperties | PropertyPrefetchOptions.MusicProperties,
             CustomPropertyKeys);
@@ -776,10 +813,11 @@ public sealed class LibraryService : ILibraryService
     {
         // Removable storage does not support any other default queries.
         // Other than Default and SortByName, all other queries return empty results.
-        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedVideoFormats.ToArray());
+        QueryOptions queryOptions = new(CommonFileQuery.OrderByName, FilesHelpers.SupportedVideoFormats);
         queryOptions.SetPropertyPrefetch(
             PropertyPrefetchOptions.BasicProperties | PropertyPrefetchOptions.VideoProperties,
             CustomPropertyKeys);
         return KnownFolders.RemovableDevices.CreateFileQueryWithOptions(queryOptions);
     }
 }
+

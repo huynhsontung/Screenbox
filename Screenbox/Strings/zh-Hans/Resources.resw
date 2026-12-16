@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>未知流派</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>所有类型</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>添加文件夹</value>
   </data>
@@ -364,7 +367,7 @@
     <value>打开文件位置</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
-    <value>Open in File Explorer</value>
+    <value>在文件资源管理器中打开</value>
   </data>
   <data name="OpenWith" xml:space="preserve">
     <value>打开方式</value>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>关于 "{0}" 的视频搜索结果</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>{0}的播放列表搜索结果</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>按所选 {0} 选项排序</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>按已选类型 {0} 筛选</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>艺术家</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>将文件夹中的所有文件添加到队列</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>使用系统设置</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>深色</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>浅色</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>更改应用程序的整体配色方案</value>
@@ -1054,6 +1056,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>加速</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>下一首</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>上一首</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>下一章</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>上一章</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>添加到播放列表</value>
@@ -1160,8 +1174,31 @@
     <value>更改</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>宽高比: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>音频选项</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>字幕选项</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>减少 {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>增加 {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>深色</value>
   </data>
 </root>
 

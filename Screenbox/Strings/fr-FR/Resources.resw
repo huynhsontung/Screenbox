@@ -149,11 +149,11 @@
     <value>Durée totale</value>
   </data>
   <data name="ChapterPluralized_One" xml:space="preserve">
-    <value>Chapter</value>
+    <value>Chapitre</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="ChapterPluralized_Other" xml:space="preserve">
-    <value>Chapters</value>
+    <value>Chapitres</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="ChapterName" xml:space="preserve">
@@ -317,6 +317,9 @@
   </data>
   <data name="UnknownGenre" xml:space="preserve">
     <value>Genre inconnu</value>
+  </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>All genres</value>
   </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Ajouter un dossier</value>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>Vidéos correspondant à "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Playlist results for "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>Option trier par {0} sélectionnée</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filter by {0} genre selected</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Artiste</value>
   </data>
@@ -944,15 +955,6 @@
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Ajouter tous les fichiers du dossier à la file d'attente</value>
   </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Utiliser le paramètre système</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Sombre</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Clair</value>
-  </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Modifier les couleurs de l'application</value>
   </data>
@@ -1014,19 +1016,19 @@
     <value>Dossier</value>
   </data>
   <data name="SettingsGestureTapHeader" xml:space="preserve">
-    <value>Tap</value>
+    <value>Appuyez sur</value>
   </data>
   <data name="SettingsGestureSwipeUpHeader" xml:space="preserve">
-    <value>Swipe up</value>
+    <value>Balayer vers le haut</value>
   </data>
   <data name="SettingsGestureSwipeDownHeader" xml:space="preserve">
-    <value>Swipe down</value>
+    <value>Balayer vers le bas</value>
   </data>
   <data name="SettingsGestureSwipeLeftHeader" xml:space="preserve">
-    <value>Swipe left</value>
+    <value>Balayer vers la gauche</value>
   </data>
   <data name="SettingsGestureSwipeRightHeader" xml:space="preserve">
-    <value>Swipe right</value>
+    <value>Balayer vers la droite</value>
   </data>
   <data name="SettingsGesturePressAndHoldHeader" xml:space="preserve">
     <value>Enable press and hold to increase playback speed</value>
@@ -1054,6 +1056,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>Augmenter la vitesse</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Next track</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Previous track</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Next chapter</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Previous chapter</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Ajouter à la liste</value>
@@ -1162,6 +1176,29 @@
   <data name="AspectRatioStatusMessage" xml:space="preserve">
     <value>Aspect ratio: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Audio options</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Subtitle options</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Decrease {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Increase {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Utiliser le paramètre système</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Clair</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Sombre</value>
   </data>
 </root>
 

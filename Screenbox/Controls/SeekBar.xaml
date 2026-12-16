@@ -60,6 +60,7 @@
             SmallChange="5000"
             Style="{StaticResource DefaultSliderStyle}"
             ThumbToolTipValueConverter="{StaticResource HumanizedDurationConverter}"
+            UseLayoutRounding="False"
             ValueChanged="{x:Bind ViewModel.OnSeekBarValueChanged}"
             Visibility="{x:Bind ProgressOnly, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}"
             Value="{x:Bind ViewModel.Time, Mode=OneWay}" />

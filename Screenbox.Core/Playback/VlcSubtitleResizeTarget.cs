@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Screenbox.Core.Coordinators;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
+using Screenbox.Core.Services;
 using Windows.Media.Playback;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
@@ -26,12 +28,14 @@ internal sealed class VlcSubtitleResizeTarget : ISubtitleResizeTarget
     private const string LocalProviderId = "computer";
 
     private readonly VlcMediaPlayer _player;
-    private readonly PlaybackItem _item;
+    private readonly VlcPlaybackItem _item;
+    private readonly IFilesService _filesService;
 
-    public VlcSubtitleResizeTarget(VlcMediaPlayer player, PlaybackItem item)
+    public VlcSubtitleResizeTarget(VlcMediaPlayer player, VlcPlaybackItem item, IFilesService filesService)
     {
         _player = player;
         _item = item;
+        _filesService = filesService;
     }
 
     /// <inheritdoc/>
@@ -44,7 +48,7 @@ internal sealed class VlcSubtitleResizeTarget : ISubtitleResizeTarget
     {
         get
         {
-            PlaybackSubtitleTrackList tracks = _item.SubtitleTracks;
+            VlcSubtitleTrackList tracks = _item.SubtitleTracks;
             int index = tracks.SelectedIndex;
             return index >= 0 && index < tracks.Count ? tracks[index].EmbeddedInfo : null;
         }
@@ -69,7 +73,7 @@ internal sealed class VlcSubtitleResizeTarget : ISubtitleResizeTarget
     [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     public async Task<SubtitleSourceFile?> GetSourceFileAsync()
     {
-        if (_item.OriginalSource is not StorageFile file) return null;
+        if (_item.Source is not IFileMediaSource fileSource || await _filesService.ResolveFileAsync(fileSource) is not { } file) return null;
         if (!MkvFileType.Equals(file.FileType, StringComparison.OrdinalIgnoreCase)) return null;
         if (string.IsNullOrEmpty(file.Path)) return null;
         if (!LocalProviderId.Equals(file.Provider.Id, StringComparison.OrdinalIgnoreCase)) return null;

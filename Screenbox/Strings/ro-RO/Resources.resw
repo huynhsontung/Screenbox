@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Gen necunoscut</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>Toate genurile</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Adăugare folder</value>
   </data>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>Rezultate video pentru "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Rezultate playlist pentru „{0}”</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>Sortare după opțiunea {0} selectată</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filtrare după genul {0} selectat</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Artist</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Adăugați toate fișierele din folder în coadă</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Utilizați setările de sistem</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Întunecată</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Luminoasă</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Selectați o temă pentru a se potrivi cu setările Windows sau alegeți una personalizată</value>
@@ -1054,6 +1056,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>Mărire viteză</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Piesa următoare</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Piesa anterioară</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Capitolul următor</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Capitolul anterior</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Adăugare la playlist</value>
@@ -1162,6 +1176,29 @@
   <data name="AspectRatioStatusMessage" xml:space="preserve">
     <value>Raport aspect: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Opțiuni audio</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Opțiuni subtitrare</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Scădere {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Mărire {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Utilizați setările de sistem</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Luminos</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Întunecat</value>
   </data>
 </root>
 

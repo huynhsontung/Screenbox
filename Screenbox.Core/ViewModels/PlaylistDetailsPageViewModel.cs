@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
@@ -23,26 +24,41 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
     public partial PlaylistViewModel? Source { get; set; }
 
     [ObservableProperty]
-    public partial MediaViewModel? ContextMedia { get; set; }
+    public partial PlaylistItemViewModel? ContextItem { get; set; }
 
     [ObservableProperty]
-    public partial MediaViewModel? FirstItem { get; set; }
+    public partial PlaylistItemViewModel? FirstItem { get; set; }
 
     private readonly IFilesService _filesService;
+    private readonly ISourceMetadataService _sourceMetadataService;
     private readonly IPlaylistService _playlistService;
-    private readonly IMediaListFactory _mediaListFactory;
+    private readonly IQueueService _queueService;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly DispatcherQueueTimer _commandRefreshTimer;
 
     public PlaylistDetailsPageViewModel(
         IFilesService filesService,
+        ISourceMetadataService sourceMetadataService,
         IPlaylistService playlistService,
-        IMediaListFactory mediaListFactory,
+        IQueueService queueService,
         MediaViewModelFactory mediaFactory)
+        : this(filesService, sourceMetadataService, playlistService, queueService, mediaFactory, WeakReferenceMessenger.Default)
+    {
+    }
+
+    public PlaylistDetailsPageViewModel(
+        IFilesService filesService,
+        ISourceMetadataService sourceMetadataService,
+        IPlaylistService playlistService,
+        IQueueService queueService,
+        MediaViewModelFactory mediaFactory,
+        IMessenger messenger)
+        : base(messenger)
     {
         _filesService = filesService;
+        _sourceMetadataService = sourceMetadataService;
         _playlistService = playlistService;
-        _mediaListFactory = mediaListFactory;
+        _queueService = queueService;
         _mediaFactory = mediaFactory;
         _commandRefreshTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
     }
@@ -64,6 +80,7 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
         if (Source is not null)
         {
             Source.Items.CollectionChanged += SourceItems_CollectionChanged;
+            _ = Source.LoadThumbnailAsync();
         }
 
         FirstItem = Source?.Items.FirstOrDefault();
@@ -79,32 +96,32 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
         }, TimeSpan.FromMilliseconds(50));
     }
 
-    private static bool NotNull(MediaViewModel? item) => item != null;
+    private static bool NotNull(PlaylistItemViewModel? item) => item is not null;
 
     private static bool NotEmpty(PlaylistViewModel? playlist) => playlist?.ItemsCount > 0;
 
     [RelayCommand(CanExecute = nameof(NotNull))]
-    private void Play(MediaViewModel? item)
+    private void Play(PlaylistItemViewModel? item)
     {
-        if (Source == null || item == null) return;
-        var playlist = new Playlist(item, Source.Items);
-        Messenger.Send(new SetQueueMessage(playlist, true));
+        if (Source is null || item is null) return;
+        int startIndex = Source.Items.IndexOf(item);
+        if (startIndex < 0) startIndex = 0;
+
+        var queue = new QueueSession(startIndex, Source.Items.Select(i => i.Media).ToList(), origin: QueueOrigin.ForPlaylist(Source));
+        Messenger.Send(new SetQueueMessage(queue, true));
     }
 
     [RelayCommand(CanExecute = nameof(NotEmpty))]
     private void ShuffleAndPlay(PlaylistViewModel? playlist)
     {
-        if (playlist == null || playlist.Items.Count == 0) return;
-        Random rnd = new();
-        List<MediaViewModel> shuffledList = playlist.Items.OrderBy(_ => rnd.Next()).ToList();
-        var shuffledPlaylist = new Playlist(0, shuffledList);
-        Messenger.Send(new SetQueueMessage(shuffledPlaylist, true));
+        if (playlist is null || playlist.Items.Count == 0) return;
+        Messenger.SendShuffleAndPlay(playlist.Items.Select(item => item.Media).ToList(), QueueOrigin.ForPlaylist(playlist));
     }
 
     [RelayCommand(CanExecute = nameof(NotNull))]
-    private async Task Remove(MediaViewModel? item)
+    private async Task Remove(PlaylistItemViewModel? item)
     {
-        if (Source == null || item == null) return;
+        if (Source is null || item is null) return;
         Source.Items.Remove(item);
         await Source.SaveAsync();
     }
@@ -117,21 +134,21 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
         IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync();
         if (files == null || files.Count == 0) return;
 
-        var mediaList = files.Where(f => f.IsSupported()).Select(_mediaFactory.GetOrCreate).ToList();
-        if (mediaList.Count == 0) return;
+        var items = files.Where(f => f.IsSupported()).Select(_mediaFactory.GetOrCreate).ToList();
+        if (items.Count == 0) return;
 
-        await Task.WhenAll(mediaList.Select(m => m.LoadDetailsAsync(_filesService)));
-        await Source.AddItemsAsync(mediaList);
+        await Task.WhenAll(items.Select(m => m.LoadDetailsAsync(_sourceMetadataService)));
+        await Source.AddItemsAsync(items);
     }
 
     public async Task AddDroppedItemsAsync(IReadOnlyList<IStorageItem> items, int insertIndex)
     {
         if (Source is null) return;
 
-        var mediaList = await _mediaListFactory.TryParseMediaListAsync(items);
-        if (mediaList?.Items.Count > 0)
+        var queue = await _queueService.TryParseQueueAsync(items);
+        if (queue?.Items.Count > 0)
         {
-            await Source.AddItemsAtIndexAsync(mediaList.Items, insertIndex);
+            await Source.AddItemsAtIndexAsync(queue.Items.Select(item => item.Media).ToList(), insertIndex);
         }
     }
 
@@ -144,7 +161,7 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
             saveFileTypes, Windows.Storage.Pickers.PickerLocationId.MusicLibrary);
         if (file is null) return;
 
-        await _playlistService.ExportPlaylistItemsAsync(Source.Items, file);
+        await _playlistService.ExportPlaylistItemsAsync(Source.Items.Select(item => item.Media).ToList(), file);
     }
 
     public async Task<bool> DeletePlaylistAsync()
@@ -153,7 +170,7 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
 
         string playlistName = Source.Name;
         await _playlistService.DeletePlaylistAsync(Source.Id);
-        Messenger.Send(new PlaylistDeletedNotificationMessage(playlistName));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistDeleted, title: playlistName));
         return true;
     }
 
@@ -161,6 +178,6 @@ public sealed partial class PlaylistDetailsPageViewModel : ObservableRecipient
     {
         if (Source == null) return;
         await Source.RenameAsync(newDisplayName);
-        Messenger.Send(new PlaylistRenamedNotificationMessage(newDisplayName));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistRenamed, title: newDisplayName));
     }
 }

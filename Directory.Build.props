@@ -1,9 +1,14 @@
 <Project>
 
+  <!-- Platform configuration -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
   <!-- Language configuration -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AnalysisLevel>latest</AnalysisLevel>
   </PropertyGroup>
@@ -33,12 +38,6 @@
     -->
     <MvvmToolkitEnableINotifyPropertyChangingSupport>false</MvvmToolkitEnableINotifyPropertyChangingSupport>
   </PropertyGroup>
-
-  <ItemGroup>
-    <!-- Use C#/WinRT 2.3.1 directly to enable improved AOT analysis.
-         The Windows 26100 SDK uses an older version lacking these enhancements. -->
-    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
-  </ItemGroup>
 
   <!-- Global usings -->
   <ItemGroup>

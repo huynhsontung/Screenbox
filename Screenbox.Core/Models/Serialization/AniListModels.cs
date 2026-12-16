@@ -68,6 +68,12 @@ public sealed class AniListMedia
 
     [JsonPropertyName("coverImage")]
     public AniListCoverImage? CoverImage { get; set; }
+
+    [JsonPropertyName("format")]
+    public string? Format { get; set; }
+
+    [JsonPropertyName("episodes")]
+    public int? Episodes { get; set; }
 }
 
 public sealed class AniListTitle

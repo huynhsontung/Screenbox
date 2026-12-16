@@ -10,6 +10,8 @@ using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using CommunityToolkit.WinUI;
 using Microsoft.UI.Xaml.Controls;
+using Screenbox.Core.Contexts;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -52,13 +54,18 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
     private MediaViewModel? _media;
 
     private readonly ILivelyWallpaperService _livelyService;
-    private readonly ISettingsService _settingsService;
+    private readonly PlayerSettingsContext _playerSettings;
+    private readonly IMediaThumbnailService _thumbnailService;
     private readonly DispatcherQueueTimer _timer;
 
-    public LivelyWallpaperPlayerViewModel(ILivelyWallpaperService livelyService, ISettingsService settingsService)
+    public LivelyWallpaperPlayerViewModel(
+        ILivelyWallpaperService livelyService,
+        PlayerSettingsContext playerSettings,
+        IMediaThumbnailService thumbnailService)
     {
         _livelyService = livelyService;
-        _settingsService = settingsService;
+        _playerSettings = playerSettings;
+        _thumbnailService = thumbnailService;
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
 
         Messenger.Register<PropertyChangedMessage<LivelyWallpaperModel?>>(this);
@@ -86,13 +93,13 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
 
     public void SendError(string title, string message)
     {
-        Messenger.Send(new ErrorMessage(title, message));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, title: title, message: message));
     }
 
     public async Task LoadAsync()
     {
         var allVisualizers = await _livelyService.GetAvailableVisualizersAsync();
-        var activeVisualizerPath = _settingsService.LivelyActivePath;
+        var activeVisualizerPath = _playerSettings.LivelyActivePath;
 
         var selectedVisualizer =
             allVisualizers.FirstOrDefault(visualizer =>
@@ -233,7 +240,7 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
 
         if (Media.Thumbnail != null)
         {
-            using var thumbnailSource = await Media.GetThumbnailSourceAsync();
+            using var thumbnailSource = await _thumbnailService.GetThumbnailStreamAsync(Media.Source);
             var base64 = thumbnailSource != null ? await ReadToBase64Async(thumbnailSource) : string.Empty;
             model.Thumbnail = base64;
         }
@@ -243,8 +250,8 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
 
     private void LoadMedia()
     {
-        Playlist reply = Messenger.Send(new QueueRequestMessage());
-        Media = reply.CurrentItem;
+        QueueSession reply = Messenger.Send(new QueueRequestMessage());
+        Media = reply.CurrentItem?.Media;
     }
 
     private static async Task<string> ReadToBase64Async(IRandomAccessStream source)

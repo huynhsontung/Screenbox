@@ -118,13 +118,17 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AppDisplayName" xml:space="preserve">
-    <value/>
+    <value>Screenbox</value>
+  </data>
+  <data name="FriendlyAppDisplayName" xml:space="preserve">
+    <value>Screenbox Přehrávač Médií</value>
+    <comment>Do not translate "Screenbox". Only translate the "Media Player" portion.</comment>
   </data>
   <data name="AppShortName" xml:space="preserve">
-    <value/>
+    <value>Screenbox</value>
   </data>
   <data name="AppDescription" xml:space="preserve">
-    <value>A modern video player with a focus on performance and ease of use on a wide range of Windows devices.</value>
+    <value>Moderní video přehrávač se zaměřením na výkon a snadnost používání na širokém spektru zařízení s Windows.</value>
   </data>
   <data name="FileDisplayName3GPP" xml:space="preserve">
     <value>3GPP Multimedia File</value>
@@ -147,7 +151,7 @@
     <comment>Display name for the file type ".aiff" and ".aif" (Audio Interchange File Format)</comment>
   </data>
   <data name="FileDisplayNameAIFC" xml:space="preserve">
-    <value>Compressed AIFF Audio</value>
+    <value>Komprimované AIFF Audio</value>
     <comment>Display name for the file type ".aifc" (Compressed Audio Interchange File)</comment>
   </data>
   <data name="FileDisplayNameAPE" xml:space="preserve">

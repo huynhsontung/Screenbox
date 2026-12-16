@@ -1,6 +1,6 @@
+using Screenbox.Core.Models;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Services;
 
 namespace Screenbox.Core.ViewModels;
 
@@ -17,11 +18,13 @@ namespace Screenbox.Core.ViewModels;
 /// </summary>
 public sealed partial class ArtistDetailsPageViewModel : ObservableRecipient
 {
+    // Snapshot built once per navigation; revisit if progressive library updates (like SongsPageViewModel) are added.
     /// <summary>
     /// Gets the albums grouped with their related media items.
     /// </summary>
     /// <value>The grouped collection of albums and associated songs.</value>
-    public ObservableCollection<ObservableAlbumMediaGroup> GroupedAlbums { get; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<AlbumMediaGroup> GroupedAlbums { get; set; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalDuration))]
@@ -36,12 +39,14 @@ public sealed partial class ArtistDetailsPageViewModel : ObservableRecipient
     public int SongsCount => Source?.RelatedSongs.Count ?? 0;
 
     private readonly LibraryContext _libraryContext;
+    private readonly IMediaThumbnailService _thumbnailService;
 
     private List<MediaViewModel>? _itemList;
 
-    public ArtistDetailsPageViewModel(LibraryContext libraryContext)
+    public ArtistDetailsPageViewModel(LibraryContext libraryContext, IMediaThumbnailService thumbnailService)
     {
         _libraryContext = libraryContext;
+        _thumbnailService = thumbnailService;
     }
 
     public void OnNavigatedTo(object? parameter)
@@ -56,25 +61,26 @@ public sealed partial class ArtistDetailsPageViewModel : ObservableRecipient
 
     async partial void OnSourceChanged(ArtistViewModel? value)
     {
+        _itemList = null;
         if (value is null)
         {
-            GroupedAlbums.Clear();
+            GroupedAlbums = [];
             return;
         }
 
-        List<IGrouping<AlbumViewModel, MediaViewModel>> albumGroups = value.RelatedSongs
+        List<AlbumMediaGroup> albumGroups = value.RelatedSongs
             .OrderBy(m => m.MediaInfo.MusicProperties.TrackNumber)
             .ThenBy(m => m.Name, StringComparer.CurrentCulture)
             .GroupBy(m => m.Album ?? _libraryContext.Music.UnknownAlbum)
             .OrderByDescending(g => g.Key?.Year ?? 0)
+            .Select(static g => new AlbumMediaGroup(g))
             .ToList();
 
-        GroupedAlbums.SyncObservableGroups(albumGroups, (key, items)
-            => items as ObservableAlbumMediaGroup ?? new ObservableAlbumMediaGroup(key, items));
+        GroupedAlbums = albumGroups;
 
         IEnumerable<Task> loadingTasks = albumGroups
             .Where(g => g.Key is { AlbumArt: null })
-            .Select(g => g.Key?.LoadAlbumArtAsync())
+            .Select(g => g.Key?.LoadAlbumArtAsync(_thumbnailService))
             .OfType<Task>();
         await Task.WhenAll(loadingTasks);
     }
@@ -83,17 +89,18 @@ public sealed partial class ArtistDetailsPageViewModel : ObservableRecipient
     private void Play(MediaViewModel? media)
     {
         _itemList ??= GroupedAlbums.SelectMany<IGrouping<AlbumViewModel, MediaViewModel>, MediaViewModel>(static g => g).ToList();
-        Messenger.SendQueueAndPlay(media ?? _itemList[0], _itemList);
+        Messenger.SendQueueAndPlay(
+            media ?? _itemList[0],
+            _itemList,
+            origin: Source is not null ? QueueOrigin.ForArtist(Source) : null);
     }
 
     [RelayCommand]
     private void ShuffleAndPlay()
     {
         if (Source == null || Source.RelatedSongs.Count == 0) return;
-        Random rnd = new();
-        List<MediaViewModel> shuffledList = Source.RelatedSongs.OrderBy(_ => rnd.Next()).ToList();
-        var playlist = new Models.Playlist(0, shuffledList);
-        Messenger.Send(new SetQueueMessage(playlist, true));
+        _itemList ??= GroupedAlbums.SelectMany<IGrouping<AlbumViewModel, MediaViewModel>, MediaViewModel>(static g => g).ToList();
+        Messenger.SendShuffleAndPlay(_itemList, QueueOrigin.ForArtist(Source));
     }
 
     private static TimeSpan GetTotalDuration(IEnumerable<MediaViewModel> items)

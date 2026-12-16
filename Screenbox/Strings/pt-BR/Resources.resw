@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Gênero desconhecido</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>Todos os gêneros</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Adicionar uma pasta</value>
   </data>
@@ -364,7 +367,7 @@
     <value>Abrir localização do arquivo</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
-    <value>Open in File Explorer</value>
+    <value>Abrir no Explorador de Arquivos</value>
   </data>
   <data name="OpenWith" xml:space="preserve">
     <value>Abrir com</value>
@@ -559,6 +562,10 @@
     <value>Resultados de vídeos para "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Resultados de playlists para "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
   <data name="AlbumsCount_None" xml:space="preserve">
     <value>Sem álbum</value>
     <comment>#Format[Plural Int]</comment>
@@ -588,7 +595,7 @@
     <value>Não foi possível carregar a mídia</value>
   </data>
   <data name="AspectRatio" xml:space="preserve">
-    <value>Proporção</value>
+    <value>Proporção de aspecto</value>
   </data>
   <data name="Fit" xml:space="preserve">
     <value>Ajustar</value>
@@ -597,7 +604,7 @@
     <value>Preencher</value>
   </data>
   <data name="CustomAspectRatio" xml:space="preserve">
-    <value>Proporção personalizada</value>
+    <value>Proporção de aspecto personalizada</value>
   </data>
   <data name="CustomPlaybackSpeed" xml:space="preserve">
     <value>Velocidade de reprodução personalizada</value>
@@ -872,6 +879,10 @@
     <value>Ordenar por {0} opção selecionada</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filtrar por gênero {0} selecionado</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Artista</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Adicionar todos os arquivos da pasta à fila</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Usar a configuração do sistema</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Escuro</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Claro</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Alterar o esquema de cores geral do aplicativo</value>
@@ -1054,6 +1056,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>Aumentar velocidade</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Próxima faixa</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Faixa anterior</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Próximo capítulo</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Capítulo anterior</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Adicionar à playlist</value>
@@ -1160,8 +1174,31 @@
     <value>Alterar</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>Proporção de aspecto: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Opções de áudio</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Opções de legenda</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Diminuir {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Aumentar {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Usar configuração do sistema</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Claro</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Escuro</value>
   </data>
 </root>
 

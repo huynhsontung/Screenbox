@@ -143,7 +143,7 @@ public sealed class TmdbMetadataProviderTests
         // actually starts (CallCount reaches 1), unlike the pre-cancelled-caller case.
         StubHttpMessageHandler handler = new(async (_, ct) =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("""{ "results": [] }""")
@@ -152,7 +152,7 @@ public sealed class TmdbMetadataProviderTests
         TmdbMetadataProvider provider = new(
             new HttpClient(handler),
             FakeApiKey,
-            requestTimeout: TimeSpan.FromMilliseconds(250));
+            requestTimeout: TimeSpan.FromSeconds(2));
 
         IReadOnlyList<MetadataMatch> matches = await provider.SearchAsync("query", CancellationToken.None);
 

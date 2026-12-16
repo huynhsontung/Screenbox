@@ -1,12 +1,13 @@
+using Screenbox.Core.Models;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Services;
 
 namespace Screenbox.Core.ViewModels;
 
@@ -27,13 +28,15 @@ public sealed partial class AlbumDetailsPageViewModel : ObservableRecipient
 
     public TimeSpan TotalDuration => Source != null ? GetTotalDuration(Source.RelatedSongs) : TimeSpan.Zero;
 
-    public ObservableCollection<MediaViewModel> SortedItems { get; }
+    // Snapshot built once per navigation; revisit if progressive library updates (like SongsPageViewModel) are added.
+    [ObservableProperty]
+    public partial IReadOnlyList<MediaViewModel> SortedItems { get; set; } = [];
 
-    private List<MediaViewModel>? _itemList;
+    private readonly IMediaThumbnailService _thumbnailService;
 
-    public AlbumDetailsPageViewModel()
+    public AlbumDetailsPageViewModel(IMediaThumbnailService thumbnailService)
     {
-        SortedItems = new ObservableCollection<MediaViewModel>();
+        _thumbnailService = thumbnailService;
     }
 
     public void OnNavigatedTo(object? parameter)
@@ -50,44 +53,39 @@ public sealed partial class AlbumDetailsPageViewModel : ObservableRecipient
     {
         if (value == null)
         {
-            SortedItems.Clear();
-            _itemList = null;
+            SortedItems = [];
             return;
         }
 
-        var sorted = value.RelatedSongs.OrderBy(m =>
+        value.UpdateProperties();
+
+        SortedItems = value.RelatedSongs.OrderBy(m =>
                 m.MediaInfo.MusicProperties.TrackNumber != 0    // Track number should start with 1
                     ? m.MediaInfo.MusicProperties.TrackNumber
                     : uint.MaxValue)
-            .ThenBy(m => m.Name, StringComparer.CurrentCulture);
-
-        SortedItems.Clear();
-        foreach (MediaViewModel media in sorted)
-        {
-            SortedItems.Add(media);
-        }
+            .ThenBy(m => m.Name, StringComparer.CurrentCulture)
+            .ToList();
 
         if (value.AlbumArt == null)
         {
-            await value.LoadAlbumArtAsync();
+            await value.LoadAlbumArtAsync(_thumbnailService);
         }
     }
 
     [RelayCommand]
     private void Play(MediaViewModel item)
     {
-        _itemList ??= SortedItems.ToList();
-        Messenger.SendQueueAndPlay(item, _itemList);
+        Messenger.SendQueueAndPlay(
+            item,
+            SortedItems,
+            origin: Source is not null ? QueueOrigin.ForAlbum(Source) : null);
     }
 
     [RelayCommand]
     private void ShuffleAndPlay()
     {
         if (Source == null || Source.RelatedSongs.Count == 0) return;
-        Random rnd = new();
-        List<MediaViewModel> shuffledList = Source.RelatedSongs.OrderBy(_ => rnd.Next()).ToList();
-        var playlist = new Models.Playlist(0, shuffledList);
-        Messenger.Send(new SetQueueMessage(playlist, true));
+        Messenger.SendShuffleAndPlay(SortedItems, QueueOrigin.ForAlbum(Source));
     }
 
     private static TimeSpan GetTotalDuration(IEnumerable<MediaViewModel> items)

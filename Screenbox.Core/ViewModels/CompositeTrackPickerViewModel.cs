@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,30 +11,30 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Events;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Windows.Media.Playback;
 using Windows.Storage;
-using Windows.Storage.Search;
 
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     IRecipient<QueueCurrentItemChangedMessage>
 {
-    public ObservableCollection<string> SubtitleTracks { get; }
+    [ObservableProperty] public partial IReadOnlyList<string> SubtitleTracks { get; set; } = [];
 
-    public ObservableCollection<string> AudioTracks { get; }
+    [ObservableProperty] public partial IReadOnlyList<string> AudioTracks { get; set; } = [];
 
-    public ObservableCollection<string> VideoTracks { get; }
+    [ObservableProperty] public partial IReadOnlyList<string> VideoTracks { get; set; } = [];
 
-    private PlaybackSubtitleTrackList? ItemSubtitleTrackList => MediaPlayer?.PlaybackItem?.SubtitleTracks;
+    private ISubtitleTrackList? ItemSubtitleTrackList => MediaPlayer?.PlaybackItem?.SubtitleTracks;
 
-    private PlaybackAudioTrackList? ItemAudioTrackList => MediaPlayer?.PlaybackItem?.AudioTracks;
+    private ISingleSelectMediaTrackList<AudioTrack>? ItemAudioTrackList => MediaPlayer?.PlaybackItem?.AudioTracks;
 
-    private PlaybackVideoTrackList? ItemVideoTrackList => MediaPlayer?.PlaybackItem?.VideoTracks;
+    private ISingleSelectMediaTrackList<VideoTrack>? ItemVideoTrackList => MediaPlayer?.PlaybackItem?.VideoTracks;
 
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
@@ -90,9 +87,20 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
 
     // The folders searched above a file for its show, as on Discord.
     private const int MaxFolderDepth = 32;
+    /// <summary>
+    /// Gets or sets a value that indicates whether the flyout shows audio, subtitle,
+    /// or composite options in the picker.
+    /// </summary>
+    /// <returns>
+    /// A value of the enumeration that indicates whether the flyout shows audio, subtitle,
+    /// or composite options. The default is <b><see cref="TrackPickerDisplayMode.Composite"/></b>.
+    /// </returns>
+    [ObservableProperty]
+    public partial TrackPickerDisplayMode DisplayMode { get; set; } = TrackPickerDisplayMode.Composite;
 
     private readonly IFilesService _filesService;
-    private readonly ISettingsService _settingsService;
+    private readonly ISubtitleService _subtitleService;
+    private readonly PlaybackSettingsContext _playbackSettings;
     private readonly PlayerContext _playerContext;
     private readonly ILogger<CompositeTrackPickerViewModel> _logger;
     private readonly IShowTrackDefaultsStore _trackDefaultsStore;
@@ -106,21 +114,20 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     private bool _isRebuildingTrackLists;
     private CancellationTokenSource? _cts;
 
-    public CompositeTrackPickerViewModel(PlayerContext playerContext, IFilesService filesService,
-        ISettingsService settingsService, IShowTrackDefaultsStore trackDefaultsStore, LibraryContext libraryContext,
+    public CompositeTrackPickerViewModel(PlayerContext playerContext, IFilesService filesService, ISubtitleService subtitleService,
+        PlaybackSettingsContext playbackSettings, IShowTrackDefaultsStore trackDefaultsStore, LibraryContext libraryContext,
         ILogger<CompositeTrackPickerViewModel> logger)
     {
         _filesService = filesService;
-        _settingsService = settingsService;
+        _subtitleService = subtitleService;
+        _playbackSettings = playbackSettings;
         _trackDefaultsStore = trackDefaultsStore;
         _libraryContext = libraryContext;
         _playerContext = playerContext;
         _logger = logger;
         AudioDefaultIndex = -1;
         SubtitleDefaultIndex = -1;
-        SubtitleTracks = new ObservableCollection<string>();
-        AudioTracks = new ObservableCollection<string>();
-        VideoTracks = new ObservableCollection<string>();
+        DisplayMode = TrackPickerDisplayMode.Composite;
 
         Messenger.Register<QueueCurrentItemChangedMessage>(this);
     }
@@ -128,37 +135,38 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     /// <summary>
     /// Try load a subtitle in the same directory with the same name
     /// </summary>
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     public async void Receive(QueueCurrentItemChangedMessage message)
     {
         _cts?.Cancel();
         ResetShowDefaults();
         if (MediaPlayer is not VlcMediaPlayer player) return;
-        if (message.Value is not { Source: StorageFile file, MediaType: MediaPlaybackType.Video } media)
+        if (message.Value is not { MediaType: MediaPlaybackType.Video } media ||
+            media.Source is not IFileMediaSource fileSource ||
+            await _filesService.ResolveFileAsync(fileSource) is not { } file)
             return;
 
         bool subtitleInitialized = false;
-        var playbackSubtitleTrackList = media.Item.Value?.SubtitleTracks;
+        var playbackSubtitleTrackList = MediaPlayer.PlaybackItem?.SubtitleTracks;
         if (playbackSubtitleTrackList == null) return;
         if (playbackSubtitleTrackList.Count > 0) subtitleInitialized = true;
 
         if (!subtitleInitialized)
         {
-            IReadOnlyList<StorageFile> subtitles = await GetSubtitlesForFile(file, message.NeighboringFilesQuery);
+            IReadOnlyList<StorageFile> subtitles = await _subtitleService.FindSubtitlesForFileAsync(file, message.NeighboringFilesQuery);
             foreach (StorageFile subtitleFile in subtitles)
             {
                 // Preload subtitle but don't select it
-                playbackSubtitleTrackList.AddExternalSubtitle(player, subtitleFile, false);
+                playbackSubtitleTrackList.AddExternalSubtitle(subtitleFile, false);
             }
         }
 
-        if (!subtitleInitialized && media.Item.Value is { } playbackItem)
+        if (!subtitleInitialized && MediaPlayer.PlaybackItem is { } playbackItem)
         {
             try
             {
                 using var cts = new CancellationTokenSource();
                 _cts = cts;
-                await playbackItem.Media.WaitForParsed(TimeSpan.FromSeconds(5), cts.Token);
+                await playbackItem.WaitForParsedAsync(TimeSpan.FromSeconds(5), cts.Token);
             }
             catch (OperationCanceledException)
             {
@@ -170,7 +178,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
             }
         }
 
-        if (media.Item.Value is { } item)
+        if (player.PlaybackItem is { } item)
         {
             await ApplyTrackDefaultsAsync(player, item, file);
         }
@@ -180,7 +188,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     /// Starts the episode with its show's default tracks, or the closest ones another release has, then the languages
     /// last picked. A default with nothing close in this episode is reported for the "!" on the button.
     /// </summary>
-    private async Task ApplyTrackDefaultsAsync(VlcMediaPlayer player, PlaybackItem item, StorageFile file)
+    private async Task ApplyTrackDefaultsAsync(VlcMediaPlayer player, IPlaybackItem item, StorageFile file)
     {
         int generation = _defaultsGeneration;
         HashSet<string> roots = new(StringComparer.OrdinalIgnoreCase);
@@ -220,11 +228,11 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         DefaultsFailed = failed;
         RefreshShowDefaults(item);
 
-        int audioIndex = AudioDefaultIndex >= 0 ? AudioDefaultIndex : FindLanguage(item.AudioTracks, _settingsService.PersistentAudioLanguage);
+        int audioIndex = AudioDefaultIndex >= 0 ? AudioDefaultIndex : FindLanguage(item.AudioTracks, _playbackSettings.AudioLanguage);
         if (audioIndex >= 0 && audioIndex < item.AudioTracks.Count)
         {
             item.AudioTracks.SelectedIndex = audioIndex;
-            _wantedAudioTrackId = item.AudioTracks[audioIndex].VlcTrackId;
+            _wantedAudioTrackId = int.TryParse(item.AudioTracks[audioIndex].Id, out int trackId) ? trackId : NoTrack;
 
             // VLC can still choose the file's own track when it starts, so the choice is made again once it plays.
             player.PlaybackStateChanged -= OnPlaybackStateChanged;
@@ -237,7 +245,8 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         }
         else
         {
-            TrySetSubtitleFromLanguage(item.SubtitleTracks, _settingsService.PersistentSubtitleLanguage);
+            int preferredIndex = _subtitleService.FindPreferredSubtitleIndex(item.SubtitleTracks, _playbackSettings.SubtitleLanguage);
+            if (preferredIndex >= 0) item.SubtitleTracks.SelectedIndex = preferredIndex;
         }
     }
 
@@ -258,7 +267,7 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     }
 
     /// <summary>Works out which rows the show's defaults point at in this episode, without changing the selection.</summary>
-    private void RefreshShowDefaults(PlaybackItem item)
+    private void RefreshShowDefaults(IPlaybackItem item)
     {
         AudioDefaultIndex = -1;
         SubtitleDefaultIndex = -1;
@@ -339,10 +348,11 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         }
 
         RefreshShowDefaults(item);
-        Messenger.Send(new ShowDefaultChangedNotificationMessage(displayLabel, show.ShowName, isDefault));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success,
+            isDefault ? NotificationKind.ShowDefaultCleared : NotificationKind.ShowDefaultSet, title: show.ShowName, message: displayLabel));
     }
 
-    private static TrackPreference? PreferenceAt(PlaybackItem item, TrackKind kind, int menuIndex)
+    private static TrackPreference? PreferenceAt(IPlaybackItem item, TrackKind kind, int menuIndex)
     {
         if (kind == TrackKind.Subtitle && menuIndex == 0) return new TrackPreference(string.Empty, string.Empty, string.Empty, IsOff: true);
 
@@ -371,109 +381,6 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
         return -1;
     }
 
-    private static void TrySetSubtitleFromLanguage(PlaybackSubtitleTrackList subtitleTrackList, string persistentLanguage)
-    {
-        // Check persistent subtitle value to try and select a subtitle
-        if (!string.IsNullOrEmpty(persistentLanguage))
-        {
-            // If there is only one subtitle then select it
-            if (subtitleTrackList.Count == 1)
-            {
-                subtitleTrackList.SelectedIndex = 0;
-                return;
-            }
-
-            // Try to select the subtitle with the same language as the persistent value
-            var langPreferences = persistentLanguage.Split(',', StringSplitOptions.RemoveEmptyEntries);
-            foreach (string language in langPreferences)
-            {
-                for (int i = 0; i < subtitleTrackList.Count; i++)
-                {
-                    var subtitleTrack = subtitleTrackList[i];
-                    // Try to match language tag first, then language name
-                    if (language == subtitleTrack.LanguageTag || language.Equals(subtitleTrack.Language, StringComparison.CurrentCultureIgnoreCase))
-                    {
-                        subtitleTrackList.SelectedIndex = i;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    private async Task<IReadOnlyList<StorageFile>> GetSubtitlesForFile(StorageFile sourceFile, StorageFileQueryResult? neighboringFilesQuery = null)
-    {
-        IReadOnlyList<StorageFile> subtitles = Array.Empty<StorageFile>();
-        string rawName = Path.GetFileNameWithoutExtension(sourceFile.Name);
-
-        // 1. Define your separators
-        char[] separators = [' ', '.', '_', '-', '[', ']', '(', ')', '{', '}', ',', ';', '"', '\''];
-
-        // 2. Break the name into tokens, removing empty entries to avoid double wildcards (**)
-        string[] tokens = rawName.Split(separators, StringSplitOptions.RemoveEmptyEntries);
-
-        if (tokens.Length == 0) return subtitles;
-
-        // If we have a neighboring files query from the playlist, use it and filter for subtitles
-        if (neighboringFilesQuery != null)
-        {
-            try
-            {
-                var escapedTokens = tokens.Select(token => Regex.Escape(token)).ToList();
-
-                // STRATEGY A: Strict "Skeleton" Match
-                var strictRegexPattern = "^" + string.Join(".*", escapedTokens) + ".*$";
-                IReadOnlyList<StorageFile> files = await neighboringFilesQuery.GetFilesAsync(0, 50);
-                subtitles = files.Where(f =>
-                       f.IsSupportedSubtitle() && Regex.IsMatch(f.Name, strictRegexPattern, RegexOptions.IgnoreCase))
-                    .ToArray();
-                if (subtitles.Count == 0 && tokens.Length > 1)
-                {
-                    // STRATEGY B: Fallback (Partial Tokens Match)
-                    var fallbackPattern = "^" + string.Join(".*", escapedTokens.Take(Math.Min(escapedTokens.Count - 1, 3))) + ".*$";
-                    subtitles = files.Where(f =>
-                            f.IsSupportedSubtitle() && Regex.IsMatch(f.Name, fallbackPattern, RegexOptions.IgnoreCase))
-                        .ToArray();
-                }
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "Failed to enumerate matching subtitle files for '{FileName}'.", sourceFile.Name);
-            }
-        }
-        else
-        {
-            // Fallback to creating a new query with subtitle filter
-
-            // STRATEGY A: Strict "Skeleton" Match
-            // "Iron.Man.2008" -> "Iron*Man*2008*"
-            string strictPattern = string.Join("*", tokens) + "*";
-
-            QueryOptions options = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedSubtitleFormats.ToArray())
-            {
-                ApplicationSearchFilter = $"System.FileName:~\"{strictPattern}\""
-            };
-
-            var query = await _filesService.GetNeighboringFilesQueryAsync(sourceFile, options);
-            if (query != null)
-            {
-                subtitles = await query.GetFilesAsync(0, 50);
-
-                // STRATEGY B: Fallback (Partial Tokens Match)
-                // If "Iron*Man*2008*" fails, try "Iron*Man*"
-                if (subtitles.Count == 0 && tokens.Length > 1)
-                {
-                    string fallbackPattern = string.Join("*", tokens.Take(Math.Min(tokens.Length - 1, 3))) + "*";
-                    options.ApplicationSearchFilter = $"System.FileName:~\"{fallbackPattern}\"";
-                    query.ApplyNewQueryOptions(options);
-                    subtitles = await query.GetFilesAsync(0, 50);
-                }
-            }
-        }
-
-        return subtitles;
-    }
-
     partial void OnSubtitleTrackIndexChanged(int value)
     {
         if (ItemSubtitleTrackList == null || _isRebuildingTrackLists) return;
@@ -487,12 +394,12 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
 
         if (value < 0)
         {
-            _settingsService.PersistentSubtitleLanguage = string.Empty;
+            _playbackSettings.SubtitleLanguage = string.Empty;
         }
         else if (value < SubtitleTracks.Count)
         {
             var subtitle = ItemSubtitleTrackList[value];
-            _settingsService.PersistentSubtitleLanguage =
+            _playbackSettings.SubtitleLanguage =
                 $"{subtitle.LanguageTag},{subtitle.Language},{LanguageHelper.GetPreferredLanguage().Substring(0, 2)}";
         }
     }
@@ -501,12 +408,12 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     {
         if (ItemAudioTrackList == null || _isRebuildingTrackLists || value < 0 || value >= ItemAudioTrackList.Count) return;
         ItemAudioTrackList.SelectedIndex = value;
-        _wantedAudioTrackId = ItemAudioTrackList[value].VlcTrackId;
+        _wantedAudioTrackId = int.TryParse(ItemAudioTrackList[value].Id, out int trackId) ? trackId : NoTrack;
 
         // A track picked in the menu is remembered for every video, as subtitles are.
         if (!_flyoutOpened) return;
         AudioTrack track = ItemAudioTrackList[value];
-        _settingsService.PersistentAudioLanguage = $"{track.LanguageTag},{track.Language}";
+        _playbackSettings.AudioLanguage = $"{track.LanguageTag},{track.Language}";
     }
 
     partial void OnVideoTrackIndexChanged(int value)
@@ -516,26 +423,25 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     }
 
     /// <summary>
-    /// Adds a subtitle file to the current media. Sends a <see cref="Core.Messages.FailedToLoadSubtitleNotificationMessage"/> on failure.
+    /// Adds a subtitle file to the current media.
     /// </summary>
     [RelayCommand]
     private async Task AddSubtitleAsync()
     {
         try
         {
-            if (ItemSubtitleTrackList == null || MediaPlayer is not VlcMediaPlayer player) return;
-            StorageFile? file = await _filesService.PickFileAsync(FilesHelpers.SupportedSubtitleFormats.Add("*").ToArray());
+            if (ItemSubtitleTrackList == null) return;
+            StorageFile? file = await _filesService.PickFileAsync([.. FilesHelpers.SupportedSubtitleFormats, "*"]);
             if (file == null) return;
 
-            ItemSubtitleTrackList.AddExternalSubtitle(player, file, true);
-            Messenger.Send(new SubtitleAddedNotificationMessage(file));
+            ItemSubtitleTrackList.AddExternalSubtitle(file, true);
+            Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
         }
         catch (Exception e)
         {
-            Messenger.Send(new FailedToLoadSubtitleNotificationMessage(e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.SubtitleLoadFailed, message: e.Message));
         }
     }
-
 
     public void OnFlyoutOpening()
     {
@@ -557,28 +463,32 @@ public sealed partial class CompositeTrackPickerViewModel : ObservableRecipient,
     public void OnFlyoutClosed()
     {
         _flyoutOpened = false;
+        DisplayMode = TrackPickerDisplayMode.Composite;
+    }
+
+    [RelayCommand]
+    private void SetDisplayMode(TrackPickerDisplayMode value)
+    {
+        DisplayMode = value;
     }
 
     private void UpdateAudioTrackList()
     {
         if (ItemAudioTrackList == null) return;
         ItemAudioTrackList.Refresh();
-        var trackLabels = ItemAudioTrackList.Select(track => track.Label).ToList();
-        AudioTracks.SyncItems(trackLabels);
+        AudioTracks = ItemAudioTrackList.Select(track => track.Label).ToList();
     }
 
     private void UpdateVideoTrackList()
     {
         if (ItemVideoTrackList == null) return;
         ItemVideoTrackList.Refresh();
-        var trackLabels = ItemVideoTrackList.Select(track => track.Label).ToList();
-        VideoTracks.SyncItems(trackLabels);
+        VideoTracks = ItemVideoTrackList.Select(track => track.Label).ToList();
     }
 
     private void UpdateSubtitleTrackList()
     {
         if (ItemSubtitleTrackList == null) return;
-        var trackLabels = ItemSubtitleTrackList.Select(track => track.Label).ToList();
-        SubtitleTracks.SyncItems(trackLabels);
+        SubtitleTracks = ItemSubtitleTrackList.Select(track => track.Label).ToList();
     }
 }

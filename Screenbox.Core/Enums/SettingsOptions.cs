@@ -1,4 +1,4 @@
-﻿namespace Screenbox.Core.Enums;
+namespace Screenbox.Core.Enums;
 
 public enum PlayerAutoResizeOption
 {

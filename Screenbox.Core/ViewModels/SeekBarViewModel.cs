@@ -1,5 +1,5 @@
 using System;
-using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -47,7 +47,7 @@ public sealed partial class SeekBarViewModel :
 
     [ObservableProperty] public partial ChapterCue? CurrentChapterCue { get; set; }
 
-    public ObservableCollection<ChapterCue> Chapters { get; }
+    [ObservableProperty] public partial IReadOnlyList<ChapterCue> Chapters { get; set; } = [];
 
     private TimeSpan NaturalDuration => TimeSpan.FromMilliseconds(Length);
 
@@ -59,7 +59,8 @@ public sealed partial class SeekBarViewModel :
 
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
-    private readonly ISettingsService _settingsService;
+    private readonly PlaybackSettingsContext _playbackSettings;
+    private readonly PlayerSettingsContext _playerSettings;
     private readonly PlayerContext _playerContext;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _bufferingTimer;
@@ -75,11 +76,12 @@ public sealed partial class SeekBarViewModel :
     private bool _timeChangeOverride;
     private MediaViewModel? _currentItem;
 
-    public SeekBarViewModel(ISettingsService settingsService, IPlaybackProgressTracker playbackProgressTracker,
-        IWatchStateService watchStateService, WatchStateContext watchStateContext, PlayerContext playerContext,
-        ILogger<SeekBarViewModel> logger)
+    public SeekBarViewModel(PlaybackSettingsContext playbackSettings, PlayerSettingsContext playerSettings,
+        IPlaybackProgressTracker playbackProgressTracker, IWatchStateService watchStateService,
+        WatchStateContext watchStateContext, PlayerContext playerContext, ILogger<SeekBarViewModel> logger)
     {
-        _settingsService = settingsService;
+        _playbackSettings = playbackSettings;
+        _playerSettings = playerSettings;
         _playbackProgressTracker = playbackProgressTracker;
         _watchStateService = watchStateService;
         _watchStateContext = watchStateContext;
@@ -92,7 +94,6 @@ public sealed partial class SeekBarViewModel :
         _originalPositionTimer.IsRepeating = false;
         ShouldShowPreview = true;
         ShouldHandleKeyDown = true;
-        Chapters = new ObservableCollection<ChapterCue>();
 
         if (MediaPlayer != null)
         {
@@ -172,7 +173,7 @@ public sealed partial class SeekBarViewModel :
             if (!_playbackProgressTracker.IsLoaded)
             {
                 await _playbackProgressTracker.LoadFromDiskAsync();
-                _watchStateService.ThresholdPercent = _settingsService.WatchedThresholdPercent;
+                _watchStateService.ThresholdPercent = _playerSettings.WatchedThresholdPercent;
                 await _watchStateService.LoadAsync();
                 if (_currentItem != null)
                 {
@@ -217,7 +218,9 @@ public sealed partial class SeekBarViewModel :
     /// </remarks>
     /// <param name="pointerWheelDelta">The pointer wheel delta value.</param>
     /// <param name="modifiers">A bitwise combination of the enumeration values that specifies the modifier keys held during the change.</param>
-    public void OnSeekBarPointerWheelChanged(double pointerWheelDelta, VirtualKeyModifiers modifiers)
+    /// <param name="isTouchpad"><see langword="true"/> if the input originated from a touchpad;
+    /// <see langword="false"/> if from a mouse; or <see langword="null"/> to detect automatically via delta heuristics.</param>
+    public void OnSeekBarPointerWheelChanged(double pointerWheelDelta, VirtualKeyModifiers modifiers, bool? isTouchpad = null)
     {
         if (!IsSeekable || MediaPlayer is null) return;
 
@@ -228,7 +231,10 @@ public sealed partial class SeekBarViewModel :
             _ => 5_000
         };
 
-        int signedDelta = pointerWheelDelta > 0 ? delta : -delta;
+        bool touchpad = isTouchpad ?? TouchpadHelper.IsTouchpadDelta(pointerWheelDelta);
+        int signedDelta = touchpad
+            ? (pointerWheelDelta < 0 ? delta : -delta)
+            : (pointerWheelDelta > 0 ? delta : -delta);
         var result = UpdatePosition(TimeSpan.FromMilliseconds(signedDelta), isOffset: true, debounce: true);
         TimeSpan offset = result.NewPosition - result.OriginalPosition;
         string extra = $"{(offset > TimeSpan.Zero ? '+' : string.Empty)}{Humanizer.ToDuration(offset)}";
@@ -273,11 +279,11 @@ public sealed partial class SeekBarViewModel :
 
     private void RestoreLastPosition(MediaViewModel media)
     {
-        if (!_settingsService.PersistPlaybackPosition) return;
+        if (!_playbackSettings.PersistPlaybackPosition) return;
 
         TimeSpan lastPosition = _playbackProgressTracker.GetPosition(media.Location);
         if (lastPosition <= TimeSpan.Zero) return;
-        if (_settingsService.RestorePlaybackPosition || media.IsResumeRequested)
+        if (_playbackSettings.RestorePlaybackPosition || media.IsResumeRequested)
         {
             if (media.IsPlaying)
             {
@@ -292,7 +298,15 @@ public sealed partial class SeekBarViewModel :
         }
         else
         {
-            Messenger.Send(new RaiseResumePositionNotificationMessage(lastPosition));
+            Messenger.Send(new NotificationMessage(
+                NotificationLevel.Info,
+                NotificationKind.ResumePosition,
+                actionContent: Humanizer.ToDuration(lastPosition),
+                actionCommand: new RelayCommand(() =>
+                {
+                    Messenger.Send(new CloseNotificationMessage());
+                    Messenger.Send(new ChangeTimeRequestMessage(lastPosition, debounce: false));
+                })));
         }
     }
 
@@ -377,7 +391,7 @@ public sealed partial class SeekBarViewModel :
                 IsSeekable = false;
                 Time = 0;
                 CurrentChapterCue = null;
-                Chapters.Clear();
+                Chapters = [];
             });
         }
         else
@@ -386,7 +400,7 @@ public sealed partial class SeekBarViewModel :
             {
                 Time = 0;
                 CurrentChapterCue = null;
-                Chapters.Clear();
+                Chapters = [];
             });
         }
     }
@@ -453,20 +467,9 @@ public sealed partial class SeekBarViewModel :
         }
     }
 
-    private void UpdateChapters(PlaybackChapterList? chapterList)
+    private void UpdateChapters(IReadOnlyList<ChapterCue>? chapterList)
     {
-        Chapters.Clear();
-        if (chapterList == null) return;
-        if (MediaPlayer != null)
-        {
-            chapterList.Load(MediaPlayer);
-        }
-
-        foreach (ChapterCue chapterCue in chapterList)
-        {
-            Chapters.Add(chapterCue);
-        }
-        // Chapters.SyncItems(chapterList);
+        Chapters = chapterList is { Count: > 0 } ? new List<ChapterCue>(chapterList) : [];
     }
 
     /// <remarks>
@@ -476,7 +479,7 @@ public sealed partial class SeekBarViewModel :
     internal void UpdateProgress(TimeSpan position)
     {
         MediaViewModel? item = _currentItem;
-        if (!_settingsService.PersistPlaybackPosition ||
+        if (!_playbackSettings.PersistPlaybackPosition ||
             item == null || NaturalDuration <= TimeSpan.FromMinutes(1) ||
             DateTimeOffset.Now - _playbackProgressTracker.LastUpdated <= TimeSpan.FromSeconds(3))
             return;

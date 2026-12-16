@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Factories;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
@@ -27,7 +28,7 @@ public sealed class WatchStateContextTests
     }
 
     private static MediaViewModelFactory CreateMediaFactory() =>
-        new(new TestPlayerService(), new PlayerContext(), new LibraryContext());
+        new(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), new LibraryContext());
 
     [Test]
     public async Task InitialState_ShouldBeEmptyAndNotLoaded()
@@ -50,7 +51,7 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(missingFile, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(20));
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         await Assert.That(context.ContinueWatching).IsEmpty();
         await Assert.That(context.IsLoaded).IsTrue();
@@ -80,13 +81,13 @@ public sealed class WatchStateContextTests
         {
             Videos = new VideosLibrary(new List<MediaViewModel>
             {
-                new(playerContext, testPlayerService, file)
+                new(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)).Create(file))
             })
         };
-        var mediaFactory = new MediaViewModelFactory(testPlayerService, playerContext, libraryContext);
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
         var context = new WatchStateContext(service, mediaFactory, new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(1);
         await Assert.That(context.ContinueWatching[0].Name).IsEqualTo("Episode 1.mkv");
@@ -111,13 +112,13 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(newerPath, TimeSpan.FromMinutes(8), duration);
 
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         // Not asserting exact casing here (that is covered by the library-reuse test above);
         // this test is about ordering and filtering, so compare case-insensitively.
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(2);
-        await Assert.That(context.ContinueWatching[0].Name.ToUpperInvariant()).IsEqualTo("NEWER.MKV");
-        await Assert.That(context.ContinueWatching[1].Name.ToUpperInvariant()).IsEqualTo("OLDER.MKV");
+        await Assert.That(context.ContinueWatching[0].Location.ToUpperInvariant()).IsEqualTo(newerPath.ToUpperInvariant());
+        await Assert.That(context.ContinueWatching[1].Location.ToUpperInvariant()).IsEqualTo(olderPath.ToUpperInvariant());
     }
 
     [Test]
@@ -137,10 +138,10 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(filePath, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(20));
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
         MediaViewModel first = context.ContinueWatching[0];
 
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
         MediaViewModel second = context.ContinueWatching[0];
 
         await Assert.That(ReferenceEquals(first, second)).IsTrue();
@@ -163,23 +164,23 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(filePath, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(20));
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(1);
 
         File.Delete(filePath);
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         await Assert.That(context.ContinueWatching).IsEmpty();
     }
 
     [Test]
-    public async Task RefreshAsync_RespectsTheLimit()
+    public async Task RefreshAsync_KeepsAllThirtyPartlyWatchedFiles()
     {
         using var fixture = new TestDirectoryFixture();
         WatchStateService service = await CreateWatchStateServiceAsync(fixture.DirectoryPath);
         var duration = TimeSpan.FromMinutes(20);
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 30; i++)
         {
             string path = Path.Combine(fixture.DirectoryPath, $"ep{i}.mkv");
             await File.WriteAllTextAsync(path, "x");
@@ -187,9 +188,9 @@ public sealed class WatchStateContextTests
         }
 
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
-        await context.RefreshAsync(3);
+        await context.RefreshAsync();
 
-        await Assert.That(context.ContinueWatching.Count).IsEqualTo(3);
+        await Assert.That(context.ContinueWatching.Count).IsEqualTo(30);
     }
 
     [Test]
@@ -209,11 +210,11 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(filePath, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(20));
 
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         // Should resolve successfully using the original casing.
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(1);
-        await Assert.That(context.ContinueWatching[0].Name).IsEqualTo("Episode 1.mkv");
+        await Assert.That(context.ContinueWatching[0].Location).IsEqualTo(filePath);
     }
 
     [Test]
@@ -247,7 +248,7 @@ public sealed class WatchStateContextTests
         await service.LoadAsync();
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         // Should still resolve using the normalized path as a fallback.
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(1);
@@ -279,7 +280,7 @@ public sealed class WatchStateContextTests
         var context = new WatchStateContext(service, CreateMediaFactory(), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
 
         // RefreshAsync should load the cache automatically before querying it.
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
 
         // Should have populated the collection from the database, even without a prior LoadAsync call.
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(1);
@@ -327,7 +328,7 @@ public sealed class WatchStateContextTests
         SynchronizationContext.SetSynchronizationContext(uiContext);
         try
         {
-            await context.RefreshAsync(25);
+            await context.RefreshAsync();
         }
         finally
         {
@@ -347,21 +348,21 @@ public sealed class WatchStateContextTests
     private static readonly TimeSpan Episode = TimeSpan.FromMinutes(20);
 
     private static MediaViewModel CreateMedia(string location) =>
-        new(new PlayerContext(), new TestPlayerService(), new Uri(location));
+        new(new UriMediaSource(new Uri(location)));
 
     private static async Task<MediaViewModel> CreateMediaForFileAsync(string dir, string fileName)
     {
         string path = Path.Combine(dir, fileName);
         await File.WriteAllTextAsync(path, "x");
         StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-        return new MediaViewModel(new PlayerContext(), new TestPlayerService(), file);
+        return new MediaViewModel(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)).Create(file));
     }
 
     private static MediaViewModelFactory CreateLibraryFactory(params MediaViewModel[] videos)
     {
         var testPlayerService = new TestPlayerService();
         var libraryContext = new LibraryContext { Videos = new VideosLibrary(new List<MediaViewModel>(videos)) };
-        return new MediaViewModelFactory(testPlayerService, new PlayerContext(), libraryContext);
+        return new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), libraryContext);
     }
 
     [Test]
@@ -517,7 +518,7 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(finishing.Location, TimeSpan.FromMinutes(5), Episode);
         await service.RecordProgressAsync(other.Location, TimeSpan.FromMinutes(6), Episode);
         var context = new WatchStateContext(service, CreateLibraryFactory(finishing, other), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(2);
 
         await context.RecordProgressAsync(finishing, TimeSpan.FromMinutes(19), Episode);
@@ -560,7 +561,7 @@ public sealed class WatchStateContextTests
         await service.RecordProgressAsync(other.Location, TimeSpan.FromMinutes(6), Episode);
         var stats = new FakeFolderStatsService();
         var context = new WatchStateContext(service, CreateLibraryFactory(half, other), stats, NullLogger<WatchStateContext>.Instance);
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
         await Assert.That(context.ContinueWatching.Count).IsEqualTo(2);
 
         await context.SetWatchedAsync(half, watched: true);
@@ -600,7 +601,7 @@ public sealed class WatchStateContextTests
         MediaViewModel finished = await CreateMediaForFileAsync(fixture.DirectoryPath, "finished.mkv");
         await service.RecordProgressAsync(finished.Location, TimeSpan.FromMinutes(19), Episode);
         var context = new WatchStateContext(service, CreateLibraryFactory(finished), new FakeFolderStatsService(), NullLogger<WatchStateContext>.Instance);
-        await context.RefreshAsync(25);
+        await context.RefreshAsync();
         await Assert.That(context.ContinueWatching).IsEmpty();
 
         await context.SetWatchedAsync(finished, watched: false);

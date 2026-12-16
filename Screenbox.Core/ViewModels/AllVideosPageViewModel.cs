@@ -21,7 +21,9 @@ public sealed partial class AllVideosPageViewModel : ObservableRecipient,
     [ObservableProperty]
     public partial MediaViewModel? ContextMedia { get; set; }
 
-    public ObservableCollection<MediaViewModel> Videos { get; }
+    private readonly BulkObservableCollection<MediaViewModel> _videos = new();
+
+    public ObservableCollection<MediaViewModel> Videos => _videos;
 
     private readonly LibraryContext _libraryContext;
     private readonly DispatcherQueue _dispatcherQueue;
@@ -32,7 +34,6 @@ public sealed partial class AllVideosPageViewModel : ObservableRecipient,
         _libraryContext = libraryContext;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _timer = _dispatcherQueue.CreateTimer();
-        Videos = new ObservableCollection<MediaViewModel>();
 
         Messenger.Register<PropertyChangedMessage<VideosLibrary>>(this);
     }
@@ -50,15 +51,11 @@ public sealed partial class AllVideosPageViewModel : ObservableRecipient,
         {
             // Only sync when the number of items is low enough
             // Sync on too many items can cause UI hang
-            Videos.SyncItems(videos);
+            _videos.SyncItems(videos);
         }
         else
         {
-            Videos.Clear();
-            foreach (MediaViewModel video in videos)
-            {
-                Videos.Add(video);
-            }
+            _videos.ReplaceAll(videos);
         }
 
         // Progressively update when it's still loading
@@ -76,6 +73,6 @@ public sealed partial class AllVideosPageViewModel : ObservableRecipient,
     private void Play(MediaViewModel media)
     {
         if (Videos.Count == 0) return;
-        Messenger.SendQueueAndPlay(media, Videos, true);
+        Messenger.SendQueueAndPlay(media, Videos, true, QueueOrigin.ForLibraryQueue(media));
     }
 }

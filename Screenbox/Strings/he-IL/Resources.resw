@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>ז'אנר לא ידוע</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>All genres</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>הוסף תיקיה</value>
   </data>
@@ -364,7 +367,7 @@
     <value>פתח את מיקום הקובץ</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
-    <value>Open in File Explorer</value>
+    <value>פתח בסייר הקבצים</value>
   </data>
   <data name="OpenWith" xml:space="preserve">
     <value>פתח באמצעות</value>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>תוצאות וידאו עבור "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Playlist results for "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>מיין לפי {0} אפשרות שנבחרה</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filter by {0} genre selected</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>אמן</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>הוסף את כל הקבצים בתיקייה לתור</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>השתמש בהגדרות המערכת</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>כהה</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>בהיר</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>שנה את ערכת הצבעים הכוללת של האפליקציה</value>
@@ -1055,6 +1057,18 @@
   <data name="IncreaseRate" xml:space="preserve">
     <value>הגבר מהירות</value>
   </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>הרצועה הבאה</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>הרצועה הקודמת</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>הפרק הבא</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>הפרק הקודם</value>
+  </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>הוסף לרשימת השמעה</value>
   </data>
@@ -1071,10 +1085,10 @@
     <value>יצא</value>
   </data>
   <data name="SelectedItem" xml:space="preserve">
-    <value>Selected item</value>
+    <value>פריט נבחר</value>
   </data>
   <data name="SelectedItems" xml:space="preserve">
-    <value>Selected items</value>
+    <value>פריטים נבחרים</value>
   </data>
   <data name="NoPlaylists" xml:space="preserve">
     <value>אין רשימות השמעה</value>
@@ -1114,11 +1128,11 @@
     <comment>#Format[String playlistName]</comment>
   </data>
   <data name="PlaylistsSelected_One" xml:space="preserve">
-    <value>{0} playlist selected</value>
+    <value>{0} רשימת השמעה נבחרה</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="PlaylistsSelected_Other" xml:space="preserve">
-    <value>{0} playlists selected</value>
+    <value>{0} רשימות השמעה נבחרו</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="SettingsSavePlaybackPositionHeader" xml:space="preserve">
@@ -1154,14 +1168,37 @@
     <value>Frame captures location</value>
   </data>
   <data name="ChangeFolder" xml:space="preserve">
-    <value>Change folder</value>
+    <value>שנה תיקייה</value>
   </data>
   <data name="Change" xml:space="preserve">
-    <value>Change</value>
+    <value>שינוי</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>יחס גובה-רוחב: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>אפשרויות אודיו</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>אפשרויות כתוביות</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Decrease {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Increase {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>השתמש בהגדרות המערכת</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>בהיר</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>כהה</value>
   </data>
 </root>
 

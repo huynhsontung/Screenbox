@@ -13,6 +13,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Events;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
@@ -41,7 +42,8 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     /// <summary>A library is never this deep. This only stops a walk up the folders from running on forever.</summary>
     private const int MaxFolderDepth = 32;
 
-    private readonly ISettingsService _settings;
+    private readonly GeneralSettingsContext _settings;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly IDatabaseService _database;
     private readonly IMetadataProviderFactory _metadataProviders;
 
@@ -50,6 +52,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     private readonly LibraryContext _libraryContext;
     private readonly PlayerContext _playerContext;
     private readonly PlayQueueContext _playQueueContext;
+    private readonly IFilesService _filesService;
     private readonly DiscordActivityLabels _labels;
     private readonly ILogger<DiscordPresenceService> _logger;
     private readonly IMessenger _messenger = WeakReferenceMessenger.Default;
@@ -75,16 +78,20 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     private DateTimeOffset? _browsingSince;
 
     public DiscordPresenceService(
-        ISettingsService settings,
+        GeneralSettingsContext settings,
+        LibrarySettingsContext librarySettings,
         IDatabaseService database,
         IMetadataProviderFactory metadataProviders,
         LibraryContext libraryContext,
         PlayerContext playerContext,
         PlayQueueContext playQueueContext,
         DiscordActivityLabels labels,
+        IFilesService filesService,
         ILogger<DiscordPresenceService> logger)
     {
+        _filesService = filesService;
         _settings = settings;
+        _librarySettings = librarySettings;
         _database = database;
         _metadataProviders = metadataProviders;
         _libraryContext = libraryContext;
@@ -174,7 +181,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
             }
 
             _ = ReadStatusAsync(pipe, session);
-            await LoadItemAsync(_playQueueContext.CurrentItem, session);
+            await LoadItemAsync(_playQueueContext.CurrentItem?.Media, session);
         }
         catch (Exception e)
         {
@@ -276,13 +283,15 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     [DynamicWindowsRuntimeCast(typeof(StorageFile))]
     private async Task<DiscordMediaSource?> DescribeAsync(MediaViewModel item)
     {
+        StorageFile? file = item.Source is IFileMediaSource fileSource ? await _filesService.ResolveFileAsync(fileSource) : null;
+
         // Music is named by its file alone, so its folders are not read.
         if (item.MediaType == MediaPlaybackType.Music)
         {
-            return new DiscordMediaSource((item.Source as StorageFile)?.Name ?? item.Name, [], false, null, null, IsMusic: true,
+            return new DiscordMediaSource(file?.Name ?? item.Name, [], false, null, null, IsMusic: true,
                 TitleTag: item.MediaInfo.MusicProperties.Title);
         }
-        if (item.Source is not StorageFile file) return new DiscordMediaSource(item.Name, [], false, null, null);
+        if (file is null) return new DiscordMediaSource(item.Name, [], false, null, null);
 
         try
         {
@@ -292,7 +301,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
             (IReadOnlyList<string> walked, bool inLibrary) = ShowFolders.Walk(file.Path, roots, MaxFolderDepth);
             List<string> paths = [.. walked];
             List<string> folders = paths.Select(path => Path.GetFileName(path)).ToList();
-            int seriesIndex = DiscordActivityBuilder.FindSeriesFolder(folders);
+            int seriesIndex = MediaNames.FindSeriesFolder(folders);
             FolderMetadataDto? series = seriesIndex >= 0 ? await _database.LoadFolderMetadataAsync(paths[seriesIndex]) : null;
             FolderMetadataDto? parent = paths.Count == 0 ? null
                 : seriesIndex == 0 ? series
@@ -321,7 +330,7 @@ public sealed class DiscordPresenceService : IDiscordPresenceService,
     /// <param name="paths">The folders above the file, nearest first.</param>
     private async Task<string?> FindOnlineCoverAsync(IReadOnlyList<string> paths)
     {
-        if (!_settings.DiscordShowArtwork || !_settings.MetadataEnabled) return null;
+        if (!_settings.DiscordShowArtwork || !_librarySettings.MetadataEnabled) return null;
 
         foreach (string path in paths)
         {

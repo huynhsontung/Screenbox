@@ -1,6 +1,8 @@
+using Screenbox.Core.MediaSources;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
@@ -48,17 +50,18 @@ public sealed class SeekBarViewModelTests
         var service = new AsyncWatchStateService(inner) { Gate = gate.Task };
         var context = new WatchStateContext(
             service,
-            new MediaViewModelFactory(new TestPlayerService(), new PlayerContext(), new LibraryContext()),
+            new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), new LibraryContext()),
             new FakeFolderStatsService(),
             NullLogger<WatchStateContext>.Instance);
 
         var playerContext = new PlayerContext();
-        MediaViewModel recorded = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep1.mkv"));
-        MediaViewModel next = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep2.mkv"));
+        MediaViewModel recorded = new(new UriMediaSource(new Uri(@"D:\Anime\ep1.mkv")));
+        MediaViewModel next = new(new UriMediaSource(new Uri(@"D:\Anime\ep2.mkv")));
 
         DispatcherQueueTestHelper.EnsureDispatcherQueue();
         var seekBar = new SeekBarViewModel(
-            new TestSettingsService { PersistPlaybackPosition = true },
+            new PlaybackSettingsContext(new MemorySettingsStorage()) { PersistPlaybackPosition = true },
+            new PlayerSettingsContext(new MemorySettingsStorage()),
             new NeverUpdatedTracker(),
             service,
             context,
@@ -113,27 +116,28 @@ public sealed class SeekBarViewModelTests
         var service = new WatchStateService(db, NullLogger<WatchStateService>.Instance);
         var context = new WatchStateContext(
             service,
-            new MediaViewModelFactory(new TestPlayerService(), new PlayerContext(), new LibraryContext()),
+            new MediaViewModelFactory(new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)), new LibraryContext()),
             new FakeFolderStatsService(),
             NullLogger<WatchStateContext>.Instance);
 
         TimeSpan saved = TimeSpan.FromMilliseconds(1_221_357);
         var offers = 0;
         var listener = new object();
-        WeakReferenceMessenger.Default.Register<object, RaiseResumePositionNotificationMessage>(listener, (_, m) =>
+        WeakReferenceMessenger.Default.Register<object, NotificationMessage>(listener, (_, m) =>
         {
-            if (m.Value == saved) Interlocked.Increment(ref offers);
+            if (m.Kind == NotificationKind.ResumePosition && m.ActionContent == Humanizer.ToDuration(saved)) Interlocked.Increment(ref offers);
         });
 
         try
         {
             var playerContext = new PlayerContext();
-            MediaViewModel resumed = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep56.mkv"));
-            MediaViewModel next = new(playerContext, new TestPlayerService(), new Uri(@"D:\Anime\ep57.mkv"));
+            MediaViewModel resumed = new(new UriMediaSource(new Uri(@"D:\Anime\ep56.mkv")));
+            MediaViewModel next = new(new UriMediaSource(new Uri(@"D:\Anime\ep57.mkv")));
 
             DispatcherQueueTestHelper.EnsureDispatcherQueue();
             var seekBar = new SeekBarViewModel(
-                new TestSettingsService { PersistPlaybackPosition = true, RestorePlaybackPosition = false },
+                new PlaybackSettingsContext(new MemorySettingsStorage()) { PersistPlaybackPosition = true, RestorePlaybackPosition = false },
+                new PlayerSettingsContext(new MemorySettingsStorage()),
                 new SavedPositionTracker(saved),
                 service,
                 context,

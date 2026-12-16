@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Models;
 
 namespace Screenbox.Core.Services;
@@ -9,7 +11,7 @@ namespace Screenbox.Core.Services;
 /// Coordinates opt-in online metadata scraping for library folders against
 /// <see cref="IMetadataProvider"/> implementations obtained through
 /// <see cref="IMetadataProviderFactory"/>. Every entry point checks
-/// <see cref="ISettingsService.MetadataEnabled"/> before doing anything else - including before
+/// <see cref="LibrarySettingsContext.MetadataEnabled"/> before doing anything else - including before
 /// asking the factory for a single provider - so nothing network-capable is even constructed while
 /// the feature is off. That check is the basis on which the user accepted this feature: a folder
 /// name is their data, and nothing about it leaves the device until they opt in.
@@ -67,4 +69,20 @@ public interface IMetadataScrapeCoordinator
     /// </para>
     /// </summary>
     Task ScrapeLibraryAsync(IProgress<int>? progress, CancellationToken ct);
+
+    /// <summary>
+    /// Searches every enabled provider for <paramref name="query"/>, in their order, for the user to choose from: at most
+    /// eight results in all, unscored and unfiltered. Nothing, without asking a provider, when online metadata is off or
+    /// the query is blank.
+    /// </summary>
+    Task<IReadOnlyList<FoundMatch>> FindMatchesAsync(string query, CancellationToken ct);
+
+    /// <summary>
+    /// Makes <paramref name="found"/> the folder's match for good: pins it, records it in the scrape cache and applies
+    /// its poster, which still never replaces one the user chose. Scans leave a pinned folder alone.
+    /// </summary>
+    Task PinMatchAsync(string folderPath, FoundMatch found, CancellationToken ct);
+
+    /// <summary>Removes the folder's pin, so the next scan chooses its match again.</summary>
+    Task UnpinAsync(string folderPath);
 }

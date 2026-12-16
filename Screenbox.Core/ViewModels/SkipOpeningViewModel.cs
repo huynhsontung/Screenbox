@@ -27,7 +27,7 @@ public sealed partial class SkipOpeningViewModel : ObservableRecipient, IRecipie
     private TimeSpan _skipTo;
 
     // The chapters of the item playing, kept between position updates.
-    private PlaybackItem? _chaptersItem;
+    private IPlaybackItem? _chaptersItem;
     private int _chaptersCount = -1;
     private List<ChapterSpan> _chapters = [];
 
@@ -63,7 +63,7 @@ public sealed partial class SkipOpeningViewModel : ObservableRecipient, IRecipie
 
     private void OnPositionChanged(IMediaPlayer sender, ValueChangedEventArgs<TimeSpan> args)
     {
-        PlaybackItem? item = sender.PlaybackItem;
+        IPlaybackItem? item = sender.PlaybackItem;
         if (!ReferenceEquals(item, _chaptersItem) || item?.Chapters.Count != _chaptersCount)
         {
             _chaptersItem = item;

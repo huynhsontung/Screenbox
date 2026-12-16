@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Screenbox.Core.Models;
@@ -118,6 +119,26 @@ public static partial class EpisodeInfoParser
     }
 
     /// <summary>
+    /// The release year a file name gives, as <c>Title (1981)</c> or <c>Title.1981.1080p</c>, which
+    /// <see cref="CleanTitle"/> removes. Null for <c>Orbit 2049</c>, where the number is part of the title.
+    /// </summary>
+    /// <param name="fileName">File name, with or without extension.</param>
+    public static int? ParseReleaseYear(string fileName)
+    {
+        string name = Normalize(StripGroupPrefix(StripExtension(fileName)));
+        if (!name.Contains(' ')) name = name.Replace('.', ' ');
+        Match year = BracketedYearRegex().Match(name);
+        if (!year.Success)
+        {
+            name = StripTrailingTags(name);
+            Match tags = ReleaseTagsRegex().Match(name);
+            if (tags.Success && tags.Index > 0) year = TrailingYearRegex().Match(name[..tags.Index].TrimEnd());
+        }
+
+        return year.Success ? int.Parse(year.Value.Trim(' ', '(', ')'), CultureInfo.InvariantCulture) : null;
+    }
+
+    /// <summary>
     /// Reads the show's name from a file name: the clean title up to the episode marker, so
     /// <c>[Group] Show - S01E01 (1080p).mkv</c> gives <c>Show</c>. Empty when the name starts with the marker.
     /// </summary>
@@ -152,6 +173,9 @@ public static partial class EpisodeInfoParser
 
     [GeneratedRegex(@"\s(?:19|20)\d{2}$", RegexOptions.CultureInvariant)]
     private static partial Regex TrailingYearRegex();
+
+    [GeneratedRegex(@"\((?:19|20)\d{2}\)", RegexOptions.CultureInvariant)]
+    private static partial Regex BracketedYearRegex();
 
     private static string StripExtension(string fileName)
     {

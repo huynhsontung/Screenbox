@@ -8,8 +8,10 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using CommunityToolkit.WinUI;
+
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
@@ -108,22 +110,37 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     private readonly DispatcherQueueTimer _osdBadgeTimer;
     private readonly DispatcherQueueTimer _playPauseHoldTimer;
     private readonly IWindowService _windowService;
-    private readonly ISettingsService _settingsService;
-    private readonly IFilesService _filesService;
+    private readonly PlayerSettingsContext _playerSettings;
+    private readonly GeneralSettingsContext _generalSettings;
+    private readonly IQueueService _queueService;
+    private readonly ISourceMetadataService _sourceMetadataService;
+    private readonly IPlaybackMetadataService _playbackMetadataService;
+    private readonly IMediaThumbnailService _thumbnailService;
     private readonly PlayerContext _playerContext;
+    private readonly MediaViewModelFactory _mediaFactory;
     private bool _visibilityOverride;
     private bool _resizeNext;
     private bool _isPlayPauseHoldActive;
     private double _playbackRateBeforeHold;
 
     public PlayerPageViewModel(IWindowService windowService,
-        ISettingsService settingsService, IFilesService filesService, PlayerContext playerContext,
-        INavigationService navigationService)
+        PlayerSettingsContext playerSettings, GeneralSettingsContext generalSettings,
+        IQueueService queueService,
+        ISourceMetadataService sourceMetadataService,
+        IPlaybackMetadataService playbackMetadataService,
+        IMediaThumbnailService thumbnailService,
+        PlayerContext playerContext,
+        INavigationService navigationService, MediaViewModelFactory mediaFactory)
     {
         _windowService = windowService;
-        _settingsService = settingsService;
-        _filesService = filesService;
+        _playerSettings = playerSettings;
+        _generalSettings = generalSettings;
+        _queueService = queueService;
+        _sourceMetadataService = sourceMetadataService;
+        _playbackMetadataService = playbackMetadataService;
+        _thumbnailService = thumbnailService;
         _playerContext = playerContext;
+        _mediaFactory = mediaFactory;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _openingTimer = _dispatcherQueue.CreateTimer();
         _controlsVisibilityTimer = _dispatcherQueue.CreateTimer();
@@ -271,8 +288,18 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         _dispatcherQueue.TryEnqueue(() => UpdatePropertiesWithCurrentItem(current));
         if (current != null)
         {
-            await current.LoadDetailsAsync(_filesService);
-            await current.LoadThumbnailAsync();
+            if (!current.DetailsLoaded)
+            {
+                await current.LoadDetailsAsync(_sourceMetadataService);
+                _dispatcherQueue.TryEnqueue(() => UpdatePropertiesWithCurrentItem(current));
+            }
+
+            if (MediaPlayer?.PlaybackItem is { } playbackItem &&
+                ReferenceEquals(playbackItem.Source, current.Source))
+            {
+                await current.LoadDetailsAsync(_playbackMetadataService, playbackItem);
+            }
+            await current.LoadThumbnailAsync(_thumbnailService);
 
             // Process again in case media type changed after loading details
             _dispatcherQueue.TryEnqueue(() => UpdatePropertiesWithCurrentItem(current));
@@ -295,14 +322,14 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
                 if (items.Count > 0)
                 {
                     if (items.Count == 1 && items[0] is StorageFile file && file.IsSupportedSubtitle() &&
-                        MediaPlayer is VlcMediaPlayer player && Media?.Item.Value != null)
+                        MediaPlayer?.PlaybackItem?.SubtitleTracks is { } subtitleTracks)
                     {
-                        Media.Item.Value.SubtitleTracks.AddExternalSubtitle(player, file, true);
-                        Messenger.Send(new SubtitleAddedNotificationMessage(file));
+                        subtitleTracks.AddExternalSubtitle(file, true);
+                        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.SubtitleAdded, message: file.Name));
                     }
                     else
                     {
-                        Messenger.Send(new PlayFilesMessage(items));
+                        await Messenger.PlayFilesAsync(items, _queueService, _generalSettings.EnqueueAllFilesInFolder);
                     }
 
                     return;
@@ -314,19 +341,19 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
                 Uri? uri = await data.GetWebLinkAsync();
                 if (uri.IsFile)
                 {
-                    Messenger.Send(new PlayMediaMessage(uri));
+                    Messenger.Send(new PlayMediaMessage(_mediaFactory.Create(uri)));
                 }
             }
         }
         catch (Exception exception)
         {
-            Messenger.Send(new MediaLoadFailedNotificationMessage(exception.Message, string.Empty));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.MediaLoadFailed, message: exception.Message));
         }
     }
 
     public bool OnPlayerClick()
     {
-        if (!ControlsHidden) return (_settingsService.PlayerGestureTap == PlaybackActionKind.None) && TryHideControls(true);
+        if (!ControlsHidden) return (_playerSettings.GestureTap == PlaybackActionKind.None) && TryHideControls(true);
         ControlsHidden = false;
         DelayHideControls();
         return true;
@@ -347,7 +374,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     /// </summary>
     /// <remarks>
     /// If the media is currently <see cref="MediaPlaybackState.Paused"/> and
-    /// <see cref="ISettingsService.PlayerGesturePressAndHold"/> is not enabled,
+    /// <see cref="PlayerSettingsContext.GesturePressAndHold"/> is not enabled,
     /// the hold behavior is not available. To activate the hold behavior, the play/pause
     /// key needs to be pressed and held down for at least 500 milliseconds.
     /// </remarks>
@@ -355,7 +382,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     {
         const double HoldingSpeed = 2.0;
 
-        if (!_settingsService.PlayerGesturePressAndHold ||
+        if (!_playerSettings.GesturePressAndHold ||
             _isPlayPauseHoldActive ||
             MediaPlayer is null || MediaPlayer.PlaybackState is MediaPlaybackState.Paused)
             return;
@@ -453,8 +480,8 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     /// <item><description><see cref="VirtualKeyModifiers.Control"/>: Seek using double (<c>2×</c>) the configured interval.</description></item>
     /// <item><description><see cref="VirtualKeyModifiers.Shift"/>: Seek using one-fifth (<c>1/5</c>) of the configured interval.</description></item>
     /// </list>
-    /// The default seek intervals are based on the configured <see cref="ISettingsService.PlayerRewindStep"/>
-    /// and <see cref="ISettingsService.PlayerFastForwardStep"/> values.
+    /// The default seek intervals are based on the configured <see cref="PlayerSettingsContext.RewindStep"/>
+    /// and <see cref="PlayerSettingsContext.FastForwardStep"/> values.
     /// </remarks>
     /// <param name="key">A value of the enumeration that specifies the key that was pressed.</param>
     /// <param name="modifiers">A bitwise combination of the enumeration values that specifies the modifier keys held during the key press.</param>
@@ -466,10 +493,10 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         bool isPlayerVisible = PlayerVisibility == PlayerVisibilityState.Visible;
         int step = key switch
         {
-            VirtualKey.Left when isPlayerVisible => -_settingsService.PlayerRewindStep,
-            VirtualKey.Right when isPlayerVisible => _settingsService.PlayerFastForwardStep,
-            VirtualKey.J => -_settingsService.PlayerRewindStep,
-            VirtualKey.L => _settingsService.PlayerFastForwardStep,
+            VirtualKey.Left when isPlayerVisible => -_playerSettings.RewindStep,
+            VirtualKey.Right when isPlayerVisible => _playerSettings.FastForwardStep,
+            VirtualKey.J => -_playerSettings.RewindStep,
+            VirtualKey.L => _playerSettings.FastForwardStep,
             _ => 0,
         };
 
@@ -665,7 +692,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     public void OnFileLaunched()
     {
-        if (_settingsService.PlayerAutoResize == PlayerAutoResizeOption.OnLaunch)
+        if (_playerSettings.AutoResize == PlayerAutoResizeOption.OnLaunch)
             _resizeNext = true;
     }
 
@@ -713,7 +740,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
                 _windowService.TryExitCompactLayoutAsync();
                 break;
             case WindowViewMode.Default:
-                Playlist playlist = Messenger.Send(new QueueRequestMessage());
+                QueueSession playlist = Messenger.Send(new QueueRequestMessage());
                 bool hasItemsInQueue = playlist.Items.Count > 0;
                 PlayerVisibility = hasItemsInQueue ? PlayerVisibilityState.Minimal : PlayerVisibilityState.Hidden;
                 break;
@@ -731,7 +758,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     [DynamicWindowsRuntimeCast(typeof(Control))]
     public bool TryHideControls(bool skipFocusCheck = false)
     {
-        bool shouldCheckPlaying = _settingsService.PlayerShowControls && !IsPlaying;
+        bool shouldCheckPlaying = _playerSettings.ShowControls && !IsPlaying;
         if (PlayerVisibility != PlayerVisibilityState.Visible || shouldCheckPlaying ||
             SeekBarPointerInteracting || AudioOnly || ControlsHidden) return false;
 
@@ -759,7 +786,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     {
         if (PlayerVisibility != PlayerVisibilityState.Visible || AudioOnly) return;
 
-        int delayInSeconds = _settingsService.PlayerControlsHideDelay;
+        int delayInSeconds = _playerSettings.ControlsHideDelay;
         _controlsVisibilityTimer.Debounce(() => TryHideControls(), TimeSpan.FromSeconds(delayInSeconds));
     }
 
@@ -780,11 +807,11 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     {
         Media = current;
         AudioOnly = current == null || current.MediaType == MediaPlaybackType.Music;
-        ShowVisualizer = current != null && AudioOnly && !string.IsNullOrEmpty(_settingsService.LivelyActivePath);
+        ShowVisualizer = current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
         if (current != null)
         {
             // Auto-resize player window
-            bool shouldBeVisible = _settingsService.PlayerAutoResize == PlayerAutoResizeOption.Always && !AudioOnly;
+            bool shouldBeVisible = _playerSettings.AutoResize == PlayerAutoResizeOption.Always && !AudioOnly;
             if (PlayerVisibility != PlayerVisibilityState.Visible)
             {
                 PlayerVisibility = shouldBeVisible ? PlayerVisibilityState.Visible : PlayerVisibilityState.Minimal;
@@ -817,12 +844,12 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
             IsPlaying = state == MediaPlaybackState.Playing;
             IsOpening = false;
 
-            if (!IsPlaying && _settingsService.PlayerShowControls)
+            if (!IsPlaying && _playerSettings.ShowControls)
             {
                 ControlsHidden = false;
             }
 
-            if (!IsPlaying && !_settingsService.PlayerShowControls)
+            if (!IsPlaying && !_playerSettings.ShowControls)
             {
                 DelayHideControls();
             }
@@ -836,7 +863,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private void OnNaturalVideoSizeChanged(IMediaPlayer sender, EventArgs args)
     {
-        if (!_resizeNext && _settingsService.PlayerAutoResize != PlayerAutoResizeOption.Always) return;
+        if (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always) return;
         _resizeNext = false;
 
         _dispatcherQueue.TryEnqueue(() =>

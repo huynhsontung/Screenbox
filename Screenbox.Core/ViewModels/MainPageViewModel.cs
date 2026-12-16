@@ -1,22 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
-using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage;
 using Windows.System;
 using Windows.UI.Xaml.Controls;
 
@@ -26,14 +24,10 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>,
     IRecipient<NavigationViewDisplayModeRequestMessage>,
     IRecipient<CriticalErrorMessage>,
-    IRecipient<SettingsChangedMessage>
+    IRecipient<SettingChangedMessage<GeneralSettingsContext, bool>>
 {
     private const int TriggerSeekMultiplier = 4;
     private const int VolumeAdjustmentStep = 2;
-
-    private const int MaxSuggestionsPerCategory = 6;
-    private const int MaxTotalSuggestions = 10;
-    private const double IndexWeightFactor = 0.1;
 
     [ObservableProperty] public partial bool PlayerVisible { get; set; }
     [ObservableProperty] public partial bool ShouldUseMargin { get; set; }
@@ -49,14 +43,14 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     [NotifyPropertyChangedRecipients]
     public partial NavigationViewDisplayMode NavigationViewDisplayMode { get; set; }
 
-    private readonly ISettingsService _settingsService;
+    private readonly PlayerSettingsContext _playerSettings;
+    private readonly GeneralSettingsContext _generalSettings;
     private readonly ISearchService _searchService;
     private readonly INavigationService _navigationService;
-    private readonly LibraryContext _libraryContext;
     private readonly ILibraryCoordinator _libraryCoordinator;
     private readonly PlaylistsContext _playlistsContext;
     private readonly IPlaylistService _playlistService;
-    private readonly IPlaylistViewModelFactory _playlistFactory;
+    private readonly IRecentMediaCoordinator _recentMediaCoordinator;
     private readonly ILogger<MainPageViewModel> _logger;
 
     /// <summary>
@@ -67,36 +61,37 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     /// </value>
     public ObservableCollection<SearchSuggestion> SearchSuggestions { get; }
 
-    public MainPageViewModel(ISettingsService settingsService, ISearchService searchService, INavigationService navigationService,
+    public MainPageViewModel(PlayerSettingsContext playerSettings, GeneralSettingsContext generalSettings, ISearchService searchService, INavigationService navigationService,
         LibraryContext libraryContext, ILibraryCoordinator libraryCoordinator,
-        PlaylistsContext playlistsContext, IPlaylistService playlistService, IPlaylistViewModelFactory playlistFactory,
+        PlaylistsContext playlistsContext, IPlaylistService playlistService,
+        IRecentMediaCoordinator recentMediaCoordinator,
         ILogger<MainPageViewModel> logger)
     {
-        _settingsService = settingsService;
+        _playerSettings = playerSettings;
+        _generalSettings = generalSettings;
         _searchService = searchService;
         _navigationService = navigationService;
-        _libraryContext = libraryContext;
         _libraryCoordinator = libraryCoordinator;
         _playlistsContext = playlistsContext;
         _playlistService = playlistService;
-        _playlistFactory = playlistFactory;
+        _recentMediaCoordinator = recentMediaCoordinator;
         _logger = logger;
         SearchQuery = string.Empty;
         CriticalErrorMessage = string.Empty;
         SearchSuggestions = new ObservableCollection<SearchSuggestion>();
-        IsBackgroundGlowEnabled = settingsService.BackgroundGlow;
+        IsBackgroundGlowEnabled = generalSettings.BackgroundGlow;
 
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
         Messenger.Register<NavigationViewDisplayModeRequestMessage>(this);
         Messenger.Register<CriticalErrorMessage>(this);
-        Messenger.Register<SettingsChangedMessage>(this);
+        Messenger.Register<SettingChangedMessage<GeneralSettingsContext, bool>>(this);
     }
 
-    public void Receive(SettingsChangedMessage message)
+    public void Receive(SettingChangedMessage<GeneralSettingsContext, bool> message)
     {
-        if (message.SettingsName == nameof(ISettingsService.BackgroundGlow))
+        if (message.PropertyName == nameof(GeneralSettingsContext.BackgroundGlow))
         {
-            IsBackgroundGlowEnabled = _settingsService.BackgroundGlow;
+            IsBackgroundGlowEnabled = message.NewValue;
         }
     }
 
@@ -124,16 +119,32 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
                _navigationService.TryGetPageType(metadata.RootViewModelType, out pageType);
     }
 
-    public void ProcessGamepadKeyDown(VirtualKey key)
+    /// <summary>
+    /// Interprets supported gamepad input and executes the corresponding playback command.
+    /// </summary>
+    /// <remarks>
+    /// The following gamepad keys are handled:
+    /// <list type="bullet">
+    /// <item><description><see cref="VirtualKey.GamepadRightThumbstickLeft"/> and <see cref="VirtualKey.GamepadLeftShoulder"/>: Rewind the playback by the configured rewind step.</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadRightThumbstickRight"/> and <see cref="VirtualKey.GamepadRightShoulder"/>: Fast forward the playback by the configured fast forward step.</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadLeftTrigger"/> when <see cref="PlayerVisible"/>: Rewind the playback by the configured rewind step multiplied by the trigger seek multiplier (<c>4×</c>).</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadRightTrigger"/> when <see cref="PlayerVisible"/>: Fast forward the playback by the configured fast forward step multiplied by the trigger seek multiplier (<c>4×</c>).</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadRightThumbstickUp"/>: Increase the volume by <c>2</c>.</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadRightThumbstickDown"/>: Decrease the volume by <c>2</c>.</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadX"/>: Toggle play/pause.</description></item>
+    /// <item><description><see cref="VirtualKey.GamepadView"/> when <see cref="PlayerVisible"/> or <see cref="NavigationViewDisplayMode"/> is <see cref="NavigationViewDisplayMode.Expanded"/>: Toggle player visibility.</description></item>
+    /// </list>
+    /// The default seek intervals are based on the configured <see cref="PlayerSettingsContext.RewindStep"/>
+    /// and <see cref="PlayerSettingsContext.FastForwardStep"/> values.
+    /// </remarks>
+    /// <param name="key">The virtual key that was pressed.</param>
+    public void HandleGamepadKey(VirtualKey key)
     {
-        // All Gamepad keys are in the range of [195, 218]
-        if ((int)key < 195 || (int)key > 218) return;
+        QueueSession queue = Messenger.Send(new QueueRequestMessage());
+        if (queue.IsEmpty) return;
 
-        Playlist playlist = Messenger.Send(new QueueRequestMessage());
-        if (playlist.IsEmpty) return;
-
-        int rewindStep = _settingsService.PlayerRewindStep;
-        int fastForwardStep = _settingsService.PlayerFastForwardStep;
+        int rewindStep = _playerSettings.RewindStep;
+        int fastForwardStep = _playerSettings.FastForwardStep;
 
         switch (key)
         {
@@ -182,27 +193,15 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     /// <param name="text">A search query string used to filter suggestions.</param>
     public void UpdateSearchSuggestions(string text)
     {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            SearchSuggestions.Clear();
-            return;
-        }
+        IReadOnlyList<SearchSuggestion> suggestions = _searchService.GetSuggestions(text);
 
-        string queryText = text.Trim();
-        var result = _searchService.SearchLocalLibrary(_libraryContext, queryText);
-        var newSuggestions = GetSuggestItems(result, queryText).ToList();
-
-        if (newSuggestions.Count == 0)
+        // Special case: prevent AutoSuggestBox suggestion list animations when there are no results.
+        for (int i = 0; i < suggestions.Count; i++)
         {
-            newSuggestions.Add(new SearchSuggestion(SearchSuggestionType.None, queryText));
-        }
-
-        for (int i = 0; i < newSuggestions.Count; i++)
-        {
+            SearchSuggestion newItem = suggestions[i];
             if (i < SearchSuggestions.Count)
             {
-                var newItem = newSuggestions[i];
-                var oldItem = SearchSuggestions[i];
+                SearchSuggestion oldItem = SearchSuggestions[i];
                 if (!Equals(oldItem, newItem))
                 {
                     SearchSuggestions[i] = newItem;
@@ -210,14 +209,22 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             }
             else
             {
-                SearchSuggestions.Add(newSuggestions[i]);
+                SearchSuggestions.Add(newItem);
             }
         }
 
-        for (int i = SearchSuggestions.Count - 1; i >= newSuggestions.Count; i--)
+        for (int i = SearchSuggestions.Count - 1; i >= suggestions.Count; i--)
         {
             SearchSuggestions.RemoveAt(i);
         }
+    }
+
+    /// <summary>
+    /// Clears the <see cref="SearchSuggestions"/> collection.
+    /// </summary>
+    public void ClearSearchSuggestions()
+    {
+        SearchSuggestions.Clear();
     }
 
     public void SubmitSearch(string queryText)
@@ -225,7 +232,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         string searchQuery = queryText.Trim();
         if (searchQuery.Length > 0)
         {
-            SearchResult result = _searchService.SearchLocalLibrary(_libraryContext, searchQuery);
+            SearchResult result = _searchService.SearchLocalLibrary(searchQuery);
             _navigationService.Navigate(typeof(SearchResultPageViewModel), result);
         }
     }
@@ -245,51 +252,10 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             case ArtistViewModel artist:
                 _navigationService.Navigate(typeof(ArtistDetailsPageViewModel), artist);
                 break;
+            case PlaylistViewModel playlist:
+                _navigationService.Navigate(typeof(PlaylistDetailsPageViewModel), playlist);
+                break;
         }
-    }
-
-    private IReadOnlyList<SearchSuggestion> GetSuggestItems(SearchResult result, string searchQuery)
-    {
-        if (!result.HasItems) return Array.Empty<SearchSuggestion>();
-
-        IEnumerable<SearchSuggestion> songs = result.Songs
-            .Take(MaxSuggestionsPerCategory)
-            .Select(s => new SearchSuggestion(SearchSuggestionType.Song, s.Name, s));
-        IEnumerable<SearchSuggestion> videos = result.Videos
-            .Take(MaxSuggestionsPerCategory)
-            .Select(v => new SearchSuggestion(SearchSuggestionType.Video, v.Name, v));
-        IEnumerable<SearchSuggestion> artists = result.Artists
-            .Take(MaxSuggestionsPerCategory)
-            .Select(a => new SearchSuggestion(SearchSuggestionType.Artist, a.Name, a));
-        IEnumerable<SearchSuggestion> albums = result.Albums
-            .Take(MaxSuggestionsPerCategory)
-            .Select(a => new SearchSuggestion(SearchSuggestionType.Album, a.Name, a));
-        IEnumerable<(double, SearchSuggestion)> searchResults = songs
-            .Concat(videos).Concat(artists).Concat(albums)
-            .Select(item => (GetRanking(item.Text, searchQuery), item))
-            .OrderBy(t => t.Item1)
-            .Take(MaxTotalSuggestions);
-
-        return searchResults.Select(t => t.Item2).ToArray();
-    }
-
-    private static double GetRanking(string text, string query)
-    {
-        if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(query))
-            return -1;
-
-        int index = text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase);
-        if (query.Contains(' ') || index < 0)
-        {
-            return index;
-        }
-
-        string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        double wordRank = words
-            .Select(s => s.IndexOf(query, StringComparison.CurrentCultureIgnoreCase))
-            .Where(i => i >= 0)
-            .Average();
-        return (index * IndexWeightFactor) + wordRank;
     }
 
     public async Task FetchLibraries()
@@ -314,6 +280,9 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             // This is necessary because playlist items may reference media that is not yet loaded in the library context
             // Fetching library may take too long so we can't wait for it to finish before fetching playlists
             await FetchPlaylistsAsync();
+
+            // Replace placeholder album/artist/playlist items now that both libraries and playlists are loaded
+            await _recentMediaCoordinator.LoadAsync(forceReload: true);
         }
         catch (Exception e)
         {
@@ -329,11 +298,11 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         }
         catch (UnauthorizedAccessException)
         {
-            Messenger.Send(new RaiseLibraryAccessDeniedNotificationMessage(KnownLibraryId.Music));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.MusicLibraryAccessDenied));
         }
         catch (Exception e)
         {
-            Messenger.Send(new ErrorMessage(null, e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
             _logger.LogError(e, "Failed to fetch the music library.");
         }
     }
@@ -346,11 +315,11 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         }
         catch (UnauthorizedAccessException)
         {
-            Messenger.Send(new RaiseLibraryAccessDeniedNotificationMessage(KnownLibraryId.Videos));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.VideosLibraryAccessDenied));
         }
         catch (Exception e)
         {
-            Messenger.Send(new ErrorMessage(null, e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
             _logger.LogError(e, "Failed to fetch the videos library.");
         }
     }
@@ -366,7 +335,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
             _playlistsContext.Playlists.Clear();
             foreach (var p in loaded)
             {
-                var playlist = _playlistFactory.Create();
+                var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
                 try
                 {
                     playlist.Load(p);
@@ -380,7 +349,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         }
         catch (Exception e)
         {
-            Messenger.Send(new ErrorMessage(null, e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
             _logger.LogError(e, "Failed to fetch playlists.");
         }
     }

@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http;
 using System.Threading;
+using System.Linq;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
@@ -15,6 +17,26 @@ public sealed class JikanMetadataProviderTests
         JikanMetadataProvider provider = new(new HttpClient(new StubHttpMessageHandler(HttpStatusCode.OK, "{}")));
 
         await Assert.That(provider.Name).IsEqualTo("jikan");
+    }
+
+    [Test]
+    public async Task SearchAsync_ReadsTypeAndEpisodes()
+    {
+        const string body = """
+            {"data":[
+              {"mal_id":1,"title":"Lantern Hours","type":"TV","episodes":24},
+              {"mal_id":2,"title":"Lantern Hours: The Long Night","type":"Movie","episodes":1},
+              {"mal_id":3,"title":"Lantern Hours Recap","type":"TV Special","episodes":null},
+              {"mal_id":4,"title":"Lantern Hours Web","type":"ONA"}]}
+            """;
+        JikanMetadataProvider provider = new(new HttpClient(new StubHttpMessageHandler(HttpStatusCode.OK, body)));
+
+        IReadOnlyList<MetadataMatch> matches = await provider.SearchAsync("Lantern Hours", CancellationToken.None);
+
+        await Assert.That(matches.Select(m => m.Format)).IsEquivalentTo(
+            [MediaFormat.TvSeries, MediaFormat.Film, MediaFormat.Special, MediaFormat.Ona]);
+        await Assert.That(matches[0].Episodes).IsEqualTo(24);
+        await Assert.That(matches[2].Episodes).IsNull();
     }
 
     [Test]
@@ -148,7 +170,7 @@ public sealed class JikanMetadataProviderTests
         // actually starts (CallCount reaches 1), unlike the pre-cancelled-caller case.
         StubHttpMessageHandler handler = new(async (_, ct) =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("""{ "data": [] }""")
@@ -156,7 +178,7 @@ public sealed class JikanMetadataProviderTests
         });
         JikanMetadataProvider provider = new(
             new HttpClient(handler),
-            requestTimeout: TimeSpan.FromMilliseconds(250));
+            requestTimeout: TimeSpan.FromSeconds(2));
 
         IReadOnlyList<MetadataMatch> matches = await provider.SearchAsync("query", CancellationToken.None);
 

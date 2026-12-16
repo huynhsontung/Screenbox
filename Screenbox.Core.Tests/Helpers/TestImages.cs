@@ -71,24 +71,46 @@ internal static class TestImages
         await File.WriteAllBytesAsync(path, bytes);
     }
 
-    private static async Task<byte[]> EncodeAsync(Guid encoderId, byte[] pixels, int width, int height, ushort? orientation)
+    // The per-test hook makes thread-pool threads single-threaded apartments that nothing pumps, and the Windows codec
+    // then fails at random (E_INVALIDARG) when a test's encode lands on one. A thread of its own, in the
+    // multithreaded apartment, keeps every codec call off those threads.
+    private static Task<byte[]> EncodeAsync(Guid encoderId, byte[] pixels, int width, int height, ushort? orientation)
+    {
+        TaskCompletionSource<byte[]> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Thread thread = new(() =>
+        {
+            try
+            {
+                done.SetResult(Encode(encoderId, pixels, width, height, orientation));
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+        return done.Task;
+    }
+
+    private static byte[] Encode(Guid encoderId, byte[] pixels, int width, int height, ushort? orientation)
     {
         using InMemoryRandomAccessStream stream = new();
-        BitmapEncoder encoder = await BitmapEncoder.CreateAsync(encoderId, stream);
+        BitmapEncoder encoder = BitmapEncoder.CreateAsync(encoderId, stream).AsTask().GetAwaiter().GetResult();
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)width, (uint)height, 96, 96, pixels);
         if (orientation is { } value)
         {
-            await encoder.BitmapProperties.SetPropertiesAsync(new BitmapPropertySet
+            encoder.BitmapProperties.SetPropertiesAsync(new BitmapPropertySet
             {
                 { "System.Photo.Orientation", new BitmapTypedValue(value, PropertyType.UInt16) }
-            });
+            }).AsTask().GetAwaiter().GetResult();
         }
 
-        await encoder.FlushAsync();
+        encoder.FlushAsync().AsTask().GetAwaiter().GetResult();
 
         stream.Seek(0);
         using DataReader reader = new(stream.GetInputStreamAt(0));
-        await reader.LoadAsync((uint)stream.Size);
+        reader.LoadAsync((uint)stream.Size).AsTask().GetAwaiter().GetResult();
         byte[] bytes = new byte[stream.Size];
         reader.ReadBytes(bytes);
         return bytes;

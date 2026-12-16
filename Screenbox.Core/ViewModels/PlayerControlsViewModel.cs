@@ -21,12 +21,14 @@ using Windows.System;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class PlayerControlsViewModel : ObservableRecipient,
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, bool>>,
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
-    IRecipient<SettingsChangedMessage>,
     IRecipient<TogglePlayPauseMessage>,
-    IRecipient<ChangePlaybackRateRequestMessage>,
+    IRecipient<TrackNavigationMessage>,
     IRecipient<PropertyChangedMessage<PlayerVisibilityState>>,
-    IRecipient<PropertyChangedMessage<WindowViewMode>>
+    IRecipient<PropertyChangedMessage<WindowViewMode>>,
+    IRecipient<QueueCanNavigateChangedMessage>
 {
     /// <summary>
     /// The observable play queue state. Bind to this for <c>Items</c>,
@@ -45,10 +47,6 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool IsPlaying { get; set; }
     [ObservableProperty] public partial bool IsFullscreen { get; set; }
     [ObservableProperty] public partial string? TitleName { get; set; } // TODO: Handle VLC title name
-    [ObservableProperty] public partial double PlaybackRate { get; set; }
-    [ObservableProperty] public partial double AudioTimingOffset { get; set; }
-    [ObservableProperty] public partial double SubtitleTimingOffset { get; set; }
-
     /// <summary>
     /// Gets or sets the subtitle size as a percentage. It is a double because it binds to a slider.
     /// </summary>
@@ -75,7 +73,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly IWindowService _windowService;
-    private readonly ISettingsService _settingsService;
+    private readonly PlayerSettingsContext _playerSettings;
     private readonly PlayerContext _playerContext;
     private readonly IFilesService _filesService;
     private readonly IPlayQueueCoordinator _coordinator;
@@ -86,27 +84,23 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         PlayQueueContext playQueue,
         IFilesService filesService,
         IPlayQueueCoordinator coordinator,
-        ISettingsService settingsService,
+        PlayerSettingsContext playerSettings,
         IWindowService windowService,
         PlayerContext playerContext)
     {
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _windowService = windowService;
-        _settingsService = settingsService;
+        _playerSettings = playerSettings;
         _playerContext = playerContext;
         _filesService = filesService;
         _coordinator = coordinator;
-        PlaybackRate = 1.0;
-        AudioTimingOffset = 0.0;
-        SubtitleTimingOffset = 0.0;
-        IsAdvancedModeActive = settingsService.AdvancedMode;
+        IsAdvancedModeActive = playerSettings.AdvancedMode;
         IsMinimal = true;
-        IsDisplayingRemainingTime = settingsService.PersistentShowRemainingTime;
-        PlayerShowChapters = settingsService.PlayerShowChapters;
-        SubtitleScale = settingsService.SubtitleScale;
+        IsDisplayingRemainingTime = playerSettings.ShowRemainingTime;
+        PlayerShowChapters = playerSettings.ShowChapters;
+        SubtitleScale = playerSettings.SubtitleScale;
         PlayQueue = playQueue;
         PlayQueue.PropertyChanged += PlayQueueOnPropertyChanged;
-        _coordinator.CanNavigateChanged += OnCoordinatorCanNavigateChanged;
 
         if (MediaPlayer != null)
         {
@@ -114,27 +108,34 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
             MediaPlayer.NaturalVideoSizeChanged += OnNaturalVideoSizeChanged;
         }
 
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, bool>>(this);
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
-        Messenger.Register<SettingsChangedMessage>(this);
         Messenger.Register<TogglePlayPauseMessage>(this);
-        Messenger.Register<ChangePlaybackRateRequestMessage>(this);
+        Messenger.Register<TrackNavigationMessage>(this);
         Messenger.Register<PropertyChangedMessage<PlayerVisibilityState>>(this);
         Messenger.Register<PropertyChangedMessage<WindowViewMode>>(this);
+        Messenger.Register<QueueCanNavigateChangedMessage>(this);
     }
 
-    public void Receive(SettingsChangedMessage message)
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, bool> message)
     {
-        switch (message.SettingsName)
+        if (message.PropertyName == nameof(PlayerSettingsContext.ShowChapters))
         {
-            case nameof(SettingsPageViewModel.AdvancedMode):
-                IsAdvancedModeActive = _settingsService.AdvancedMode;
-                break;
-            case nameof(SettingsPageViewModel.PlayerShowChapters):
-                PlayerShowChapters = _settingsService.PlayerShowChapters;
-                break;
-            case nameof(ISettingsService.SubtitleScale):
-                SubtitleScale = _settingsService.SubtitleScale;
-                break;
+            PlayerShowChapters = message.NewValue;
+        }
+        else if (message.PropertyName == nameof(PlayerSettingsContext.AdvancedMode))
+        {
+            IsAdvancedModeActive = message.NewValue;
+        }
+    }
+
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, int> message)
+    {
+        // Only this view model's own settings: tests run several contexts on the shared messenger at once.
+        if (message.PropertyName == nameof(PlayerSettingsContext.SubtitleScale) && ReferenceEquals(message.Context, _playerSettings))
+        {
+            SubtitleScale = message.NewValue;
         }
     }
 
@@ -156,21 +157,34 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     public void Receive(TogglePlayPauseMessage message)
     {
-        if (!HasActiveItem || MediaPlayer == null) return;
+        if (!HasActiveItem || MediaPlayer is null)
+            return;
+
+        PlayPause();
+
         if (message.ShowBadge)
         {
-            PlayPauseWithBadge();
-        }
-        else
-        {
-            PlayPause();
+            Messenger.Send(
+                new PlayerOsdUpdateMessage(
+                    IsPlaying ? PlaybackCommandKind.Pause : PlaybackCommandKind.Play)
+                .ShowBadge());
         }
     }
 
-    public void Receive(ChangePlaybackRateRequestMessage message)
+    public async void Receive(TrackNavigationMessage message)
     {
-        SetPlaybackRate(message.Value);
-        message.Reply(PlaybackRate);
+        if (MediaPlayer is null)
+            return;
+
+        switch (message.Direction)
+        {
+            case TrackNavigationDirection.Next when CanGoNext():
+                await _coordinator.NextAsync();
+                break;
+            case TrackNavigationDirection.Previous when CanGoPrevious():
+                await _coordinator.PreviousAsync();
+                break;
+        }
     }
 
     public void Receive(PropertyChangedMessage<PlayerVisibilityState> message)
@@ -179,15 +193,46 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     }
 
     /// <summary>
-    /// Toggles the playback state of the active item and displays a badge indicating the new state.
+    /// Handles toggling the playback state.
     /// </summary>
-    public void PlayPauseWithBadge()
+    public void HandlePlaybackStateToggleKey()
     {
         if (!HasActiveItem)
             return;
 
-        PlayPause();
-        Messenger.Send(new PlayerOsdUpdateMessage(IsPlaying ? PlaybackCommandKind.Pause : PlaybackCommandKind.Play).ShowBadge());
+        Messenger.Send(new TogglePlayPauseMessage(showBadge: true));
+    }
+
+    /// <summary>
+    /// Handles track navigation based on keyboard input.
+    /// </summary>
+    /// <remarks>
+    /// The following keys determine the resize action:
+    /// <list type="bullet">
+    /// <item><description><see cref="VirtualKey.PageUp"/>, or <see cref="VirtualKey.P"/> with <see cref="VirtualKeyModifiers.Shift"/>: Navigate to the previous track.</description></item>
+    /// <item><description><see cref="VirtualKey.PageDown"/>, or <see cref="VirtualKey.N"/> with <see cref="VirtualKeyModifiers.Shift"/>: Navigate to the next track.</description></item>
+    /// </list>
+    /// </remarks>
+    /// <param name="key">The key that was pressed.</param>
+    /// <param name="modifiers">The modifier keys held during the key press.</param>
+    public void HandleTrackNavigationKey(VirtualKey key, VirtualKeyModifiers modifiers)
+    {
+        if (!HasActiveItem || MediaPlayer is null)
+            return;
+
+        switch (key)
+        {
+            case VirtualKey.PageUp:
+            case VirtualKey.P when modifiers is VirtualKeyModifiers.Shift:
+                Messenger.Send(new TrackNavigationMessage(TrackNavigationDirection.Previous));
+                Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.Previous).ShowBadge());
+                break;
+            case VirtualKey.PageDown:
+            case VirtualKey.N when modifiers is VirtualKeyModifiers.Shift:
+                Messenger.Send(new TrackNavigationMessage(TrackNavigationDirection.Next));
+                Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.Next).ShowBadge());
+                break;
+        }
     }
 
     /// <summary>
@@ -207,7 +252,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         if (MediaPlayer?.PlaybackItem is null)
             return;
 
-        PlaybackSubtitleTrackList tracks = MediaPlayer.PlaybackItem.SubtitleTracks;
+        ISubtitleTrackList tracks = MediaPlayer.PlaybackItem.SubtitleTracks;
         int count = tracks.Count;
         if (count == 0 || (count > 1 && modifiers == VirtualKeyModifiers.None))
             return;
@@ -238,43 +283,17 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     partial void OnIsDisplayingRemainingTimeChanged(bool value)
     {
-        _settingsService.PersistentShowRemainingTime = value;
-    }
-
-    partial void OnPlaybackRateChanged(double value)
-    {
-        if (MediaPlayer == null) return;
-        MediaPlayer.PlaybackRate = value;
-    }
-
-    partial void OnAudioTimingOffsetChanged(double value)
-    {
-        if (MediaPlayer == null) return;
-
-        if (MediaPlayer is VlcMediaPlayer vlcMediaPlayer)
-        {
-            vlcMediaPlayer.AudioDelay = value;
-        }
-    }
-
-    partial void OnSubtitleTimingOffsetChanged(double value)
-    {
-        if (MediaPlayer == null) return;
-
-        if (MediaPlayer is VlcMediaPlayer vlcMediaPlayer)
-        {
-            vlcMediaPlayer.SubtitleDelay = value;
-        }
+        _playerSettings.ShowRemainingTime = value;
     }
 
     partial void OnSubtitleScaleChanged(double value)
     {
         // The setting already holds this value when it is being loaded or followed from elsewhere.
         int scale = SubtitleScaleRange.FromSlider(value);
-        if (_settingsService.SubtitleScale == scale) return;
+        if (_playerSettings.SubtitleScale == scale) return;
 
-        _settingsService.SubtitleScale = scale;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.SubtitleScale), typeof(PlayerControlsViewModel)));
+        // The context announces the change, which the subtitle resizer follows.
+        _playerSettings.SubtitleScale = scale;
     }
 
     private void PlayQueueOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -283,8 +302,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         {
             case nameof(PlayQueueContext.CurrentItem):
                 HasActiveItem = PlayQueue.CurrentItem is not null;
-                SubtitleTimingOffset = 0;
-                AudioTimingOffset = 0;
+                Messenger.Send(new ResetPlaybackSessionMessage());
                 break;
         }
     }
@@ -324,7 +342,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         }
     }
 
-    private void OnCoordinatorCanNavigateChanged(object? sender, EventArgs e)
+    public void Receive(QueueCanNavigateChangedMessage message)
     {
         NextCommand.NotifyCanExecuteChanged();
         PreviousCommand.NotifyCanExecuteChanged();
@@ -351,12 +369,6 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
             MediaPlayer.Play();
             MediaPlayer.Position = pos;
         });
-    }
-
-    [RelayCommand]
-    private void SetPlaybackRate(double rate)
-    {
-        PlaybackRate = rate;
     }
 
     [RelayCommand]
@@ -431,7 +443,6 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     /// <summary>
     /// Saves a snapshot of the current video frame to the configured folder, falling back
     /// to the Pictures library when the folder is not set or cannot be accessed.
-    /// Sends a <see cref="FailedToSaveFrameNotificationMessage"/> on failure.
     /// </summary>
     [RelayCommand(CanExecute = nameof(HasVideo))]
     private async Task SaveSnapshotAsync()
@@ -439,43 +450,21 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         if (MediaPlayer?.PlaybackState is not (MediaPlaybackState.Paused or MediaPlaybackState.Playing)) return;
         try
         {
-            StorageFile file = await SaveSnapshotInternalAsync(MediaPlayer);
-            Messenger.Send(new RaiseFrameSavedNotificationMessage(file));
+            StorageFile file = await _filesService.SaveSnapshotAsync(MediaPlayer, _playerSettings.FrameCaptureFolderToken);
+            Messenger.Send(new NotificationMessage(
+                NotificationLevel.Success,
+                NotificationKind.FrameSaved,
+                actionContent: file.Name,
+                actionCommand: new RelayCommand(() => _filesService.OpenFileLocationAsync(file))));
         }
         catch (UnauthorizedAccessException)
         {
-            Messenger.Send(new RaiseLibraryAccessDeniedNotificationMessage(KnownLibraryId.Pictures));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.PicturesLibraryAccessDenied));
         }
         catch (Exception e)
         {
-            Messenger.Send(new FailedToSaveFrameNotificationMessage(e.Message));
-        }
-    }
-
-    private async Task<StorageFile> SaveSnapshotInternalAsync(IMediaPlayer mediaPlayer)
-    {
-        if (mediaPlayer is not VlcMediaPlayer player)
-        {
-            throw new NotImplementedException("Not supported on non VLC players");
-        }
-
-        StorageFolder tempFolder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(
-            $"snapshot_{DateTimeOffset.Now.Ticks}",
-            CreationCollisionOption.FailIfExists);
-
-        try
-        {
-            if (!player.VlcPlayer.TakeSnapshot(0, tempFolder.Path, 0, 0))
-                throw new Exception("VLC failed to save snapshot");
-
-            StorageFile file = (await tempFolder.GetFilesAsync())[0];
-            StorageFolder destFolder = await _filesService.GetFrameCaptureFolderAsync(_settingsService.FrameCaptureFolderToken);
-            return await file.CopyAsync(destFolder, $"Screenbox_{DateTimeOffset.Now:yyyyMMdd_HHmmss}{file.FileType}",
-                NameCollisionOption.GenerateUniqueName);
-        }
-        finally
-        {
-            await tempFolder.DeleteAsync(StorageDeleteOption.PermanentDelete);
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.FrameSaveFailed, message: e.Message));
         }
     }
 }
+

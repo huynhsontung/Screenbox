@@ -8,6 +8,8 @@ namespace Screenbox.Behaviors;
 
 internal sealed partial class ThumbnailGridViewBehavior : Behavior<GridView>
 {
+    private readonly IMediaThumbnailService _thumbnailService = Ioc.Default.GetRequiredService<IMediaThumbnailService>();
+
     protected override void OnAttached()
     {
         base.OnAttached();
@@ -26,17 +28,24 @@ internal sealed partial class ThumbnailGridViewBehavior : Behavior<GridView>
         switch (args.Item)
         {
             case AlbumViewModel album:
-                await album.LoadAlbumArtAsync();
+                await album.LoadAlbumArtAsync(_thumbnailService);
                 break;
             case MediaViewModel media:
-                await media.LoadThumbnailAsync();
+                await media.LoadThumbnailAsync(_thumbnailService);
                 media.RefreshWatchState(Ioc.Default.GetRequiredService<IWatchStateService>());
+                break;
+            case IMediaContainer container:
+                await container.Media.LoadThumbnailAsync(_thumbnailService);
+                container.Media.RefreshWatchState(Ioc.Default.GetRequiredService<IWatchStateService>());
+                break;
+            case PlaylistViewModel playlist:
+                await playlist.LoadThumbnailAsync();
                 break;
             case StorageItemViewModel storageItem:
                 await storageItem.UpdateCaptionAsync();
                 if (storageItem.Media != null)
                 {
-                    await storageItem.Media.LoadThumbnailAsync();
+                    await storageItem.Media.LoadThumbnailAsync(_thumbnailService);
                     storageItem.Media.RefreshWatchState(Ioc.Default.GetRequiredService<IWatchStateService>());
                     await storageItem.LoadProgressDetailsAsync();
                 }

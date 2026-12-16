@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,43 +13,32 @@ using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
-using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.Devices.Enumeration;
-using Windows.Globalization;
 using Windows.Storage;
-using Windows.Storage.AccessCache;
 using Windows.System;
+using Windows.UI.Xaml;
 
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class SettingsPageViewModel : ObservableRecipient,
-    IRecipient<SettingsChangedMessage>,
+    IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>,
     IRecipient<DiscordStatusChangedMessage>
 {
-    [ObservableProperty] public partial int PlayerAutoResize { get; set; }
-    [ObservableProperty] public partial int PlayerRewindStep { get; set; }
-    [ObservableProperty] public partial int PlayerFastForwardStep { get; set; }
-    [ObservableProperty] public partial PlaybackActionKind PlayerGestureTap { get; set; }
-    [ObservableProperty] public partial PlaybackActionKind PlayerGestureSwipeUp { get; set; }
-    [ObservableProperty] public partial PlaybackActionKind PlayerGestureSwipeDown { get; set; }
-    [ObservableProperty] public partial PlaybackActionKind PlayerGestureSwipeLeft { get; set; }
-    [ObservableProperty] public partial PlaybackActionKind PlayerGestureSwipeRight { get; set; }
-    [ObservableProperty] public partial bool PlayerGestureSlideVertical { get; set; }
-    [ObservableProperty] public partial bool PlayerGestureSlideHorizontal { get; set; }
-    [ObservableProperty] public partial bool PlayerGesturePressAndHold { get; set; }
-    [ObservableProperty] public partial bool PlayerShowControls { get; set; }
-    [ObservableProperty] public partial bool PlayerShowChapters { get; set; }
-    [ObservableProperty] public partial int PlayerControlsHideDelay { get; set; }
-    [ObservableProperty] public partial int VolumeBoost { get; set; }
+    public PlayerSettingsContext PlayerSettings { get; }
+    public LibrarySettingsContext LibrarySettings { get; }
+    public PlaybackSettingsContext PlaybackSettings { get; }
+    public GeneralSettingsContext GeneralSettings { get; }
+
+    [ObservableProperty] public partial string Language { get; set; }
+    [ObservableProperty] public partial bool ShowRecent { get; set; }
 
     /// <summary>
     /// Gets or sets the subtitle size as a percentage. It is a double because it binds to a slider.
     /// </summary>
     [ObservableProperty] public partial double SubtitleScale { get; set; }
 
-    [ObservableProperty] public partial bool UseIndexer { get; set; }
-    [ObservableProperty] public partial bool ShowRecent { get; set; }
+    /// <summary>Gets or sets the app theme, as an index into <see cref="ThemeOptionOrder"/>.</summary>
     [ObservableProperty] public partial int Theme { get; set; }
 
     /// <summary>Gets or sets the accent mode, as the index of an <see cref="AccentOption"/>.</summary>
@@ -63,16 +51,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial int TileSize { get; set; }
 
     [ObservableProperty] public partial bool BackgroundGlow { get; set; }
-    [ObservableProperty] public partial bool EnqueueAllFilesInFolder { get; set; }
-    [ObservableProperty] public partial bool RestorePlaybackPosition { get; set; }
     [ObservableProperty] public partial bool SearchRemovableStorage { get; set; }
     [ObservableProperty] public partial bool AdvancedMode { get; set; }
     [ObservableProperty] public partial int VideoUpscaling { get; set; }
-    [ObservableProperty] public partial bool UseMultipleInstances { get; set; }
-    [ObservableProperty] public partial string GlobalArguments { get; set; }
+    [ObservableProperty] public partial string GlobalArguments { get; set; } = string.Empty;
     [ObservableProperty] public partial bool IsRelaunchRequired { get; set; }
-    [ObservableProperty] public partial int SelectedLanguage { get; set; }
-    [ObservableProperty] public partial bool PersistPlaybackPosition { get; set; }
     [ObservableProperty] public partial StorageFolder? FrameCaptureFolder { get; set; }
 
     [ObservableProperty]
@@ -83,9 +66,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool MetadataUseJikan { get; set; }
     [ObservableProperty] public partial bool MetadataUseTmdb { get; set; }
 
-    // Verified against this project's SDK target: unlike classic UWP, PasswordBox.Password here is
-    // a real DependencyProperty (PasswordProperty), so it binds directly via {x:Bind, Mode=TwoWay}
-    // like every other control on this page - no PasswordChanged code-behind handler needed.
+    // PasswordBox.Password is a real DependencyProperty on this SDK, so it binds with {x:Bind, Mode=TwoWay}.
     [ObservableProperty] public partial string TmdbApiKey { get; set; }
 
     [ObservableProperty]
@@ -106,13 +87,15 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     /// <summary>Gets where the Discord activity stands.</summary>
     [ObservableProperty] public partial DiscordStatus DiscordConnectionStatus { get; set; }
 
-    public ObservableCollection<StorageFolder> MusicLocations { get; }
+    [ObservableProperty] public partial IReadOnlyList<StorageFolder> MusicLocations { get; set; } = [];
 
-    public ObservableCollection<StorageFolder> VideoLocations { get; }
+    [ObservableProperty] public partial IReadOnlyList<StorageFolder> VideoLocations { get; set; } = [];
 
-    public ObservableCollection<StorageFolder> RemovableStorageFolders { get; }
+    [ObservableProperty] public partial IReadOnlyList<StorageFolder> RemovableStorageFolders { get; set; } = [];
 
-    public List<LanguageInfo> AvailableLanguages { get; }
+    public IReadOnlyList<PlayerAutoResizeOption> PlayerAutoResizeOptions { get; } = Enum.GetValues<PlayerAutoResizeOption>();
+
+    public IReadOnlyList<int> VolumeBoostOptions { get; } = _volumeOptions;
 
     public IReadOnlyList<int> PlayerSeekStepOptions { get; } = new[] { 5, 10, 15, 20, 30 };
 
@@ -120,12 +103,13 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
 
     public IReadOnlyList<PlaybackActionKind> GestureOptions { get; } = Enum.GetValues<PlaybackActionKind>();
 
-    private readonly ISettingsService _settingsService;
+    private static readonly int[] _volumeOptions = [100, 125, 150, 200];
+
     private readonly IFilesService _filesService;
     private readonly LibraryContext _libraryContext;
-    private readonly RecentContext _recentContext;
     private readonly ILibraryCoordinator _libraryCoordinator;
     private readonly IMetadataScrapeCoordinator _metadataScrapeCoordinator;
+    private readonly IRecentMediaCoordinator _recentMediaCoordinator;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _storageDeviceRefreshTimer;
     private readonly DeviceWatcher? _portableStorageDeviceWatcher;
@@ -137,48 +121,45 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     private StorageLibrary? _musicLibrary;
     private CancellationTokenSource? _metadataScanCts;
 
-    private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, int Language, int AccentMode, string CustomAccent, ThemeOption Theme)
+    private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, string Language, int AccentMode, string CustomAccent, ThemeOption Theme)
     {
         public ThemeOption Theme { get; } = Theme;
+        public int AccentMode { get; } = AccentMode;
+        public string CustomAccent { get; } = CustomAccent;
         public string GlobalArguments { get; } = GlobalArguments;
         public bool AdvancedMode { get; } = AdvancedMode;
         public int VideoUpscaling { get; } = VideoUpscaling;
-        public int Language { get; } = Language;
-        public int AccentMode { get; } = AccentMode;
-        public string CustomAccent { get; } = CustomAccent;
+        public string Language { get; } = Language;
     }
 
     public SettingsPageViewModel(
-        ISettingsService settingsService,
+        PlayerSettingsContext playerSettings,
+        LibrarySettingsContext librarySettings,
+        PlaybackSettingsContext playbackSettings,
+        GeneralSettingsContext generalSettings,
         IFilesService filesService,
         LibraryContext libraryContext,
-        RecentContext recentContext,
         ILibraryCoordinator libraryCoordinator,
         IMetadataScrapeCoordinator metadataScrapeCoordinator,
+        IRecentMediaCoordinator recentMediaCoordinator,
         IPlaybackProgressTracker playbackProgressTracker,
         IDiscordPresenceService discordPresenceService,
         ILogger<SettingsPageViewModel> logger)
     {
-        _settingsService = settingsService;
+        PlayerSettings = playerSettings;
+        LibrarySettings = librarySettings;
+        PlaybackSettings = playbackSettings;
+        GeneralSettings = generalSettings;
         _filesService = filesService;
         _libraryContext = libraryContext;
-        _recentContext = recentContext;
         _libraryCoordinator = libraryCoordinator;
         _metadataScrapeCoordinator = metadataScrapeCoordinator;
+        _recentMediaCoordinator = recentMediaCoordinator;
         _playbackProgressTracker = playbackProgressTracker;
         _discordPresenceService = discordPresenceService;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _storageDeviceRefreshTimer = _dispatcherQueue.CreateTimer();
-        MusicLocations = new ObservableCollection<StorageFolder>();
-        VideoLocations = new ObservableCollection<StorageFolder>();
-        RemovableStorageFolders = new ObservableCollection<StorageFolder>();
-
-        IEnumerable<Language> manifestLanguages = ApplicationLanguages.ManifestLanguages.Select(l => new Language(l));
-        AvailableLanguages = manifestLanguages.Select(l => new LanguageInfo(l.NativeName, l.LanguageTag))
-            .OrderBy(l => l.NativeName, StringComparer.CurrentCultureIgnoreCase)
-            .Prepend(new LanguageInfo(string.Empty, string.Empty))
-            .ToList();
 
         if (SystemInformation.IsXbox)
         {
@@ -188,105 +169,78 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
             _portableStorageDeviceWatcher.Start();
         }
 
-        Messenger.Register<SettingsChangedMessage>(this);
+        Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
         Messenger.Register<DiscordStatusChangedMessage>(this);
 
         // Load values
-        PlayerAutoResize = (int)_settingsService.PlayerAutoResize;
-        PlayerRewindStep = _settingsService.PlayerRewindStep;
-        PlayerFastForwardStep = _settingsService.PlayerFastForwardStep;
-        PlayerGestureTap = _settingsService.PlayerGestureTap;
-        PlayerGestureSwipeUp = _settingsService.PlayerGestureSwipeUp;
-        PlayerGestureSwipeDown = _settingsService.PlayerGestureSwipeDown;
-        PlayerGestureSwipeLeft = _settingsService.PlayerGestureSwipeLeft;
-        PlayerGestureSwipeRight = _settingsService.PlayerGestureSwipeRight;
-        PlayerGestureSlideVertical = _settingsService.PlayerGestureSlideVertical;
-        PlayerGestureSlideHorizontal = _settingsService.PlayerGestureSlideHorizontal;
-        PlayerGesturePressAndHold = _settingsService.PlayerGesturePressAndHold;
-        PlayerShowControls = _settingsService.PlayerShowControls;
-        PlayerShowChapters = _settingsService.PlayerShowChapters;
-        PlayerControlsHideDelay = _settingsService.PlayerControlsHideDelay;
-        SubtitleScale = _settingsService.SubtitleScale;
-        UseIndexer = _settingsService.UseIndexer;
-        ShowRecent = _settingsService.ShowRecent;
-        PersistPlaybackPosition = _settingsService.PersistPlaybackPosition;
-        Theme = ThemeOptionOrder.ToIndex(_settingsService.Theme);
-        AccentMode = (int)_settingsService.AccentMode;
-        CustomAccent = _settingsService.CustomAccent;
-        TileSize = (int)_settingsService.TileSize;
-        BackgroundGlow = _settingsService.BackgroundGlow;
-        EnqueueAllFilesInFolder = _settingsService.EnqueueAllFilesInFolder;
-        RestorePlaybackPosition = _settingsService.RestorePlaybackPosition;
-        SearchRemovableStorage = _settingsService.SearchRemovableStorage;
-        AdvancedMode = _settingsService.AdvancedMode;
-        UseMultipleInstances = _settingsService.UseMultipleInstances;
-        VideoUpscaling = (int)_settingsService.VideoUpscale;
-        GlobalArguments = _settingsService.GlobalArguments;
-        MetadataEnabled = _settingsService.MetadataEnabled;
-        MetadataUseAniList = _settingsService.MetadataUseAniList;
-        MetadataUseJikan = _settingsService.MetadataUseJikan;
-        MetadataUseTmdb = _settingsService.MetadataUseTmdb;
-        TmdbApiKey = _settingsService.TmdbApiKey;
-        DiscordEnabled = _settingsService.DiscordEnabled;
-        DiscordShowArtwork = _settingsService.DiscordShowArtwork;
-        DiscordShowEpisodeTitle = _settingsService.DiscordShowEpisodeTitle;
+        Language = GeneralSettings.Language;
+        ShowRecent = GeneralSettings.ShowRecent;
+        SearchRemovableStorage = LibrarySettings.SearchRemovableStorage;
+        AdvancedMode = PlayerSettings.AdvancedMode;
+        VideoUpscaling = (int)PlayerSettings.VideoUpscale;
+        GlobalArguments = PlayerSettings.GlobalArguments;
+        SubtitleScale = PlayerSettings.SubtitleScale;
+        Theme = ThemeOptionOrder.ToIndex(GeneralSettings.Theme);
+        AccentMode = (int)GeneralSettings.AccentMode;
+        CustomAccent = GeneralSettings.CustomAccent;
+        TileSize = (int)GeneralSettings.TileSize;
+        BackgroundGlow = GeneralSettings.BackgroundGlow;
+        MetadataEnabled = LibrarySettings.MetadataEnabled;
+        MetadataUseAniList = LibrarySettings.MetadataUseAniList;
+        MetadataUseJikan = LibrarySettings.MetadataUseJikan;
+        MetadataUseTmdb = LibrarySettings.MetadataUseTmdb;
+        TmdbApiKey = LibrarySettings.TmdbApiKey;
+        DiscordEnabled = GeneralSettings.DiscordEnabled;
+        DiscordShowArtwork = GeneralSettings.DiscordShowArtwork;
+        DiscordShowEpisodeTitle = GeneralSettings.DiscordShowEpisodeTitle;
         DiscordConnectionStatus = _discordPresenceService.Status;
-        int maxVolume = _settingsService.MaxVolume;
-        VolumeBoost = maxVolume switch
-        {
-            >= 200 => 3,
-            >= 150 => 2,
-            >= 125 => 1,
-            _ => 0
-        };
-
-        string currentLanguage = ApplicationLanguages.PrimaryLanguageOverride;
-        SelectedLanguage = AvailableLanguages.FindIndex(l => l.LanguageTag.Equals(currentLanguage));
 
         // Setting initial values for relaunch check
-        _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, SelectedLanguage, AccentMode, CustomAccent, _settingsService.Theme);
+        _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, Language, AccentMode, CustomAccent, GeneralSettings.Theme);
         CheckForRelaunch();
+    }
+
+    partial void OnLanguageChanged(string value)
+    {
+        GeneralSettings.Language = value;
+        CheckForRelaunch();
+    }
+
+    partial void OnShowRecentChanged(bool value)
+    {
+        GeneralSettings.ShowRecent = value;
     }
 
     partial void OnThemeChanged(int value)
     {
         // A selector reports -1 while it has nothing selected. That is never a choice to save.
         if (value < 0) return;
-        _settingsService.Theme = ThemeOptionOrder.FromIndex(value);
-        Messenger.Send(new SettingsChangedMessage(nameof(Theme), typeof(SettingsPageViewModel)));
+        GeneralSettings.Theme = ThemeOptionOrder.FromIndex(value);
         CheckForRelaunch();
     }
 
     partial void OnAccentModeChanged(int value)
     {
-        // A selector reports -1 while it has nothing selected. That is never a choice to save. Loading the page sets the
-        // stored value, which is not a change either.
-        if (value < 0 || (AccentOption)value == _settingsService.AccentMode) return;
-        _settingsService.AccentMode = (AccentOption)value;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.AccentMode), typeof(SettingsPageViewModel)));
+        // A selector reports -1 while it has nothing selected, and loading the page sets the stored value. Neither is a change.
+        if (value < 0 || (AccentOption)value == GeneralSettings.AccentMode) return;
+        GeneralSettings.AccentMode = (AccentOption)value;
         CheckForRelaunch();
     }
 
     partial void OnCustomAccentChanged(string value)
     {
-        if (value == _settingsService.CustomAccent) return;
-        _settingsService.CustomAccent = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.CustomAccent), typeof(SettingsPageViewModel)));
+        if (value == GeneralSettings.CustomAccent) return;
+        GeneralSettings.CustomAccent = value;
         CheckForRelaunch();
     }
 
     partial void OnTileSizeChanged(int value)
     {
         if (value < 0) return;
-        _settingsService.TileSize = (TileSizeOption)value;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.TileSize), typeof(SettingsPageViewModel)));
+        GeneralSettings.TileSize = (TileSizeOption)value;
     }
 
-    partial void OnBackgroundGlowChanged(bool value)
-    {
-        _settingsService.BackgroundGlow = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.BackgroundGlow), typeof(SettingsPageViewModel)));
-    }
+    partial void OnBackgroundGlowChanged(bool value) => GeneralSettings.BackgroundGlow = value;
 
     /// <summary>Puts the accent, tile size and glow back to their defaults. The app theme is left as it is.</summary>
     [RelayCommand]
@@ -298,33 +252,12 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         BackgroundGlow = true;
     }
 
-    partial void OnSelectedLanguageChanged(int value)
-    {
-        if (value <= 0)
-        {
-            ApplicationLanguages.PrimaryLanguageOverride = string.Empty;
-            CheckForRelaunch();
-            return;
-        }
-
-        // If the value is out of bounds, do nothing
-        if (value >= AvailableLanguages.Count) return;
-        ApplicationLanguages.PrimaryLanguageOverride = AvailableLanguages[value].LanguageTag;
-        CheckForRelaunch();
-    }
-
-    partial void OnPlayerAutoResizeChanged(int value)
-    {
-        _settingsService.PlayerAutoResize = (PlayerAutoResizeOption)value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerAutoResize), typeof(SettingsPageViewModel)));
-    }
-
     /// <summary>Follows a change made with the player's slider while this page is open.</summary>
-    public void Receive(SettingsChangedMessage message)
+    public void Receive(SettingChangedMessage<PlayerSettingsContext, int> message)
     {
-        if (message.SettingsName == nameof(ISettingsService.SubtitleScale))
+        if (message.PropertyName == nameof(PlayerSettingsContext.SubtitleScale))
         {
-            SubtitleScale = _settingsService.SubtitleScale;
+            SubtitleScale = message.NewValue;
         }
     }
 
@@ -332,213 +265,29 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     {
         // The setting already holds this value when it is being loaded or followed from elsewhere.
         int scale = SubtitleScaleRange.FromSlider(value);
-        if (_settingsService.SubtitleScale == scale) return;
-
-        _settingsService.SubtitleScale = scale;
-        Messenger.Send(new SettingsChangedMessage(nameof(ISettingsService.SubtitleScale), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerRewindStepChanged(int value)
-    {
-        _settingsService.PlayerRewindStep = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerRewindStep), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerFastForwardStepChanged(int value)
-    {
-        _settingsService.PlayerFastForwardStep = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerFastForwardStep), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureTapChanged(PlaybackActionKind value)
-    {
-        _settingsService.PlayerGestureTap = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureTap), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureSwipeUpChanged(PlaybackActionKind value)
-    {
-        _settingsService.PlayerGestureSwipeUp = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureSwipeUp), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureSwipeDownChanged(PlaybackActionKind value)
-    {
-        _settingsService.PlayerGestureSwipeDown = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureSwipeDown), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureSwipeLeftChanged(PlaybackActionKind value)
-    {
-        _settingsService.PlayerGestureSwipeLeft = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureSwipeLeft), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureSwipeRightChanged(PlaybackActionKind value)
-    {
-        _settingsService.PlayerGestureSwipeRight = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureSwipeRight), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureSlideVerticalChanged(bool value)
-    {
-        _settingsService.PlayerGestureSlideVertical = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureSlideVertical), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGestureSlideHorizontalChanged(bool value)
-    {
-        _settingsService.PlayerGestureSlideHorizontal = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGestureSlideHorizontal), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerGesturePressAndHoldChanged(bool value)
-    {
-        _settingsService.PlayerGesturePressAndHold = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerGesturePressAndHold), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerShowControlsChanged(bool value)
-    {
-        _settingsService.PlayerShowControls = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerShowControls), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerShowChaptersChanged(bool value)
-    {
-        _settingsService.PlayerShowChapters = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerShowChapters), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnPlayerControlsHideDelayChanged(int value)
-    {
-        _settingsService.PlayerControlsHideDelay = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PlayerControlsHideDelay), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnUseIndexerChanged(bool value)
-    {
-        _settingsService.UseIndexer = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(UseIndexer), typeof(SettingsPageViewModel)));
-
-        _dispatcherQueue.TryEnqueue(RefreshWatchersAsync);
-
-        async void RefreshWatchersAsync()
-        {
-            try
-            {
-                await _libraryCoordinator.RefreshWatchersAsync();
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "Failed to refresh library watchers after updating the indexer setting.");
-            }
-        }
-    }
-
-    partial void OnShowRecentChanged(bool value)
-    {
-        _settingsService.ShowRecent = value;
-        if (!value)
-        {
-            _recentContext.ClearLoaded();
-        }
-
-        Messenger.Send(new SettingsChangedMessage(nameof(ShowRecent), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnEnqueueAllFilesInFolderChanged(bool value)
-    {
-        _settingsService.EnqueueAllFilesInFolder = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(EnqueueAllFilesInFolder), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnRestorePlaybackPositionChanged(bool value)
-    {
-        _settingsService.RestorePlaybackPosition = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(RestorePlaybackPosition), typeof(SettingsPageViewModel)));
-    }
-
-    async partial void OnSearchRemovableStorageChanged(bool value)
-    {
-        _settingsService.SearchRemovableStorage = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(SearchRemovableStorage), typeof(SettingsPageViewModel)));
-
-        if (SystemInformation.IsXbox && RemovableStorageFolders.Count > 0)
-        {
-            await RefreshLibrariesAsync();
-        }
-    }
-
-    partial void OnVolumeBoostChanged(int value)
-    {
-        _settingsService.MaxVolume = value switch
-        {
-            3 => 200,
-            2 => 150,
-            1 => 125,
-            _ => 100
-        };
-        Messenger.Send(new SettingsChangedMessage(nameof(VolumeBoost), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnAdvancedModeChanged(bool value)
-    {
-        _settingsService.AdvancedMode = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(AdvancedMode), typeof(SettingsPageViewModel)));
-        CheckForRelaunch();
-    }
-
-    partial void OnVideoUpscalingChanged(int value)
-    {
-        _settingsService.VideoUpscale = (VideoUpscaleOption)value;
-        Messenger.Send(new SettingsChangedMessage(nameof(VideoUpscaling), typeof(SettingsPageViewModel)));
-        CheckForRelaunch();
-    }
-
-    partial void OnUseMultipleInstancesChanged(bool value)
-    {
-        _settingsService.UseMultipleInstances = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(UseMultipleInstances), typeof(SettingsPageViewModel)));
-    }
-
-    partial void OnGlobalArgumentsChanged(string value)
-    {
-        // No need to broadcast SettingsChangedMessage for this option
-        if (value != _settingsService.GlobalArguments)
-        {
-            _settingsService.GlobalArguments = value;
-        }
-
-        GlobalArguments = _settingsService.GlobalArguments;
-        CheckForRelaunch();
-    }
-
-    partial void OnPersistPlaybackPositionChanged(bool value)
-    {
-        _settingsService.PersistPlaybackPosition = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(PersistPlaybackPosition), typeof(SettingsPageViewModel)));
+        if (PlayerSettings.SubtitleScale == scale) return;
+        PlayerSettings.SubtitleScale = scale;
     }
 
     // Each of these returns early while the constructor reads the setting in, which is not a change.
     partial void OnDiscordEnabledChanged(bool value)
     {
-        if (value == _settingsService.DiscordEnabled) return;
-        _settingsService.DiscordEnabled = value;
+        if (value == GeneralSettings.DiscordEnabled) return;
+        GeneralSettings.DiscordEnabled = value;
         _discordPresenceService.SetEnabled(value);
     }
 
     partial void OnDiscordShowArtworkChanged(bool value)
     {
-        if (value == _settingsService.DiscordShowArtwork) return;
-        _settingsService.DiscordShowArtwork = value;
+        if (value == GeneralSettings.DiscordShowArtwork) return;
+        GeneralSettings.DiscordShowArtwork = value;
         _discordPresenceService.Refresh();
     }
 
     partial void OnDiscordShowEpisodeTitleChanged(bool value)
     {
-        if (value == _settingsService.DiscordShowEpisodeTitle) return;
-        _settingsService.DiscordShowEpisodeTitle = value;
+        if (value == GeneralSettings.DiscordShowEpisodeTitle) return;
+        GeneralSettings.DiscordShowEpisodeTitle = value;
         _discordPresenceService.Refresh();
     }
 
@@ -548,36 +297,49 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         _dispatcherQueue.TryEnqueue(() => DiscordConnectionStatus = message.Value);
     }
 
-    partial void OnMetadataEnabledChanged(bool value)
+    partial void OnMetadataEnabledChanged(bool value) => LibrarySettings.MetadataEnabled = value;
+
+    partial void OnMetadataUseAniListChanged(bool value) => LibrarySettings.MetadataUseAniList = value;
+
+    partial void OnMetadataUseJikanChanged(bool value) => LibrarySettings.MetadataUseJikan = value;
+
+    partial void OnMetadataUseTmdbChanged(bool value) => LibrarySettings.MetadataUseTmdb = value;
+
+    // Stored in unencrypted LocalSettings by design (a read-only TMDB key), but never logged or put in an exception message.
+    partial void OnTmdbApiKeyChanged(string value) => LibrarySettings.TmdbApiKey = value;
+
+    partial void OnSearchRemovableStorageChanged(bool value)
     {
-        _settingsService.MetadataEnabled = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(MetadataEnabled), typeof(SettingsPageViewModel)));
+        LibrarySettings.SearchRemovableStorage = value;
+        if (SystemInformation.IsXbox && RemovableStorageFolders.Count > 0)
+        {
+            _dispatcherQueue.TryEnqueue(async () => await RefreshLibrariesAsync());
+        }
     }
 
-    partial void OnMetadataUseAniListChanged(bool value)
+    partial void OnAdvancedModeChanged(bool value)
     {
-        _settingsService.MetadataUseAniList = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(MetadataUseAniList), typeof(SettingsPageViewModel)));
+        PlayerSettings.AdvancedMode = value;
+        CheckForRelaunch();
     }
 
-    partial void OnMetadataUseJikanChanged(bool value)
+    partial void OnVideoUpscalingChanged(int value)
     {
-        _settingsService.MetadataUseJikan = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(MetadataUseJikan), typeof(SettingsPageViewModel)));
+        PlayerSettings.VideoUpscale = (VideoUpscaleOption)value;
+        CheckForRelaunch();
     }
 
-    partial void OnMetadataUseTmdbChanged(bool value)
+    partial void OnGlobalArgumentsChanged(string value)
     {
-        _settingsService.MetadataUseTmdb = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(MetadataUseTmdb), typeof(SettingsPageViewModel)));
-    }
+        string sanitized = VlcArgumentHelper.SanitizeArguments(value);
+        if (sanitized != value)
+        {
+            GlobalArguments = sanitized;
+            return;
+        }
 
-    partial void OnTmdbApiKeyChanged(string value)
-    {
-        // Stored in unencrypted LocalSettings by design (a read-only TMDB key), but still never
-        // logged and never included in an exception message - see SettingsService.TmdbApiKey.
-        _settingsService.TmdbApiKey = value;
-        Messenger.Send(new SettingsChangedMessage(nameof(TmdbApiKey), typeof(SettingsPageViewModel)));
+        PlayerSettings.GlobalArguments = sanitized;
+        CheckForRelaunch();
     }
 
     [RelayCommand]
@@ -636,15 +398,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         StorageFolder? folder = await _filesService.PickFolderAsync();
         if (folder is null) return;
 
-        // Release the previous entry so the FutureAccessList (capped at 1000 items) doesn't accumulate stale folders.
-        string oldToken = _settingsService.FrameCaptureFolderToken;
-        if (!string.IsNullOrEmpty(oldToken) && StorageApplicationPermissions.FutureAccessList.ContainsItem(oldToken))
-        {
-            StorageApplicationPermissions.FutureAccessList.Remove(oldToken);
-        }
-
-        string newToken = StorageApplicationPermissions.FutureAccessList.Add(folder, "frame-capture");
-        _settingsService.FrameCaptureFolderToken = newToken;
+        PlayerSettings.FrameCaptureFolderToken =
+            _filesService.SetFrameCaptureFolder(folder, PlayerSettings.FrameCaptureFolderToken);
         FrameCaptureFolder = folder;
     }
 
@@ -654,7 +409,10 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         try
         {
             await LoadFrameCaptureFolderAsync();
-            await Launcher.LaunchFolderAsync(FrameCaptureFolder);
+            if (FrameCaptureFolder is not null)
+            {
+                await _filesService.OpenFolderAsync(FrameCaptureFolder);
+            }
         }
         catch (Exception e)
         {
@@ -663,9 +421,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void ClearRecentHistory()
+    private async Task ClearRecentHistory()
     {
-        _recentContext.Clear();
+        await _recentMediaCoordinator.ClearAsync();
     }
 
     [RelayCommand]
@@ -695,17 +453,13 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
 
         try
         {
-            // The whole scan - per-folder looping, cache short-circuiting, provider fallback, the
-            // inter-folder throttle, and (since Task 6) applying any scraped poster - lives in the
-            // coordinator now. This command is just the UI-facing driver: it owns the progress
-            // reporting and the cancellation token, nothing about the scan's own mechanics.
+            // The coordinator owns the scan itself. This command only reports progress and owns the cancellation.
             await _metadataScrapeCoordinator.ScrapeLibraryAsync(
                 new Progress<int>(value => MetadataScanProgress = value), _metadataScanCts.Token);
         }
         catch (OperationCanceledException)
         {
-            // Navigating away (see OnNavigatedFrom) or app teardown cancelled the scan - nothing to
-            // report.
+            // Navigating away (see OnNavigatedFrom) or app teardown cancelled the scan.
         }
         catch (Exception e)
         {
@@ -725,8 +479,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         if (SystemInformation.IsXbox)
             _portableStorageDeviceWatcher?.Stop();
 
-        // A scan mid-flight when the user leaves the page should stop rather than keep running
-        // (and reporting progress) against a view model nothing is observing anymore.
+        // A scan still running when the page is left stops rather than report to a view model nothing observes.
         _metadataScanCts?.Cancel();
     }
 
@@ -758,7 +511,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     {
         try
         {
-            FrameCaptureFolder = await _filesService.GetFrameCaptureFolderAsync(_settingsService.FrameCaptureFolderToken);
+            FrameCaptureFolder = await _filesService.GetFrameCaptureFolderAsync(PlayerSettings.FrameCaptureFolderToken);
         }
         catch (Exception e)
         {
@@ -781,21 +534,12 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     {
         if (_videosLibrary != null)
         {
-            VideoLocations.Clear();
-            foreach (StorageFolder folder in _videosLibrary.Folders)
-            {
-                VideoLocations.Add(folder);
-            }
+            VideoLocations = _videosLibrary.Folders.ToArray();
         }
 
         if (_musicLibrary != null)
         {
-            MusicLocations.Clear();
-
-            foreach (StorageFolder folder in _musicLibrary.Folders)
-            {
-                MusicLocations.Add(folder);
-            }
+            MusicLocations = _musicLibrary.Folders.ToArray();
         }
     }
 
@@ -803,15 +547,17 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     {
         if (SystemInformation.IsXbox)
         {
-            RemovableStorageFolders.Clear();
-            var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
-            if (accessStatus != KnownFoldersAccessStatus.Allowed)
-                return;
-
-            foreach (StorageFolder folder in await KnownFolders.RemovableDevices.GetFoldersAsync())
+            if (SystemInformation.IsKnownFolderRequestAccessSupported)
             {
-                RemovableStorageFolders.Add(folder);
+                var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
+                if (accessStatus != KnownFoldersAccessStatus.Allowed)
+                {
+                    RemovableStorageFolders = [];
+                    return;
+                }
             }
+
+            RemovableStorageFolders = (await KnownFolders.RemovableDevices.GetFoldersAsync()).ToArray();
         }
     }
 
@@ -823,11 +569,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
         catch (UnauthorizedAccessException)
         {
-            Messenger.Send(new RaiseLibraryAccessDeniedNotificationMessage(KnownLibraryId.Music));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.MusicLibraryAccessDenied));
         }
         catch (Exception e)
         {
-            Messenger.Send(new ErrorMessage(null, e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
             _logger.LogError(e, "Failed to refresh the music library from settings.");
         }
     }
@@ -840,11 +586,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
         catch (UnauthorizedAccessException)
         {
-            Messenger.Send(new RaiseLibraryAccessDeniedNotificationMessage(KnownLibraryId.Videos));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.VideosLibraryAccessDenied));
         }
         catch (Exception e)
         {
-            Messenger.Send(new ErrorMessage(null, e.Message));
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.None, message: e.Message));
             _logger.LogError(e, "Failed to refresh the videos library from settings.");
         }
     }
@@ -857,16 +603,16 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         bool upscalingChanged = _initialValues.VideoUpscaling != VideoUpscaling;
 
         // Check if app language has been changed
-        bool languageChanged = _initialValues.Language != SelectedLanguage;
+        bool languageChanged = _initialValues.Language != Language;
 
         // Check if global arguments have been changed
-        bool argsChanged = _initialValues.GlobalArguments != _settingsService.GlobalArguments;
+        bool argsChanged = _initialValues.GlobalArguments != GlobalArguments;
 
         // Check if advanced mode has been changed
         bool modeChanged = _initialValues.AdvancedMode != AdvancedMode;
 
         // Check if there are any global arguments set
-        bool hasArgs = _settingsService.GlobalArguments.Length > 0;
+        bool hasArgs = GlobalArguments.Length > 0;
 
         // Check if advanced mode is on, and if global arguments are set
         bool whenOn = modeChanged && AdvancedMode && hasArgs;
@@ -882,7 +628,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
                              (AccentMode == (int)AccentOption.Custom && _initialValues.CustomAccent != CustomAccent);
 
         // Ultra dark's colours are written at start-up, so only a restart moves into or out of it
-        bool ultraDarkChanged = (_initialValues.Theme == ThemeOption.UltraDark) != (_settingsService.Theme == ThemeOption.UltraDark);
+        bool ultraDarkChanged = (_initialValues.Theme == ThemeOption.UltraDark) != (GeneralSettings.Theme == ThemeOption.UltraDark);
 
         // Combine everything
         IsRelaunchRequired = upscalingChanged || languageChanged || whenOn || whenOff || whenOnAndChanged || accentChanged || ultraDarkChanged;

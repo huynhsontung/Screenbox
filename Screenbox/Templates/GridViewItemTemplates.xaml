@@ -14,8 +14,8 @@
         <controls:CommonGridViewItem
             Title="{x:Bind helpers:ItemLabelHelper.GetValueOrFallback(Name, strings:Resources.UnknownAlbum)}"
             Width="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemWidth')}"
-            AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, ArtistName)}"
-            Caption="{x:Bind helpers:ItemLabelHelper.GetValueOrFallback(ArtistName, strings:Resources.UnknownArtist)}"
+            AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, ArtistName), Mode=OneWay}"
+            Caption="{x:Bind helpers:ItemLabelHelper.GetValueOrFallback(ArtistName, strings:Resources.UnknownArtist), Mode=OneWay}"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
             PlayCommand="{x:Bind PlayAlbumCommand}"
             PlayCommandParameter="{x:Bind}"
@@ -44,21 +44,21 @@
         </controls:CommonGridViewItem>
     </DataTemplate>
 
-    <DataTemplate x:Key="MediaGridViewItemTemplate" x:DataType="viewModels:MediaViewModel">
+    <DataTemplate x:Key="MediaGridViewItemTemplate" x:DataType="viewModels:RecentMediaItemViewModel">
         <controls:CommonGridViewItem
-            Title="{x:Bind Name, Mode=OneWay}"
+            Title="{x:Bind Media.Name, Mode=OneWay}"
             Width="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemWidth')}"
-            AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption)}"
-            Caption="{x:Bind Caption, Mode=OneWay}"
+            AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Media.Name, Media.Caption), Mode=OneWay}"
+            Caption="{x:Bind Media.Caption, Mode=OneWay}"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
-            IsWatched="{x:Bind IsWatched, Mode=OneWay}"
+            IsWatched="{x:Bind Media.IsWatched, Mode=OneWay}"
             PlayCommandParameter="{x:Bind}"
-            ShouldShowProgress="{x:Bind ShouldShowProgress, Mode=OneWay}"
+            ShouldShowProgress="{x:Bind Media.ShouldShowProgress, Mode=OneWay}"
             ThumbnailHeight="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemThumbnailHeight')}"
-            ThumbnailSource="{x:Bind Thumbnail, Mode=OneWay}"
-            WatchProgress="{x:Bind WatchProgress, Mode=OneWay}">
+            ThumbnailSource="{x:Bind Media.Thumbnail, Mode=OneWay}"
+            WatchProgress="{x:Bind Media.WatchProgress, Mode=OneWay}">
             <controls:CommonGridViewItem.PlaceholderIconSource>
-                <FontIconSource FontSize="{StaticResource GridItemPlaceholderIconFontSize}" Glyph="{x:Bind converters:GlyphConverter.ToMediaTypeGlyph(MediaInfo.MediaType)}" />
+                <FontIconSource FontSize="{StaticResource GridItemPlaceholderIconFontSize}" Glyph="{x:Bind converters:GlyphConverter.ToMediaTypeGlyph(Media.MediaInfo.MediaType), Mode=OneWay}" />
             </controls:CommonGridViewItem.PlaceholderIconSource>
         </controls:CommonGridViewItem>
     </DataTemplate>
@@ -109,13 +109,34 @@
             AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, ItemsCount)}"
             Caption="{x:Bind strings:Resources.ItemsCount(ItemsCount), Mode=OneWay}"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
+            PlayCommand="{x:Bind PlayCommand}"
             PlayCommandParameter="{x:Bind}"
-            ThumbnailHeight="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemThumbnailHeight')}">
+            ThumbnailHeight="{x:Bind helpers:AppearanceResources.TileSize('CommonGridViewItemThumbnailHeight')}"
+            ThumbnailSource="{x:Bind Thumbnail, Mode=OneWay}">
             <controls:CommonGridViewItem.PlaceholderIconSource>
                 <FontIconSource
                     FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
                     FontSize="{StaticResource GridItemPlaceholderIconFontSize}"
                     Glyph="{StaticResource PlaylistGlyph}" />
+            </controls:CommonGridViewItem.PlaceholderIconSource>
+        </controls:CommonGridViewItem>
+    </DataTemplate>
+
+    <DataTemplate x:Key="MediaCollectionGridViewItemTemplate" x:DataType="viewModels:MediaCollectionViewModel">
+        <controls:CommonGridViewItem
+            Title="{x:Bind Name}"
+            Width="{StaticResource CommonGridViewItemWidth}"
+            AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleMediaCollectionName(Name, IsPlaylistFile)}"
+            Caption="{x:Bind helpers:ItemLabelHelper.GetMediaCollectionCaption(IsPlaylistFile)}"
+            IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
+            PlayCommand="{x:Bind PlayCommand}"
+            PlayCommandParameter="{x:Bind}"
+            ThumbnailHeight="{StaticResource CommonGridViewItemThumbnailHeight}">
+            <controls:CommonGridViewItem.PlaceholderIconSource>
+                <FontIconSource
+                    FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
+                    FontSize="{StaticResource GridItemPlaceholderIconFontSize}"
+                    Glyph="{x:Bind converters:GlyphConverter.ToMediaCollectionGlyph(IsPlaylistFile)}" />
             </controls:CommonGridViewItem.PlaceholderIconSource>
         </controls:CommonGridViewItem>
     </DataTemplate>

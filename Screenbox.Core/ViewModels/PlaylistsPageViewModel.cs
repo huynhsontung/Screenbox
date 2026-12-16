@@ -1,3 +1,4 @@
+using Screenbox.Core.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -5,10 +6,11 @@ using System.Collections.Specialized;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
-using Screenbox.Core.Factories;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Services;
@@ -26,21 +28,18 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
     private readonly IFilesService _filesService;
     private readonly IPlaylistService _playlistService;
     private readonly PlaylistsContext _playlistsContext;
-    private readonly IPlaylistViewModelFactory _playlistFactory;
 
     public ObservableCollection<PlaylistViewModel> Playlists => _playlistsContext.Playlists;
 
     [ObservableProperty] public partial PlaylistViewModel? SelectedPlaylist { get; set; }
 
     public PlaylistsPageViewModel(IFilesService filesService, IPlaylistService playlistService,
-        PlaylistsContext playlistsContext, IPlaylistViewModelFactory playlistFactory,
-        SelectionViewModel selection)
+        PlaylistsContext playlistsContext, SelectionViewModel selection)
     {
         Selection = selection;
         _filesService = filesService;
         _playlistService = playlistService;
         _playlistsContext = playlistsContext;
-        _playlistFactory = playlistFactory;
 
         Selection.SetItemsSource(Playlists);
         ((INotifyCollectionChanged)Selection.SelectedRanges).CollectionChanged += Selection_SelectedRangesChanged;
@@ -57,19 +56,19 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
     public async Task CreatePlaylistAsync(string displayName)
     {
         // Create view model and add to collection
-        var playlist = _playlistFactory.Create();
+        var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
         playlist.Name = displayName;
         await playlist.SaveAsync();
 
         // Assume sort by last updated
         Playlists.Insert(0, playlist);
-        Messenger.Send(new PlaylistCreatedNotificationMessage(displayName));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistCreated, title: displayName));
     }
 
     public async Task RenamePlaylistAsync(PlaylistViewModel playlist, string newDisplayName)
     {
         await playlist.RenameAsync(newDisplayName);
-        Messenger.Send(new PlaylistRenamedNotificationMessage(newDisplayName));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistRenamed, title: newDisplayName));
     }
 
     public async Task DeletePlaylistAsync(PlaylistViewModel playlist)
@@ -77,28 +76,7 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
         string playlistName = playlist.Name;
         await _playlistService.DeletePlaylistAsync(playlist.Id);
         Playlists.Remove(playlist);
-        Messenger.Send(new PlaylistDeletedNotificationMessage(playlistName));
-    }
-
-    private static bool NotEmpty(PlaylistViewModel? playlist) => playlist?.ItemsCount > 0;
-
-    [RelayCommand(CanExecute = nameof(NotEmpty))]
-    private void Play(PlaylistViewModel playlistVm)
-    {
-        var playlist = playlistVm.ToPlaylist();
-        Messenger.Send(new SetQueueMessage(playlist, true));
-    }
-
-    [RelayCommand(CanExecute = nameof(NotEmpty))]
-    private void PlayNext(PlaylistViewModel playlistVm)
-    {
-        Messenger.SendPlayNext(playlistVm.Items);
-    }
-
-    [RelayCommand(CanExecute = nameof(NotEmpty))]
-    private void AddToQueue(PlaylistViewModel playlistVm)
-    {
-        Messenger.SendAddToQueue(playlistVm.Items);
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistDeleted, title: playlistName));
     }
 
     [RelayCommand]
@@ -110,11 +88,11 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
         IReadOnlyList<MediaViewModel> items = await _playlistService.ImportPlaylistItemsAsync(file);
         if (items.Count == 0) return;
 
-        var playlist = _playlistFactory.Create();
+        var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
         playlist.Name = file.DisplayName;
         await playlist.AddItemsAsync(items);
         Playlists.Insert(0, playlist);
-        Messenger.Send(new PlaylistCreatedNotificationMessage(playlist.Name));
+        Messenger.Send(new NotificationMessage(NotificationLevel.Success, NotificationKind.PlaylistCreated, title: playlist.Name));
     }
 
     public async Task ExportPlaylistAsync(PlaylistViewModel playlist, string playlistFileDisplayName = "M3U8")
@@ -124,17 +102,24 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
             saveFileTypes, Windows.Storage.Pickers.PickerLocationId.MusicLibrary);
         if (file is null) return;
 
-        await _playlistService.ExportPlaylistItemsAsync(playlist.Items, file);
+        await _playlistService.ExportPlaylistItemsAsync(playlist.Items.Select(item => item.Media).ToList(), file);
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void PlaySelected()
     {
-        var items = Selection
-            .GetSelectedItems<PlaylistViewModel>()
-            .SelectMany(p => p.Items)
-            .ToArray();
-        Messenger.SendQueueAndPlay(items[0], items);
+        var selectedPlaylists = Selection.GetSelectedItems<PlaylistViewModel>();
+        var queueItems = selectedPlaylists
+            .SelectMany(playlist =>
+            {
+                QueueOrigin origin = QueueOrigin.ForPlaylist(playlist);
+                return playlist.Items.Select(item => new QueueItemViewModel(item.Media, origin));
+            })
+            .ToList();
+        if (queueItems.Count > 0)
+        {
+            Messenger.Send(new SetQueueMessage(new QueueSession(0, queueItems), true));
+        }
         Selection.DisableSelectionMode();
     }
 
@@ -148,7 +133,7 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
         selectedItems.Reverse();
         foreach (var item in selectedItems)
         {
-            Messenger.SendPlayNext(item.Items);
+            Messenger.SendPlayNext(item.Items.Select(i => i.Media).ToList(), QueueOrigin.ForPlaylist(item));
         }
 
         Selection.DisableSelectionMode();
@@ -160,7 +145,7 @@ public partial class PlaylistsPageViewModel : ObservableRecipient
         var selectedItems = Selection.GetSelectedItems<PlaylistViewModel>();
         foreach (var item in selectedItems)
         {
-            Messenger.SendAddToQueue(item.Items);
+            Messenger.SendAddToQueue(item.Items.Select(i => i.Media).ToList(), QueueOrigin.ForPlaylist(item));
         }
 
         Selection.DisableSelectionMode();

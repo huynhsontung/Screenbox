@@ -2,38 +2,37 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Messaging;
-using LibVLCSharp.Shared;
-using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
-using Screenbox.Core.Messages;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Windows.Storage;
-using Windows.Storage.FileProperties;
-using Windows.Storage.Streams;
 using Windows.UI.Xaml.Media.Imaging;
 
 namespace Screenbox.Core.ViewModels;
 
-public sealed partial class MediaViewModel : ObservableRecipient
+public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlaybackState
 {
-    public string Location { get; }
+    public string Location => Source.Location;
 
-    public object Source { get; private set; }
+    public IMediaSource Source { get; }
 
     public bool IsFromLibrary { get; set; }
 
     public bool DetailsLoaded { get; private set; }
 
-    public ArtistViewModel? MainArtist => Artists.FirstOrDefault();
+    /// <summary>
+    /// The video's name from its show and episode, set for local video files. While set it is the item's name on every
+    /// screen, so neither the file name nor a title tag such as a release name replaces it.
+    /// </summary>
+    public MediaName? Described { get; private set; }
 
-    public Lazy<PlaybackItem?> Item { get; internal set; }
+    public ArtistViewModel? MainArtist => Artists.FirstOrDefault();
 
     public IReadOnlyList<string> Options { get; }
 
@@ -73,10 +72,6 @@ public sealed partial class MediaViewModel : ObservableRecipient
         }
     }
 
-    private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
-
-    private readonly IPlayerService _playerService;
-    private readonly PlayerContext _playerContext;
     private readonly List<string> _options;
 
     [ObservableProperty] public partial string Name { get; set; } = string.Empty;
@@ -95,6 +90,8 @@ public sealed partial class MediaViewModel : ObservableRecipient
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TrackNumberText))]
     [NotifyPropertyChangedFor(nameof(TimeLeft))]
+    [NotifyPropertyChangedFor(nameof(Duration))]
+    [NotifyPropertyChangedFor(nameof(MediaType))]
     public partial MediaInfo MediaInfo { get; set; }
 
     [ObservableProperty]
@@ -116,103 +113,21 @@ public sealed partial class MediaViewModel : ObservableRecipient
 
     private WeakReference<BitmapImage>? _thumbnailRef;
 
-    public MediaViewModel(MediaViewModel source)
+    public MediaViewModel(IMediaSource source, MediaInfo? mediaInfo = null)
     {
-        _playerService = source._playerService;
-        _playerContext = source._playerContext;
-        Name = source.Name;
-        _thumbnailRef = source._thumbnailRef;
-        MediaInfo = source.MediaInfo;
-        Artists = source.Artists;
-        Album = source.Album;
-        Caption = source.Caption;
-        AltCaption = source.AltCaption;
-        _options = new List<string>(source.Options);
-        Options = new ReadOnlyCollection<string>(_options);
-        Location = source.Location;
-        Source = source.Source;
-        Item = new Lazy<PlaybackItem?>(CreatePlaybackItem);
-        DateAdded = source.DateAdded;
-        IsFromLibrary = source.IsFromLibrary;
-        DetailsLoaded = source.DetailsLoaded;
-    }
-
-    private MediaViewModel(object source, MediaInfo mediaInfo, PlayerContext playerContext, IPlayerService playerService)
-    {
-        _playerService = playerService;
-        _playerContext = playerContext;
         Source = source;
-        Location = string.Empty;
         DateAdded = DateTimeOffset.Now;
-        Name = string.Empty;
-        MediaInfo = mediaInfo;
+        Name = source.Name;
+        MediaInfo = mediaInfo ?? new MediaInfo(source.MediaType);
         Artists = Array.Empty<ArtistViewModel>();
         _options = new List<string>();
         Options = new ReadOnlyCollection<string>(_options);
-        Item = new Lazy<PlaybackItem?>(CreatePlaybackItem);
-    }
-
-    public MediaViewModel(PlayerContext playerContext, IPlayerService playerService, StorageFile file)
-        : this(file, new MediaInfo(FilesHelpers.GetMediaTypeForFile(file)), playerContext, playerService)
-    {
-        Location = file.Path;
-        Name = file.Name;
-        AltCaption = file.Name;
-    }
-
-    public MediaViewModel(PlayerContext playerContext, IPlayerService playerService, Uri uri)
-        : this(uri, new MediaInfo(MediaPlaybackType.Unknown), playerContext, playerService)
-    {
-        Guard.IsTrue(uri.IsAbsoluteUri);
-        Location = uri.OriginalString;
-        Name = uri.Segments.Length > 0 ? Uri.UnescapeDataString(uri.Segments.Last()) : string.Empty;
-    }
-
-    public MediaViewModel(PlayerContext playerContext, IPlayerService playerService, Media media)
-        : this(media, new MediaInfo(MediaPlaybackType.Unknown), playerContext, playerService)
-    {
-        Location = media.Mrl;
-
-        // Media is already loaded, create PlaybackItem
-        Item = new Lazy<PlaybackItem?>(new PlaybackItem(media, media));
+        AltCaption = source.Name;
     }
 
     partial void OnMediaInfoChanged(MediaInfo value)
     {
         UpdateCaptions();
-    }
-
-    private PlaybackItem? CreatePlaybackItem()
-    {
-        if (MediaPlayer == null)
-        {
-            Messenger.Send(new MediaLoadFailedNotificationMessage("Media player is not initialized", Location));
-            return null;
-        }
-
-        PlaybackItem? item = null;
-        try
-        {
-            if (Source is Media mediaSource)
-            {
-                item = new PlaybackItem(mediaSource, mediaSource);
-            }
-            else
-            {
-                item = _playerService.CreatePlaybackItem(MediaPlayer, Source, _options.ToArray());
-            }
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Coding error. Rethrow.
-            throw;
-        }
-        catch (Exception e)
-        {
-            Messenger.Send(new MediaLoadFailedNotificationMessage(e.Message, Location));
-        }
-
-        return item;
     }
 
     public override string ToString()
@@ -222,123 +137,121 @@ public sealed partial class MediaViewModel : ObservableRecipient
 
     public void SetOptions(string options)
     {
-        string[] opts = options.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(o => o.StartsWith(":") && o.Length > 1).ToArray();
+        string[] opts =         VlcArgumentHelper.ParseArguments(options)
+            .Where(o => o.StartsWith(':') && o.Length > 1).ToArray();
 
         // Check if new options and existing options are the same
-        if (opts.Length == _options.Count)
+        if (opts.Length == _options.Count && opts.SequenceEqual(_options))
         {
-            bool same = !opts.Where((o, i) => o != _options[i]).Any();
-            if (same) return;
+            return;
         }
 
         _options.Clear();
         _options.AddRange(opts);
-
-        if (!Item.IsValueCreated) return;
-        Clean();
-    }
-
-    public void Clean()
-    {
-        // If source is Media then there is no way to recreate. Don't clean up.
-        if (Source is Media || !Item.IsValueCreated) return;
-        PlaybackItem? item = Item.Value;
-        Item = new Lazy<PlaybackItem?>(CreatePlaybackItem);
-        if (item == null) return;
-        _playerService.DisposePlaybackItem(item);
     }
 
     public void UpdateSource(StorageFile file)
     {
-        Source = file;
-        AltCaption = file.Name;
+        if (Source is IFileMediaSource fileSource)
+        {
+            fileSource.UpdateStorageFile(file);
+        }
+
+        if (Described is null) AltCaption = file.Name;
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public async Task LoadDetailsAsync(IFilesService filesService)
+    /// <summary>Names the video by its show and episode instead of its file. The episode's title becomes the subtitle.</summary>
+    public void Describe(MediaName name)
     {
+        Described = name;
+        UpdateCaptions();
+    }
+
+    /// <summary>
+    /// Loads media metadata from <see cref="Source"/> using <paramref name="metadataService"/> and updates <see cref="MediaInfo"/>.
+    /// </summary>
+    /// <param name="metadataService">The source metadata service used to extract media metadata.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public async Task LoadDetailsAsync(ISourceMetadataService metadataService, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(metadataService);
         DetailsLoaded = true;
-        switch (Source)
+
+        if (await metadataService.GetMediaInfoAsync(Source, cancellationToken) is { } parsedInfo)
         {
-            case StorageFile file:
-                MediaInfo = await filesService.GetMediaInfoAsync(file);
-                break;
-            case Uri uri when await TryGetStorageFileFromUri(uri) is { } uriFile:
-                UpdateSource(uriFile);
-                MediaInfo = await filesService.GetMediaInfoAsync(uriFile);
-                break;
+            ApplyMediaInfo(parsedInfo);
         }
-
-        switch (MediaType)
-        {
-            case MediaPlaybackType.Unknown when Item is { IsValueCreated: true, Value: { VideoTracks.Count: 0, Media.ParsedStatus: MediaParsedStatus.Done } }:
-                // Update media type when it was previously set Unknown. Usually when source is a URI.
-                // We don't want to init PlaybackItem just for this.
-                MediaInfo.MediaType = MediaPlaybackType.Music;
-                break;
-            case MediaPlaybackType.Music when !string.IsNullOrEmpty(MediaInfo.MusicProperties.Title):
-                Name = MediaInfo.MusicProperties.Title;
-                break;
-            case MediaPlaybackType.Video when !string.IsNullOrEmpty(MediaInfo.VideoProperties.Title):
-                Name = MediaInfo.VideoProperties.Title;
-                break;
-        }
-
-        if (Item is { IsValueCreated: true, Value.Media: { IsParsed: true } media })
-        {
-            if (Source is not IStorageItem &&
-                media.Meta(MetadataType.Title) is { } title &&
-                !string.IsNullOrEmpty(title) &&
-                !Guid.TryParse(title, out Guid _))
-            {
-                Name = title;
-            }
-
-            VideoInfo videoProperties = MediaInfo.VideoProperties;
-            videoProperties.ShowName = media.Meta(MetadataType.ShowName) ?? videoProperties.ShowName;
-            videoProperties.Season = media.Meta(MetadataType.Season) ?? videoProperties.Season;
-            videoProperties.Episode = media.Meta(MetadataType.Episode) ?? videoProperties.Episode;
-        }
-
-        if (Name == AltCaption)
-            AltCaption = string.Empty;
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public async Task LoadThumbnailAsync()
+    /// <summary>
+    /// Loads media metadata from <paramref name="item"/> using <paramref name="metadataService"/> and updates <see cref="MediaInfo"/>.
+    /// </summary>
+    /// <param name="metadataService">The playback metadata service used to extract media metadata.</param>
+    /// <param name="item">The playback item to inspect.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public async Task LoadDetailsAsync(IPlaybackMetadataService metadataService, IPlaybackItem item, CancellationToken cancellationToken = default)
     {
-        if (Thumbnail != null) return;
-        if (Source is Uri uri && await TryGetStorageFileFromUri(uri) is { } storageFile)
-        {
-            UpdateSource(storageFile);
-        }
+        ArgumentNullException.ThrowIfNull(metadataService);
+        ArgumentNullException.ThrowIfNull(item);
 
-        if (Source is StorageFile file)
+        if (await metadataService.GetMediaInfoAsync(item, cancellationToken) is { } parsedInfo)
         {
-            using var source = await GetThumbnailSourceAsync(file);
-            if (source == null) return;
-            BitmapImage image = new()
+            if (Source is not IFileMediaSource)
             {
-                DecodePixelType = DecodePixelType.Logical,
-                DecodePixelHeight = 300
-            };
-
-            try
-            {
-                await image.SetSourceAsync(source);
-            }
-            catch (Exception)
-            {
-                // WinRT component not found exception???
-                return;
+                DetailsLoaded = true;
             }
 
-            Thumbnail = image;
+            ApplyMediaInfo(parsedInfo);
         }
-        else if (Item is { IsValueCreated: true, Value.Media: { } media } &&
-                 media.Meta(MetadataType.ArtworkURL) is { } artworkUrl &&
-                 Uri.TryCreate(artworkUrl, UriKind.Absolute, out Uri? artworkUri))
+    }
+
+    private void ApplyMediaInfo(MediaInfo parsedInfo)
+    {
+        if (MediaType != MediaPlaybackType.Unknown)
+        {
+            parsedInfo.MediaType = MediaType;
+        }
+        else if (Source.MediaType != MediaPlaybackType.Unknown)
+        {
+            parsedInfo.MediaType = Source.MediaType;
+        }
+
+        MediaInfo = MediaInfo.MergeSelective(parsedInfo);
+    }
+
+    /// <summary>
+    /// Loads the UI thumbnail for this media item using <paramref name="thumbnailService"/>.
+    /// </summary>
+    /// <param name="thumbnailService">The thumbnail service used to extract thumbnail streams.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    public async Task LoadThumbnailAsync(IMediaThumbnailService thumbnailService, CancellationToken cancellationToken = default)
+    {
+        if (Thumbnail is not null) return;
+
+        if (await thumbnailService.GetThumbnailStreamAsync(Source, cancellationToken: cancellationToken) is { } source)
+        {
+            using (source)
+            {
+                BitmapImage image = new()
+                {
+                    DecodePixelType = DecodePixelType.Logical,
+                    DecodePixelHeight = 300
+                };
+
+                try
+                {
+                    await image.SetSourceAsync(source);
+                }
+                catch (Exception)
+                {
+                    // WinRT component not found exception???
+                    return;
+                }
+
+                Thumbnail = image;
+            }
+        }
+        else if (MediaInfo.ArtworkUri is { } artworkUri)
         {
             Thumbnail = new BitmapImage(artworkUri)
             {
@@ -358,44 +271,25 @@ public sealed partial class MediaViewModel : ObservableRecipient
         WatchProgress = watchStateService.GetProgress(Location);
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public Task<IRandomAccessStream?> GetThumbnailSourceAsync()
-    {
-        return Source is not StorageFile file
-            ? Task.FromResult<IRandomAccessStream?>(null)
-            : GetThumbnailSourceAsync(file);
-    }
-
-    private static async Task<IRandomAccessStream?> GetThumbnailSourceAsync(StorageFile file)
-    {
-        if (!file.IsAvailable)
-            return null;
-
-        try
-        {
-            // Use SingleItem mode to retrieve embedded album art with original aspect ratio.
-            // https://learn.microsoft.com/windows/apps/develop/files/thumbnails
-            StorageItemThumbnail? source =
-                await file.GetThumbnailAsync(ThumbnailMode.SingleItem, requestedSize: 1280, ThumbnailOptions.UseCurrentScale);
-            if (source is { Type: ThumbnailType.Image })
-            {
-                return source;
-            }
-        }
-        catch (Exception)
-        {
-            //// System.Exception: The data necessary to complete this operation is not yet available.
-            //if (e.HResult != unchecked((int)0x8000000A) &&
-            //    // System.Exception: The RPC server is unavailable.
-            //    e.HResult != unchecked((int)0x800706BA))
-            //    _logger.LogError(e, "Failed to load the image thumbnail.");
-        }
-
-        return null;
-    }
-
     private void UpdateCaptions()
     {
+        string title = MediaType switch
+        {
+            MediaPlaybackType.Video => MediaInfo.VideoProperties.Title,
+            _ => !string.IsNullOrEmpty(MediaInfo.MusicProperties.Title)
+                ? MediaInfo.MusicProperties.Title
+                : MediaInfo.VideoProperties.Title
+        };
+
+        if (Described is not null)
+        {
+            Name = Described.Line;
+        }
+        else if (!string.IsNullOrEmpty(title))
+        {
+            Name = title;
+        }
+
         if (Duration > TimeSpan.Zero)
         {
             Caption = Humanizer.ToDuration(Duration);
@@ -414,28 +308,14 @@ public sealed partial class MediaViewModel : ObservableRecipient
             AltCaption = musicProperties.Album;
         }
 
-        if (Item is { IsValueCreated: true, Value.Media: { IsParsed: true } media })
+        if (Described is not null)
         {
-            string artist = media.Meta(MetadataType.Artist) ?? string.Empty;
-            if (!string.IsNullOrEmpty(artist))
-            {
-                Caption = artist;
-            }
-
-            if (media.Meta(MetadataType.Album) is { } album && !string.IsNullOrEmpty(album))
-            {
-                AltCaption = string.IsNullOrEmpty(artist) ? album : $"{artist} – {album}";
-            }
-        }
-    }
-
-    private static async Task<StorageFile?> TryGetStorageFileFromUri(Uri uri)
-    {
-        if (uri is { IsFile: true, IsLoopback: true, IsAbsoluteUri: true })
-        {
-            return await FilesHelpers.TryGetFileFromPathAsync(uri.OriginalString);
+            AltCaption = Described.EpisodeTitle ?? string.Empty;
         }
 
-        return null;
+        if (Name == AltCaption)
+        {
+            AltCaption = string.Empty;
+        }
     }
 }

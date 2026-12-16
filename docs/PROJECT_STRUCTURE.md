@@ -19,7 +19,7 @@ This document provides a comprehensive overview of the Screenbox project's archi
   - [Media Playback Engine](#media-playback-engine)
   - [Data Models and Persistence](#data-models-and-persistence)
 - [🏛️ Architecture Rules](#️-architecture-rules)
-- [🛠️ Technology Stack](#️-technology-stack)
+- [🧰 Technology Stack](#️-technology-stack)
 - [📋 Development Guidelines](#-development-guidelines)
 
 ## 📖 Overview
@@ -27,25 +27,48 @@ This document provides a comprehensive overview of the Screenbox project's archi
 Screenbox is a modern media player for Windows built using the Universal Windows Platform ([UWP](https://learn.microsoft.com/en-us/windows/uwp/get-started/universal-application-platform-guide)) and LibVLCSharp. The application follows the Model-View-ViewModel ([MVVM](https://learn.microsoft.com/en-us/windows/uwp/data-binding/data-binding-and-mvvm)) design pattern with dependency injection for maintainable and testable code.
 
 The architecture is built around clean separation of concerns:
+
 - **View Layer**: XAML-based UI components and user controls
 - **ViewModel Layer**: Presentation logic and data binding with MVVM
 - **Model Layer**: Business logic, services, and media playback engine
 
 ## 🏗️ Solution Structure
 
-The solution contains two main projects organized for clear separation of concerns:
+The solution contains several projects organized for clear separation of concerns:
 
 ```
 Screenbox.slnx
-├── Screenbox/           # Main UWP application (UI layer)
-└── Screenbox.Core/      # Core business logic library
+├── Screenbox/                 # Main UWP application
+├── Screenbox.Core/            # Core services, models, view models, and playback logic
+├── Screenbox.UI/              # Shared UI components and custom controls
+├── Screenbox.VideoView/       # Video rendering helper for playback surfaces
+├── Screenbox.Lively/          # Lively Wallpaper integration support
+└── Screenbox.Core.Tests/      # Unit and integration tests for the core library
 ```
 
 ### Main Project: Screenbox
-The primary UWP application containing all user interface components, platform-specific code, and XAML resources.
+
+The main project is the user-facing Windows application. It owns the shell, pages, controls, dialogs, flyouts, localization, and app startup wiring.
 
 ### Core Library: Screenbox.Core
-Contains the business logic, services, view models, and media playback components that can be shared across different platforms.
+
+The core project contains the business logic, services, domain models, view models, contexts, coordinators, playback abstractions, and the app-wide messenger contracts.
+
+### UI Library: Screenbox.UI
+
+This library contains shared UI components, theme resources, and templated controls that can be reused across different parts of the application.
+
+### Video Rendering Helper: Screenbox.VideoView
+
+The VideoView project provides a helper for rendering video playback surfaces, abstracting the underlying video rendering implementation.
+
+### Lively Wallpaper Integration: Screenbox.Lively
+
+The Lively project provides integration support for Lively Wallpaper, allowing the application to interact with and control live wallpapers.
+
+### Core Tests: Screenbox.Core.Tests
+
+The Core.Tests project contains unit and integration tests for the core logic, ensuring the correctness and reliability of the application's business logic.
 
 ## 🎨 View Layer
 
@@ -69,8 +92,9 @@ The application organizes its content into several main page categories:
 - **`HomePage.xaml`**: Recently accessed media
 - **`VideosPage.xaml`**: Video library browsing with nested pages for categories
 - **`MusicPage.xaml`**: Music library with artist, album, and song views
-- **`NetworkPage.xaml`**: Network streaming and casting features  
-- **`PlayQueuePage.xaml`**: Current playlist and queue management
+- **`NetworkPage.xaml`**: Network streaming and casting features
+- **`PlayQueuePage.xaml`**: Current play queue and queue management
+- **`PlaylistsPage.xaml`**: Playlist creation and management
 - **`SettingsPage.xaml`**: Application configuration and preferences
 
 ### Custom Controls Architecture
@@ -78,17 +102,20 @@ The application organizes its content into several main page categories:
 Screenbox implements numerous custom controls for specialized functionality:
 
 #### Core Playback Controls
+
 - **`PlayerControls.xaml`**: Primary media control interface
 - **`SeekBar.xaml`**: Timeline scrubbing and progress indication
 - **`VolumeControl.xaml`**: Audio level management
 - **`PlayerElement.xaml`**: Main video rendering surface
 
-#### Media Display Controls  
+#### Media Display Controls
+
 - **`MediaListViewItem.xaml`**: Templated list items for media content
 - **`CommonGridViewItem.xaml`**: Grid layout for media thumbnails
-- **`PlaylistView.xaml`**: Specialized playlist display component
+- **`PlayQueueControl.xaml`**: Specialized play queue display component
 
 #### Dialogs and Overlay Controls
+
 - **`PropertiesDialog.xaml`**: Media file information display
 - **`OpenUrlDialog.xaml`**: Network URL input interface
 
@@ -101,6 +128,7 @@ Screenbox implements numerous custom controls for specialized functionality:
 Screenbox uses [data binding](https://learn.microsoft.com/en-us/windows/uwp/data-binding/data-binding-quickstart) extensively to create dynamic, responsive UI components. The application primarily uses the [x:Bind](https://learn.microsoft.com/en-us/windows/apps/develop/platform/xaml/x-bind-markup-extension) markup extension for performance benefits over the legacy [Binding](https://learn.microsoft.com/en-us/windows/apps/develop/platform/xaml/binding-markup-extension) syntax.
 
 Example of x:Bind usage in media display:
+
 ```xml
 <TextBlock Text="{x:Bind ViewModel.CurrentMedia.Title, Mode=OneWay}" />
 <ProgressBar Value="{x:Bind ViewModel.PlaybackPosition, Mode=OneWay}" />
@@ -129,18 +157,21 @@ The ViewModel layer is contained in the Screenbox.Core project and serves as the
 ### Key ViewModel Architecture
 
 #### Primary Application ViewModels
+
 - **`MainPageViewModel.cs`**: Root application state and navigation coordination
 - **`PlayerPageViewModel.cs`**: Media playback state and control logic
 - **`PlayerControlsViewModel.cs`**: Playback control interactions and state
 - **`SettingsPageViewModel.cs`**: Application configuration management
 
 #### Content Management ViewModels
+
 - **`PlayQueuePanelViewModel.cs`**: ViewModel for the play queue panel/flyout — handles item selection, reordering, and adding files or URLs to the queue
 - **`CommonViewModel.cs`**: Shared state across multiple pages
 - **`MediaViewModel.cs`**: Individual media item representation
 - **`PlaylistViewModel.cs`**: Playlist-specific functionality
 
 #### Library and Search ViewModels
+
 - **`HomePageViewModel.cs`**: Recent media
 - **`VideosPageViewModel.cs`**: Video library browsing
 - **`MusicPageViewModel.cs`**: Music library organization
@@ -158,10 +189,10 @@ ViewModels implement property change notification through the [CommunityToolkit.
 
 ```csharp
 [ObservableProperty]
-private string _currentMediaTitle;
+private partial string CurrentMediaTitle { get; set; }
 
-[ObservableProperty]  
-private TimeSpan _playbackPosition;
+[ObservableProperty]
+private partial TimeSpan PlaybackPosition { get; set; }
 ```
 
 This enables automatic UI updates when ViewModel properties change, maintaining synchronization between the data layer and user interface.
@@ -173,19 +204,22 @@ Screenbox uses the [CommunityToolkit.Mvvm messaging system](https://learn.micros
 #### Core Message Types
 
 **Playback Control Messages**
+
 - **`PlayMediaMessage.cs`**: Initiate media playback
 - **`TogglePlayPauseMessage.cs`**: Toggle playback state
 - **`ChangeTimeRequestMessage.cs`**: Seek to specific time position
 
-**UI State Messages**  
+**UI State Messages**
+
 - **`PlayerControlsVisibilityChangedMessage.cs`**: Show/hide player controls
-- **`SettingsChangedMessage.cs`**: Application setting modifications
+- **`SettingChangedMessage.cs`**: Strongly-typed domain setting modification notifications
 - **`NavigationViewDisplayModeRequestMessage.cs`**: Navigation menu state changes
+- **`NotificationMessage.cs`**: Show notifications inside the app
+- **`PlayerOsdUpdateMessage.cs`**: On-screen display updates for playback information
 
 **System Integration Messages**
+
 - **`SuspendingMessage.cs`**: Application lifecycle events
-- **`ErrorMessage.cs`**: Error reporting and handling
-- **`NotificationRaisedEventArgs.cs`**: User notification display
 
 ## 🔧 Model Layer
 
@@ -198,22 +232,24 @@ Screenbox implements a comprehensive service-oriented architecture using [Micros
 #### Core Business Services
 
 **Media Management Services**
+
 - **`IFilesService`**: File system operations and media discovery
 - **`ILibraryService`**: Stateless operations for fetching and managing libraries. `FetchMusicAsync` returns a `MusicLibrary` and accepts an optional `IProgress<MusicLibrary>` for incremental batch updates; `FetchVideosAsync` works analogously with `VideosLibrary`.
 - **`ISearchService`**: Content search and filtering functionality
 
 **Playback and Streaming Services**
+
 - **`IPlayerService`**: Media player initialization and playback item management
 - **`ICastService`**: Stateless casting operations for renderer creation and configuration
 - **`ISystemMediaTransportControlsService`**: Windows media key integration
 
 **Persistence Services**
-- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. Routine schema changes migrate the durable tables in place; a database that cannot be opened at all is still recovered by deleting and recreating the file, which does lose the durable tables (see [SQLite Database Schema](#sqlite-database-schema)). Registered as a singleton and initialized early at app startup.
+- **`IDatabaseService`**: Low-level SQLite database management. Opens (or creates) `screenbox.db` in `ApplicationData.Current.LocalFolder`, applies the schema on first open, and exposes `CreateConnection()` for typed data access. Routine schema changes migrate the durable tables in place. Only true corruption (`SQLITE_CORRUPT`/`SQLITE_NOTADB`) triggers recovery: playlists are salvaged, the damaged file is kept as `screenbox.db.corrupt`, and a new file is created, so the other durable tables start empty (see [SQLite Database Schema](#sqlite-database-schema)). Registered as a singleton and initialized early at app startup.
 - **`IPlaybackProgressTracker`**: Tracks and persists the playback progress for each media item, enabling resume-from-position functionality. Handles the `SuspendingMessage` to flush state to the database on app suspension.
 
 **System Integration Services**
-- **`ISettingsService`**: Application configuration persistence
-- **`INotificationService`**: User notification management
+
+- **`ISettingsStorage`**: Low-level application configuration persistence
 - **`IWindowService`**: Window management and display operations
 
 #### Application Contexts
@@ -221,31 +257,37 @@ Screenbox implements a comprehensive service-oriented architecture using [Micros
 Contexts are **observable application state holders** shared across services and ViewModels. They represent the current runtime state of a domain area and act as the single source of truth for that state within the app.
 
 Architectural rules for contexts:
+
 - **Written by**: Services and coordinators (as a side effect of use-case execution)
 - **Read/observed by**: ViewModels (via data binding and property-changed events)
 - **Must not**: Call services or coordinators back (no circular dependencies)
 - **May contain**: Messenger helper methods that broadcast state change events
 
 Available contexts:
+
 - **`PlayerContext`**: Holds the current `IMediaPlayer` instance, allowing components to observe player state changes
 - **`CastContext`**: Holds casting state including the active renderer watcher and selected renderer
 - **`LibraryContext`**: Holds library state including the `StorageLibrary` handles (`MusicStorageLibrary`, `VideosStorageLibrary`), loading flags, and the current `MusicLibrary` and `VideosLibrary` container objects. Written atomically by `LibraryCoordinator` after each fetch batch or on completion.
 - **`PlaylistsContext`**: Holds the application-wide collection of user playlists
-- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<MediaViewModel>`), `CurrentItem`, `CurrentIndex`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel that needs play queue state.
+- **`RecentContext`**: Holds the application-wide snapshot of recent media items (`IReadOnlyList<IRecentItem>`, capped at `MaxRecentItems = 100`, with `[NotifyPropertyChangedRecipients]`). Written atomically by `RecentMediaCoordinator`; observed and synced via `SyncItems()` in `HomePageViewModel`.
+- **`PlayQueueContext`**: Holds the global play queue state — `Items` (the ordered `ObservableCollection<QueueItemViewModel>`), `CurrentItem`, `CurrentIndex`, `ActiveSessionId`, `ActiveOrigin`, `ShuffleMode`, and `RepeatMode`. Written exclusively by `PlayQueueCoordinator`; observed by any ViewModel or Coordinator that needs play queue state.
 
 #### Stateful Coordinators
 
 Some platform APIs (file system watchers, timers, device watchers) require stateful ownership to reliably subscribe/unsubscribe and to avoid duplicating watchers across views. Coordinators own these long-lived resources and orchestrate service calls in response to platform events.
 
 Architectural rules for coordinators:
+
 - **Depend on**: Services and contexts (never on ViewModels)
 - **Consumed by**: ViewModels at initialization boundaries (to start lifecycle)
 - **Must expose**: An interface (`ILibraryCoordinator`, etc.) for testability
 - **Implement**: `IDisposable` to clean up watchers/timers
 
 Available coordinators:
+
 - **`LibraryCoordinator` / `ILibraryCoordinator`**: Stateful coordinator that owns library `StorageFileQueryResult` watchers, debounce timers, and Xbox removable-storage device watchers. Calls `ILibraryService.FetchMusicAsync` / `FetchVideosAsync` with an `IProgress<T>` handler that updates `LibraryContext.Music` / `LibraryContext.Videos` incrementally as each batch arrives, then applies the final result on completion. This provides live UI progress updates during long library scans.
-- **`PlayQueueCoordinator` / `IPlayQueueCoordinator`**: Stateful coordinator that owns the global play queue for the app session. Handles `PlayMediaMessage`, `PlayFilesMessage`, `SetQueueMessage`, `ClearQueueMessage`, and `QueueRequestMessage`. Wires Windows System Media Transport Controls (hardware media keys, repeat mode). Manages neighboring-file auto-enqueue when a single file is opened. Pre-buffers thumbnails for items adjacent to the current position. Drives `PlayQueueContext` state as a side effect of all queue mutations.
+- **`PlayQueueCoordinator` / `IPlayQueueCoordinator`**: Stateful coordinator that owns the global play queue for the app session. Handles `PlayMediaMessage`, `SetQueueMessage`, `ClearQueueMessage`, and `QueueRequestMessage`. Wires Windows System Media Transport Controls (hardware media keys, repeat mode). Pre-buffers thumbnails for items adjacent to the current position. Drives `PlayQueueContext` state as a side effect of all queue mutations and broadcasts `QueueSessionStartedMessage` when queue sessions start or upgrade.
+- **`RecentMediaCoordinator` / `IRecentMediaCoordinator`**: Stateful coordinator that manages the Recent Media list on the Home page. Listens to `QueueSessionStartedMessage`, `LibraryContext`, `PlaylistsContext`, and `GeneralSettingsContext` changes to track live recent shortcuts (`MediaViewModel`, `MediaCollectionViewModel`, `PlaylistViewModel`, `AlbumViewModel`, and `ArtistViewModel`), refreshes placeholders after `MainPageViewModel.FetchLibraries()` and background music rescans, and persists entries to SQLite (`recent_entries`). See [`RECENT_MEDIA_TRACKING.md`](RECENT_MEDIA_TRACKING.md) for full details.
 
 #### Helper Classes
 
@@ -259,26 +301,31 @@ Helper classes provide focused utilities and lightweight wrappers for specific f
 The media playback system is built on [LibVLCSharp](https://code.videolan.org/videolan/LibVLCSharp) with custom abstractions for integration with the MVVM architecture:
 
 #### Core Playback Components
+
 - **`IMediaPlayer`**: Media player abstraction interface
+- **`IPlaybackItem`**: Playback item interface with track, chapter, and timing abstractions
 - **`VlcMediaPlayer.cs`**: VLC-based implementation of media player
-- **`PlaybackItem.cs`**: Media item wrapper with metadata and state
+- **`VlcPlaybackItem.cs`**: VLC-backed implementation of playback item
 
 #### Track Management System
-- **`PlaybackAudioTrackList.cs`**: Audio track selection and switching
-- **`PlaybackVideoTrackList.cs`**: Video track and subtitle management  
-- **`PlaybackSubtitleTrackList.cs`**: Subtitle track handling
-- **`PlaybackChapterList.cs`**: Chapter navigation support
+
+- **VlcAudioTrackList.cs**: Audio track selection and switching
+- **VlcVideoTrackList.cs**: Video track and subtitle management
+- **VlcSubtitleTrackList.cs**: Subtitle track handling
+- **VlcChapterList.cs**: Chapter navigation support
 
 The playback engine provides a clean interface for the ViewModel layer while abstracting the complexities of the underlying VLC media framework.
 
 ### Data Models and Persistence
 
 #### Media Information Models
+
 - **`MediaInfo.cs`**: Base media file information
 - **`VideoInfo.cs`**: Video-specific metadata and properties
 - **`MusicInfo.cs`**: Audio metadata and music library information
 
-#### Application State Models  
+#### Application State Models
+
 - **`MusicLibrary.cs`**: Immutable snapshot of the music library — `Songs`, `Albums`, `Artists`, `UnknownAlbum`, and `UnknownArtist`. Replaced by a new instance whenever the library is refreshed, so all relationships stay consistent. Has a static `Empty` instance used as the initial `LibraryContext.Music` value.
 - **`VideosLibrary.cs`**: Immutable snapshot of the video library — `Videos` list. Same replacement model as `MusicLibrary`.
 - **`RawMediaRecordDto.cs`**: Serializable snapshot of a media item's metadata (title, path, duration, year, type, and type-specific properties). Used as the unit of persistence for playlist items and as an intermediate representation when reading the media-records cache from the database.
@@ -292,6 +339,7 @@ All media-library state is stored in `screenbox.db` (SQLite, `LocalFolder`). Mos
 | `library_folders` | Cache | Tracks which folders belong to the music and video libraries |
 | `media_records` | Cache | Caches media-file metadata indexed by path; queried instead of crawling disk on subsequent launches |
 | `playback_progress` | Cache | Stores the last playback position per media location for resume-from-position |
+| `recent_entries` | Cache | Stores up to 100 recent media and playlist/container entries ordered by `last_played` |
 | `playlists` | Durable | One row per saved playlist (id, display name, last-updated timestamp) |
 | `playlist_items` | Durable | Ordered list of media snapshots for each playlist; cascade-deleted with the parent playlist |
 | `folder_metadata` | Durable | Custom folder display titles and poster choices, keyed on absolute folder path |
@@ -299,7 +347,7 @@ All media-library state is stored in `screenbox.db` (SQLite, `LocalFolder`). Mos
 **Durability in practice.** `folder_metadata` stores work the user did by hand — renaming a folder for display, picking a poster image — that exists nowhere else on disk. Losing a row is permanent data loss, not a cache miss.
 
 - *What protects it*: schema drift on `folder_metadata` is migrated, never dropped. Missing columns are added with `ALTER TABLE ... ADD COLUMN`; drift that additive migration cannot express rebuilds the table by copying the existing rows into the new shape. The column list in `DatabaseService.Schema.cs` drives both the CREATE and the ALTER statements, so the two cannot drift apart.
-- *What does not protect it*: `RecreateDatabaseFile` deletes the whole database file when initialization fails with a `SqliteException` or `IOException`. It is the app's long-standing corruption recovery and it takes the durable tables with it. There is no backup or export. Note that `playlists` and `playlist_items` are labelled durable but their own drift handlers still drop and recreate them; only `folder_metadata` migrates today.
+- *What does not protect it*: on true corruption (`SQLITE_CORRUPT` or `SQLITE_NOTADB`) during init, `RecoverCorruptDatabaseAsync` salvages the playlists, keeps the damaged file as `screenbox.db.corrupt` and creates a new one. The other durable tables are not salvaged: they start empty and survive only in the kept file. There is no backup or export.
 - *Eviction*: rows are keyed on absolute path, so a folder that is deleted, renamed or moved would otherwise leave its row and artwork file behind forever. `IArtworkService.PruneOrphanedArtworkAsync`, called after a video library cache write, deletes rows and artwork files for folders that have vanished from beneath a library root that is currently readable. Paths outside every scanned root, and paths under an offline drive or network share, are kept on purpose: there they cannot be told apart from data that is merely unplugged.
 
 ## 🏛️ Architecture Rules
@@ -328,15 +376,20 @@ The following table summarizes the allowed dependency directions between layers:
 - **Stateful coordinators** (e.g., `LibraryCoordinator`): own watchers/timers and manage subscriptions/lifetimes. Register as singletons and implement `IDisposable`.
 - **Stateful services** (e.g., `PlaybackProgressTracker`): own in-memory state but no platform subscriptions. Prefer a service interface; register as singletons.
 
-## 🛠️ Technology Stack
+### Architecture Decision Records
+
+Cross-cutting, hard-to-reverse architectural decisions and their rejected alternatives are recorded as lightweight, immutable ADRs in [`docs/adr/`](adr/README.md). Consult the index before changing core boundaries (persistence, playback/LibVLC isolation, threading, ViewModel identity, or DI/I/O boundaries).
+
+## 🧰 Technology Stack
 
 - **UWP (Universal Windows Platform)**: Windows application framework providing native performance and system integration
-- **C# 10.0**: Primary programming language
+- **.NET 10**: Cross-platform runtime for building modern applications
 - **XAML**: Declarative markup for user interface definition
-- **LibVLCSharp 3.7.0**: Cross-platform media playback engine with extensive codec support
-- **CommunityToolkit.Mvvm**: Modern MVVM framework with source generators and messaging
+- **LibVLCSharp**: Cross-platform media playback engine with extensive codec support
+- **CommunityToolkit.Mvvm**: MVVM framework for property change notification, messaging, and source generation
 
-### Development and Build Tools  
+### Development and Build Tools
+
 - **Visual Studio 2026**: Primary integrated development environment
 - **MSBuild**: Build system and project management
 - **XAML Styler**: XAML formatting and style enforcement
@@ -344,29 +397,33 @@ The following table summarizes the allowed dependency directions between layers:
 ### Key Dependencies
 
 #### MVVM and UI Framework
+
 - [Microsoft.UI.Xaml](https://github.com/microsoft/microsoft-ui-xaml/) - WinUI controls and modern UI components
 - [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet/) - MVVM helpers, messaging, and source generators
 - [CommunityToolkit.Uwp](https://www.nuget.org/packages/CommunityToolkit.Uwp/) - UWP community extensions
 
 #### Dependency Injection
+
 - [Microsoft.Extensions.DependencyInjection](https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/) - Service container and dependency injection
 
 #### Media and Data Processing
+
 - [LibVLCSharp](https://github.com/videolan/libvlcsharp) - VLC media player integration
 - [TagLibSharp](https://github.com/mono/taglib-sharp) - Audio metadata reading
 - [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/) - SQLite database access for media library cache and playlist persistence
 
-#### Monitoring and Analytics
-- [Sentry](https://www.nuget.org/packages/Sentry/) - Error tracking and performance monitoring
-- [Sentry.Extensions.Logging](https://www.nuget.org/packages/Sentry.Extensions.Logging/) - Sentry provider for `Microsoft.Extensions.Logging` with breadcrumb/event integration
+#### Logging
+
 - [Microsoft.Extensions.Logging](https://www.nuget.org/packages/Microsoft.Extensions.Logging/) - Unified structured logging API used across Core and app layers
 
 ## 📋 Development Guidelines
 
 ### Code Organization
+
 Follow [C# coding conventions](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions) and [UWP](https://learn.microsoft.com/en-us/windows/uwp/get-started/) best practices throughout the codebase.
 
 ### Naming Conventions
+
 Adhere to [.NET naming guidelines](https://learn.microsoft.com/en-us/dotnet/standard/design-guidelines/naming-guidelines):
 
 - **PascalCase**: Classes, methods, properties, public fields, enums
@@ -376,6 +433,7 @@ Adhere to [.NET naming guidelines](https://learn.microsoft.com/en-us/dotnet/stan
 - **XAML resources**: Descriptive, consistent naming patterns
 
 ### File Organization
+
 - One class per file
 - Nested namespaces match folder structure
 - Partial classes for XAML code-behind
@@ -383,15 +441,18 @@ Adhere to [.NET naming guidelines](https://learn.microsoft.com/en-us/dotnet/stan
 ### Performance Considerations
 
 #### Asynchronous Programming
+
 - Use `async/await` for I/O operations following [async best practices](https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-scenarios)
 - Proper `ConfigureAwait(false)` usage in library code
 - Task-based operations for file system access
 
 #### Memory Management
+
 - Follow [.NET memory management guidelines](https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/)
 - Use weak references for event handlers where appropriate
 
 #### UI Performance
+
 - Follow [UWP performance best practices](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/performance-and-xaml-ui)
 - Enable virtualization for large collections
 - Implement proper image caching
@@ -400,26 +461,29 @@ Adhere to [.NET naming guidelines](https://learn.microsoft.com/en-us/dotnet/stan
 ### Build Configuration and Deployment
 
 #### Supported Platforms
+
 - **x86**: 32-bit Intel/AMD processors
 - **x64**: 64-bit Intel/AMD processors
 - **ARM64**: 64-bit ARM processors
 
 #### Build Modes
+
 - **Debug**: Development builds with debugging symbols
 - **Release**: Optimized production builds
-- **StoreUpload**: Microsoft Store submission packages
 
 For detailed build configuration, see [UWP packaging documentation](https://learn.microsoft.com/en-us/windows/uwp/packaging/).
 
 ### External Resources and Documentation
 
 #### Documentation
+
 - [UWP Developer Guide](https://learn.microsoft.com/en-us/windows/uwp/)
 - [C# Programming Reference](https://learn.microsoft.com/en-us/dotnet/csharp/)
 - [MVVM Toolkit Documentation](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/mvvm/)
 - [Dependency Injection in .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection)
 
 #### Best Practices and Guidelines
+
 - [XAML Performance Guidelines](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/performance-and-xaml-ui)
 - [Async Programming Patterns](https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-scenarios)
 - [Accessibility Guidelines for UWP Apps](https://learn.microsoft.com/en-us/windows/uwp/accessibility/accessibility)

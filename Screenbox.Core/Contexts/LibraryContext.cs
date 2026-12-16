@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Screenbox.Core.Models;
 using Windows.Storage;
@@ -17,6 +19,10 @@ public sealed partial class LibraryContext : ObservableRecipient
 
     [ObservableProperty]
     public partial bool IsLoadingVideos { get; set; }
+
+    /// <summary>The user's custom folder titles by folder path, which name the shows their videos belong to.</summary>
+    public IReadOnlyDictionary<string, string> FolderTitles { get; set; } =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty]
     public partial bool IsLoadingMusic { get; set; }

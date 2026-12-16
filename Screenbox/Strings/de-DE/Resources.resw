@@ -149,11 +149,11 @@
     <value>Gesamtdauer</value>
   </data>
   <data name="ChapterPluralized_One" xml:space="preserve">
-    <value>Chapter</value>
+    <value>Kapitel</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="ChapterPluralized_Other" xml:space="preserve">
-    <value>Chapters</value>
+    <value>Kapitel</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="ChapterName" xml:space="preserve">
@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Unbekanntes Genre</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>Alle Genres</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Ordner hinzufügen</value>
   </data>
@@ -364,7 +367,7 @@
     <value>Dateipfad öffnen</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
-    <value>Open in File Explorer</value>
+    <value>Im Datei-Explorer öffnen</value>
   </data>
   <data name="OpenWith" xml:space="preserve">
     <value>Öffnen mit</value>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>Videoergebnisse für "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Playlistergebnisse für "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>Wird nach {0} sortiert</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filtern nach {0} ausgewählten Genres</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Künstler</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Alle Dateien im Ordner zur Warteschlange hinzufügen</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Systemeinstellung verwenden</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Dunkel</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Hell</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Ändert das allgemeine Farbschema der App</value>
@@ -1055,6 +1057,18 @@
   <data name="IncreaseRate" xml:space="preserve">
     <value>Geschwindigkeit erhöhen</value>
   </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Nächster Titel</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Vorheriger Titel</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Nächstes Kapitel</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Vorheriges Kapitel</value>
+  </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Zu Playlist hinzufügen</value>
   </data>
@@ -1114,11 +1128,11 @@
     <comment>#Format[String playlistName]</comment>
   </data>
   <data name="PlaylistsSelected_One" xml:space="preserve">
-    <value>{0} playlist selected</value>
+    <value>{0} Playlist ausgewählt</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="PlaylistsSelected_Other" xml:space="preserve">
-    <value>{0} playlists selected</value>
+    <value>{0} Playlists ausgewählt</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="SettingsSavePlaybackPositionHeader" xml:space="preserve">
@@ -1145,23 +1159,46 @@
     <value>Erstellen Sie Ihre erste Playlist, um Ihre Lieblingsvideos und Musik zu organisieren.</value>
   </data>
   <data name="NoPlaylistItems" xml:space="preserve">
-    <value>There are no items in this playlist.</value>
+    <value>Es sind keine Elemente in dieser Playlist vorhanden.</value>
   </data>
   <data name="SettingsFrameCaptureLocationHeader" xml:space="preserve">
-    <value>Frame captures will save to</value>
+    <value>Bildaufnahmen werden gespeichert in</value>
   </data>
   <data name="SettingsFrameCaptureLocationDescription" xml:space="preserve">
-    <value>Frame captures location</value>
+    <value>Speicherort für Bildaufnahmen</value>
   </data>
   <data name="ChangeFolder" xml:space="preserve">
-    <value>Change folder</value>
+    <value>Ordner ändern</value>
   </data>
   <data name="Change" xml:space="preserve">
-    <value>Change</value>
+    <value>Ändern</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>Seitenverhältnis: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Audio-Optionen</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Untertitel-Optionen</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Verringere {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Erhöhe {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Systemeinstellung verwenden</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dunkel</value>
   </data>
 </root>
 

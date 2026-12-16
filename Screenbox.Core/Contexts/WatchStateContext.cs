@@ -36,11 +36,6 @@ public sealed partial class WatchStateContext : ObservableObject
     private readonly IFolderStatsService _folderStatsService;
     private readonly ILogger<WatchStateContext> _logger;
 
-    /// <summary>
-    /// The limit the list was last refreshed with. A change to one item's state refreshes the list
-    /// the same way the Home page asked for it, without the Home page's constant leaking in here.
-    /// </summary>
-    private int _continueWatchingLimit;
 
     /// <summary>
     /// Caches the resolved <see cref="MediaViewModel"/> for each location seen on a previous
@@ -61,7 +56,20 @@ public sealed partial class WatchStateContext : ObservableObject
     /// Resolves a stored location to a file. A seam for tests only: they need a lookup that
     /// completes genuinely asynchronously, which a local temp file does not reliably do.
     /// </summary>
-    internal Func<string, Task<StorageFile?>> ResolveFileAsync { get; init; } = FilesHelpers.TryGetFileFromPathAsync;
+    internal Func<string, Task<StorageFile?>> ResolveFileAsync { get; init; } = TryGetFileFromPathAsync;
+
+    /// <summary>A file that has gone, moved or can no longer be read just drops off the shelf.</summary>
+    private static async Task<StorageFile?> TryGetFileFromPathAsync(string path)
+    {
+        try
+        {
+            return await StorageFile.GetFileFromPathAsync(path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     public WatchStateContext(
         IWatchStateService watchStateService,
@@ -82,12 +90,11 @@ public sealed partial class WatchStateContext : ObservableObject
     /// and the display name is taken from that file rather than the normalized location -
     /// otherwise the UI would render SHOUTING FILENAMES. A location that no longer resolves
     /// (e.g. a deleted episode) is skipped rather than surfaced as an error, so one stale row can
-    /// never break the row or crash the page.
+    /// never break the row or crash the page. Every partly watched video is listed: the shelf
+    /// virtualises, and a cap would silently drop the oldest show still being watched.
     /// </summary>
-    public async Task RefreshAsync(int limit)
+    public async Task RefreshAsync()
     {
-        _continueWatchingLimit = limit;
-
         List<MediaViewModel> resolved = new();
         Dictionary<string, MediaViewModel> updatedCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -100,7 +107,7 @@ public sealed partial class WatchStateContext : ObservableObject
             // to work with regardless of what else has or hasn't run.
             await _watchStateService.LoadAsync();
 
-            IReadOnlyList<WatchStateDto> states = _watchStateService.GetContinueWatching(limit);
+            IReadOnlyList<WatchStateDto> states = _watchStateService.GetContinueWatching(int.MaxValue);
 
             // Always re-verify each file still resolves, even for a location already in the
             // cache: the cache exists to reuse the ViewModel INSTANCE (so a tile doesn't reload its
@@ -241,7 +248,7 @@ public sealed partial class WatchStateContext : ObservableObject
             // loads it itself.
             if (IsLoaded)
             {
-                await RefreshAsync(_continueWatchingLimit);
+                await RefreshAsync();
             }
         }
         catch (Exception e)

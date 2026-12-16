@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Factories;
+using Screenbox.Core.MediaSources;
+using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 
@@ -21,6 +23,8 @@ public static class ServiceHelpers
         services.AddTransient<VideosPageViewModel>();
         services.AddTransient<NetworkPageViewModel>();
         services.AddTransient<FolderViewPageViewModel>();
+        services.AddTransient<FindMatchViewModel>();
+        services.AddTransient<ClipViewModel>();
         services.AddTransient<FolderListViewPageViewModel>();
         services.AddTransient<PlayerControlsViewModel>();
         services.AddTransient<CastControlViewModel>();
@@ -44,15 +48,15 @@ public static class ServiceHelpers
         services.AddTransient<PlaylistsPageViewModel>();
         services.AddTransient<SelectionViewModel>();
         services.AddSingleton<CommonViewModel>();   // Shared between many pages
+        services.AddSingleton<PlaybackSessionViewModel>(); // Playback customization settings; Avoid thread lock
         services.AddSingleton<VolumeViewModel>();   // Avoid thread lock
 
         // Factories
+        services.AddSingleton<IMediaSourceFactory, MediaSourceFactory>();
         services.AddSingleton<MediaViewModelFactory>();
         services.AddSingleton<StorageItemViewModelFactory>();
         services.AddTransient<ArtistViewModelFactory>();
         services.AddTransient<AlbumViewModelFactory>();
-        services.AddSingleton<IMediaListFactory, MediaListFactory>();
-        services.AddSingleton<IPlaylistViewModelFactory, PlaylistViewModelFactory>();
 
         // Contexts
         services.AddSingleton<PlayerContext>();
@@ -63,15 +67,22 @@ public static class ServiceHelpers
         services.AddSingleton<LibraryContext>();
         services.AddSingleton<PlayQueueContext>();
         services.AddSingleton<WindowContext>();
+        services.AddSingleton<PlayerSettingsContext>();
+        services.AddSingleton<LibrarySettingsContext>();
+        services.AddSingleton<PlaybackSettingsContext>();
+        services.AddSingleton<GeneralSettingsContext>();
 
         // Coordinators
         services.AddSingleton<ILibraryCoordinator, LibraryCoordinator>();
         services.AddSingleton<IPlayQueueCoordinator, PlayQueueCoordinator>();
+        services.AddSingleton<IPlayQueueBufferManager, PlayQueueBufferManager>();
         services.AddSingleton<IPlaybackProgressTracker, PlaybackProgressTracker>();
         services.AddSingleton<IMetadataScrapeCoordinator, MetadataScrapeCoordinator>();
         services.AddSingleton<ISubtitleResizeCoordinator, SubtitleResizeCoordinator>();
+        services.AddSingleton<IRecentMediaCoordinator, RecentMediaCoordinator>();
 
         // Services
+        services.AddSingleton<ISettingsStorage, SettingsStorage>();
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton<IFolderCategoryStore>(provider => (DatabaseService)provider.GetRequiredService<IDatabaseService>());
         services.AddSingleton<IShowTrackDefaultsStore>(provider => (DatabaseService)provider.GetRequiredService<IDatabaseService>());
@@ -82,9 +93,9 @@ public static class ServiceHelpers
         services.AddSingleton<ISearchService, SearchService>();
         services.AddSingleton<IWindowService, WindowService>();
         services.AddSingleton<ICastService, CastService>();
-        services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<ISystemMediaTransportControlsService, SystemMediaTransportControlsService>();
         services.AddSingleton<IPlaybackControlService, PlaybackControlService>();
+        services.AddSingleton<IQueueService, QueueService>();
         services.AddSingleton<IPlaylistService, PlaylistService>();
         services.AddSingleton<IWatchStateService, WatchStateService>();
         services.AddSingleton<IFolderStatsService, FolderStatsService>();
@@ -99,5 +110,10 @@ public static class ServiceHelpers
         // Opt-in too. Constructing it subscribes to nothing; only turning it on starts the helper and follows playback.
         // Its DiscordActivityLabels come from the app, which owns the strings.
         services.AddSingleton<IDiscordPresenceService, DiscordPresenceService>();
+        services.AddSingleton<IPlaylistThumbnailService, PlaylistThumbnailService>();
+        services.AddSingleton<ISourceMetadataService, StorageMetadataService>();
+        services.AddSingleton<IPlaybackMetadataService, VlcMetadataService>();
+        services.AddSingleton<IMediaThumbnailService, MediaThumbnailService>();
+        services.AddSingleton<ISubtitleService, SubtitleService>();
     }
 }

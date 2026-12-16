@@ -149,11 +149,11 @@
     <value>Kokonaiskesto</value>
   </data>
   <data name="ChapterPluralized_One" xml:space="preserve">
-    <value>Chapter</value>
+    <value>Luku</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="ChapterPluralized_Other" xml:space="preserve">
-    <value>Chapters</value>
+    <value>Luvut</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="ChapterName" xml:space="preserve">
@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Tuntematon tyylilaji</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>All genres</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Lisää kansio</value>
   </data>
@@ -364,7 +367,7 @@
     <value>Avaa tiedoston sijainti</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
-    <value>Open in File Explorer</value>
+    <value>Avaa tiedosto resurssienhallinassa</value>
   </data>
   <data name="OpenWith" xml:space="preserve">
     <value>Avaa sovelluksella</value>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>Video tulokset kohteelle "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Playlist results for "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>Lajittele {0} valitun vaihtoehdon mukaan</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filter by {0} genre selected</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Esittäjä</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Lisää kaikki kansion tiedostot toistojonoon</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Käytä järjestelmän asetuksia</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Tumma</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Valoisa</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Muuta sovelluksen yleistä väriteemaa</value>
@@ -1055,6 +1057,18 @@
   <data name="IncreaseRate" xml:space="preserve">
     <value>Lisää nopeutta</value>
   </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Seuraava kappale</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Edellinen kappale</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Seuraava luku</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Edellinen luku</value>
+  </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Lisää soittolistalle</value>
   </data>
@@ -1114,11 +1128,11 @@
     <comment>#Format[String playlistName]</comment>
   </data>
   <data name="PlaylistsSelected_One" xml:space="preserve">
-    <value>{0} playlist selected</value>
+    <value>{0} soittolista valittu</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="PlaylistsSelected_Other" xml:space="preserve">
-    <value>{0} playlists selected</value>
+    <value>{0} soittolistaa valittu</value>
     <comment>#Format[Plural Int]</comment>
   </data>
   <data name="SettingsSavePlaybackPositionHeader" xml:space="preserve">
@@ -1148,20 +1162,43 @@
     <value>Tässä soittolistassa ei ole tiedostoja.</value>
   </data>
   <data name="SettingsFrameCaptureLocationHeader" xml:space="preserve">
-    <value>Frame captures will save to</value>
+    <value>Kuvankaappaukset tallennetaan kohteeseen</value>
   </data>
   <data name="SettingsFrameCaptureLocationDescription" xml:space="preserve">
-    <value>Frame captures location</value>
+    <value>Kuvakaappausten sijainti</value>
   </data>
   <data name="ChangeFolder" xml:space="preserve">
-    <value>Change folder</value>
+    <value>Vaihda kansio</value>
   </data>
   <data name="Change" xml:space="preserve">
-    <value>Change</value>
+    <value>Vaihda</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>Kuvasuhde: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Ääniraidat</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Tekstitykset</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Pienennä {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Lisää {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Käytä järjestelmän asetuksia</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Vaalea</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Tumma</value>
   </data>
 </root>
 

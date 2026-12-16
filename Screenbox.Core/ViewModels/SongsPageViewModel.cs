@@ -20,21 +20,25 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
     IRecipient<PropertyChangedMessage<MusicLibrary>>
 {
-    public ObservableCollection<ObservableMediaGroup> GroupedSongs { get; } = new();
+    private readonly BulkObservableCollection<ObservableMediaGroup> _groupedSongs = new();
+
+    public ObservableCollection<ObservableMediaGroup> GroupedSongs => _groupedSongs;
 
     [ObservableProperty] public partial MediaViewModel? ContextMedia { get; set; }
     [ObservableProperty] public partial SongSortOrder SortBy { get; set; } = SongSortOrder.Title;
+    [ObservableProperty] public partial string? SelectedGenre { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<string> Genres { get; set; } = [];
 
     private readonly LibraryContext _libraryContext;
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _refreshTimer;
 
-    public SongsPageViewModel(LibraryContext libraryContext, ISettingsService settingsService)
+    public SongsPageViewModel(LibraryContext libraryContext, LibrarySettingsContext librarySettings)
     {
         _libraryContext = libraryContext;
-        _settingsService = settingsService;
-        SortBy = _settingsService.PersistentSongsSortOrder;
+        _librarySettings = librarySettings;
+        SortBy = _librarySettings.SongsSortOrder;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _refreshTimer = _dispatcherQueue.CreateTimer();
 
@@ -55,7 +59,15 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
     {
         // No need to run fetch async. HomePageViewModel should already called the method.
         IsLoading = _libraryContext.IsLoadingMusic;
-        Songs = _libraryContext.Music.Songs;
+        Genres = _libraryContext.Music.Genres;
+
+        if (!_libraryContext.IsLoadingMusic && SelectedGenre is not null && SelectedGenre != string.Empty && !Genres.Contains(SelectedGenre, StringComparer.CurrentCultureIgnoreCase))
+        {
+            SelectedGenre = null;
+            return;
+        }
+
+        Songs = GetFilteredSongs().ToList();
 
         // Populate song groups with fetched result
         var groups = GetCurrentGrouping(_libraryContext, SortBy);
@@ -63,16 +75,12 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
         {
             // Only sync when the number of items is low enough
             // Sync on too many items can cause UI hang
-            GroupedSongs.SyncObservableGroups(groups, (key, items)
+            _groupedSongs.SyncObservableGroups(groups, (key, items)
                 => items as ObservableMediaGroup ?? new ObservableMediaGroup(key, items));
         }
         else
         {
-            GroupedSongs.Clear();
-            foreach (IGrouping<string, MediaViewModel> group in groups)
-            {
-                GroupedSongs.Add(new ObservableMediaGroup(group));
-            }
+            _groupedSongs.ReplaceAll(groups.Select(static group => new ObservableMediaGroup(group)));
         }
 
         // Progressively update when it's still loading
@@ -84,6 +92,17 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
         {
             _refreshTimer.Stop();
         }
+    }
+
+    private IEnumerable<MediaViewModel> GetFilteredSongs()
+    {
+        IReadOnlyList<MediaViewModel> allSongs = _libraryContext.Music.Songs;
+        return SelectedGenre switch
+        {
+            null => allSongs,
+            "" => allSongs.Where(s => string.IsNullOrWhiteSpace(s.MediaInfo.MusicProperties.Genre)),
+            _ => allSongs.Where(s => GenreHelpers.MatchesGenre(s.MediaInfo.MusicProperties.Genre, SelectedGenre))
+        };
     }
 
     private List<IGrouping<string, MediaViewModel>> GetAlbumGrouping(LibraryContext context)
@@ -179,13 +198,20 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
 
     partial void OnSortByChanged(SongSortOrder value)
     {
-        _settingsService.PersistentSongsSortOrder = value;
-        var groups = GetCurrentGrouping(_libraryContext, value);
-        GroupedSongs.Clear();
-        foreach (IGrouping<string, MediaViewModel> group in groups)
-        {
-            GroupedSongs.Add(new ObservableMediaGroup(group));
-        }
+        _librarySettings.SongsSortOrder = value;
+        UpdateGrouping();
+    }
+
+    partial void OnSelectedGenreChanged(string? value)
+    {
+        Songs = GetFilteredSongs().ToList();
+        UpdateGrouping();
+    }
+
+    private void UpdateGrouping()
+    {
+        var groups = GetCurrentGrouping(_libraryContext, SortBy);
+        _groupedSongs.ReplaceAll(groups.Select(static group => new ObservableMediaGroup(group)));
     }
 
     [RelayCommand]
@@ -195,9 +221,15 @@ public sealed partial class SongsPageViewModel : BaseMusicContentViewModel,
     }
 
     [RelayCommand]
+    private void SetGenre(string? genre)
+    {
+        SelectedGenre = genre;
+    }
+
+    [RelayCommand]
     private void Play(MediaViewModel media)
     {
         if (Songs.Count == 0) return;
-        Messenger.SendQueueAndPlay(media, Songs);
+        Messenger.SendQueueAndPlay(media, Songs, origin: QueueOrigin.ForLibraryQueue(media));
     }
 }

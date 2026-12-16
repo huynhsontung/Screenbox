@@ -1,14 +1,19 @@
 using System;
+using System.ComponentModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.DependencyInjection;
-using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml.Controls;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Screenbox.UI;
 using Windows.System;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Input;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
@@ -40,31 +45,30 @@ public sealed partial class PlayerControls : UserControl
 
     internal CommonViewModel Common { get; }
 
+    internal PlaybackSessionViewModel PlaybackSession { get; }
+
+    internal ClipViewModel Clip { get; }
+
+    // Key names written out: XAML reads [ and ] in a binding as part of its own syntax.
+    private string MarkInHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipMarkIn, "[");
+
+    private string MarkOutHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipMarkOut, "]");
+
+    private string SaveClipHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipSaveAs, "Ctrl+Shift+S");
+
+    private string CancelClipHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipCancel, "Esc");
+
     private Flyout? _castFlyout;
-    private Flyout? _subtitleOptionsFlyout;
-    private Flyout? _audioOptionsFlyout;
 
     public PlayerControls()
     {
+        Clip = Ioc.Default.GetRequiredService<ClipViewModel>();
         this.InitializeComponent();
+        Clip.PropertyChanged += Clip_OnPropertyChanged;
         DataContext = Ioc.Default.GetRequiredService<PlayerControlsViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
-        AudioTrackSubtitlePicker.ShowSubtitleOptionsCommand = new RelayCommand(ShowSubtitleOptions);
-        AudioTrackSubtitlePicker.ShowAudioOptionsCommand = new RelayCommand(ShowAudioOptions);
-    }
-
-    private void ShowSubtitleOptions()
-    {
-        AudioSubtitlePickerFlyout.Hide();
-        _subtitleOptionsFlyout ??= new Flyout { Content = new SubtitleOptionsPanel { ViewModel = ViewModel } };
-        _subtitleOptionsFlyout.ShowAt(AudioAndCaptionButton);
-    }
-
-    private void ShowAudioOptions()
-    {
-        AudioSubtitlePickerFlyout.Hide();
-        _audioOptionsFlyout ??= new Flyout { Content = new AudioOptionsPanel { ViewModel = ViewModel } };
-        _audioOptionsFlyout.ShowAt(AudioAndCaptionButton);
+        PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
+        AudioTrackSubtitlePicker.Controls = ViewModel;
     }
 
     public void FocusFirstButton(FocusState value = FocusState.Programmatic)
@@ -83,50 +87,14 @@ public sealed partial class PlayerControls : UserControl
     {
         Flyout customSpeedFlyout = (Flyout)Resources["CustomPlaybackSpeedFlyout"];
         customSpeedFlyout.ShowAt(MoreButton);
-        if (SpeedSlider.Value != ViewModel.PlaybackRate)
-        {
-            SpeedSlider.Value = ViewModel.PlaybackRate;
-        }
-        else
-        {
-            SelectAlternatePlaybackSpeedItem(ViewModel.PlaybackRate);
-        }
     }
 
     [DynamicWindowsRuntimeCast(typeof(Flyout))]
     private void CustomAspectRatioMenuItem_OnClick(object sender, RoutedEventArgs e)
     {
         Flyout customAspectFlyout = (Flyout)Resources["CustomAspectRatioFlyout"];
+        AspectRatioTextBox.Header = Strings.Resources.CustomAspectRatio;
         customAspectFlyout.ShowAt(MoreButton);
-    }
-
-    private void SpeedSlider_OnValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        double newValue = Math.Max(e.NewValue, 0.05);
-        if (Math.Abs(SpeedSlider.Value - newValue) > 0.0001)
-        {
-            SpeedSlider.Value = newValue;
-        }
-
-        ViewModel.SetPlaybackRateCommand.Execute(newValue);
-        SelectAlternatePlaybackSpeedItem(newValue);
-    }
-
-    [DynamicWindowsRuntimeCast(typeof(RadioMenuFlyoutItem))]
-    private void SelectAlternatePlaybackSpeedItem(double playbackSpeed)
-    {
-        bool isMenuValue = (int)(playbackSpeed * 100) % 25 == 0;
-        if (isMenuValue &&
-            PlaybackSpeedSubMenu.Items?.FirstOrDefault(x =>
-                    x.Tag is double predefinedSpeed && Math.Abs(predefinedSpeed - playbackSpeed) < 0.0001) is
-                RadioMenuFlyoutItem matchItem)
-        {
-            matchItem.IsChecked = true;
-        }
-        else
-        {
-            CustomPlaybackSpeedMenuItem.IsChecked = true;
-        }
     }
 
     private bool IsCastButtonEnabled(bool hasActiveItem)
@@ -159,12 +127,21 @@ public sealed partial class PlayerControls : UserControl
 
     private void PlayPauseKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        // Ignore the play/pause shortcut when the spacebar is pressed in mini-player visual state.
-        if (args.KeyboardAccelerator.Key == VirtualKey.Space && ViewModel.IsMinimal) return;
-
-        // Override default keyboard accelerator to show badge.
+        ViewModel.HandlePlaybackStateToggleKey();
         args.Handled = true;
-        ViewModel.PlayPauseWithBadge();
+    }
+
+    [DynamicWindowsRuntimeCast(typeof(SelectorItem))]
+    private void PreviousNextKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (FocusManager.GetFocusedElement() is SelectorItem && args.KeyboardAccelerator.Key is VirtualKey.PageUp or VirtualKey.PageDown)
+        {
+            args.Handled = true;
+            return;
+        }
+
+        ViewModel.HandleTrackNavigationKey(args.KeyboardAccelerator.Key, args.KeyboardAccelerator.Modifiers);
+        args.Handled = true;
     }
 
     private void ToggleSubtitleKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -177,8 +154,89 @@ public sealed partial class PlayerControls : UserControl
         args.Handled = true;
     }
 
-    private Visibility GetChapterVisibility(bool isEnabled, int count)
+    private Visibility GetChapterVisibility(bool isEnabled, int count, bool isClipping)
     {
-        return isEnabled && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        return isEnabled && count > 0 && !isClipping ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public static Visibility HideWhen(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+
+    public static Visibility ShowUnless(bool shown, bool hidden) => shown && !hidden ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>A clip time to the tenth of a second: 4:58.6, or 1:04:58.6 past an hour.</summary>
+    public static string ClipTime(TimeSpan time) => time.TotalHours >= 1
+        ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}.{time.Milliseconds / 100}"
+        : $"{(int)time.TotalMinutes}:{time.Seconds:00}.{time.Milliseconds / 100}";
+
+    /// <summary>What Narrator reads for Mark in and Mark out: the action, then the mark's time once set.</summary>
+    private static string MarkName(string action, TimeSpan? mark) =>
+        mark is { } time ? Strings.Resources.ClipMarkName(action, ClipTime(time)) : action;
+
+    // The band is the middle of three columns sized in milliseconds, so it lines up with the seek bar at any width.
+    public static GridLength BandBefore(TimeSpan? markIn) => Star(markIn?.TotalMilliseconds ?? 0);
+
+    public static GridLength BandRange(TimeSpan? markIn, TimeSpan? markOut, double time) =>
+        Star((markOut?.TotalMilliseconds ?? time) - (markIn?.TotalMilliseconds ?? 0));
+
+    public static GridLength BandAfter(TimeSpan? markIn, TimeSpan? markOut, double time, double length) =>
+        Star(length - Math.Max(markOut?.TotalMilliseconds ?? time, markIn?.TotalMilliseconds ?? 0));
+
+    private static GridLength Star(double value) => new(Math.Max(0, value), GridUnitType.Star);
+
+    private void Clip_OnPropertyChanged(object sender, PropertyChangedEventArgs e) => UpdateClipReadout();
+
+    /// <summary>Fills the readout: the marked range with its times in bold, or why the file can't be clipped.</summary>
+    private void UpdateClipReadout()
+    {
+        AutomationProperties.SetName(MarkInButton, MarkName(Strings.Resources.ClipMarkIn, Clip.MarkIn));
+        LimitedAudioText.Text = Clip.LimitedAudio is { } codec ? Strings.Resources.ClipLimitedAudio(codec) : string.Empty;
+        AutomationProperties.SetHelpText(ConvertAudioButton, LimitedAudioText.Text);
+        AutomationProperties.SetName(MarkOutButton, MarkName(Strings.Resources.ClipMarkOut, Clip.MarkOut));
+        InlineCollection inlines = ClipReadout.Inlines;
+        inlines.Clear();
+        string? sentence = Clip.Problem switch
+        {
+            ClipOutcome.NotSupported => Strings.Resources.ClipNotSupported,
+            ClipOutcome.CannotCut => Strings.Resources.ClipCannotCut,
+            ClipOutcome.NothingInRange => Strings.Resources.ClipNothingInRange,
+            _ => Clip.IsSaving ? Strings.Resources.ClipSaving(Clip.SavingName) : null
+        };
+        if (sentence is not null)
+        {
+            inlines.Add(new Run { Text = sentence });
+            return;
+        }
+
+        if (Clip.MarkIn is not { } start) return;
+        (string format, string[] values) = Clip.MarkOut is { } end
+            ? (Strings.Resources.ClipRange("{0}", "{1}", "{2}"), new[] { ClipTime(start), ClipTime(end), ClipTime(end - start) })
+            : (Strings.Resources.ClipRangeOpen("{0}"), new[] { ClipTime(start) });
+        foreach (string part in Regex.Split(format, @"(\{\d\})"))
+        {
+            if (part.Length == 3 && part[0] == '{' && part[2] == '}' && part[1] - '0' is var index && index < values.Length)
+            {
+                inlines.Add(index < 2
+                    ? new Run { Text = values[index], FontWeight = Windows.UI.Text.FontWeights.ExtraBold }
+                    : new Run { Text = values[index] });
+            }
+            else if (part.Length > 0)
+            {
+                inlines.Add(new Run { Text = part });
+            }
+        }
+    }
+
+    private bool IsCustomPlaybackRate(double playbackRate)
+    {
+        foreach (var item in PlaybackSpeedSubMenu.Items.OfType<RadioMenuFlyoutItem>())
+        {
+            if (item.CommandParameter is double presetRate
+                && DoubleHelper.AreClose(playbackRate, presetRate))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

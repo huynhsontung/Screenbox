@@ -45,7 +45,7 @@ public static class ShowFolders
 
         if (candidates.Count == 0) return null;
 
-        int index = DiscordActivityBuilder.FindSeriesFolder(candidates.Select(path => Path.GetFileName(path)).ToList());
+        int index = MediaNames.FindSeriesFolder(candidates.Select(path => Path.GetFileName(path)).ToList());
         if (index < 0) index = candidates.Count - 1;
 
         string folderName = Path.GetFileName(candidates[index]);

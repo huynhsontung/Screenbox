@@ -359,6 +359,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Unknown genre</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>All genres</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Add folder</value>
   </data>
@@ -629,6 +632,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>Video results for "{0}"</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Playlist results for "{0}"</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -986,6 +993,10 @@
     <value>Sort by {0} option selected</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Filter by {0} genre selected</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Artist</value>
   </data>
@@ -1127,6 +1138,15 @@
     <value>No results for "{0}"</value>
     <comment>#Format[String searchQuery]</comment>
   </data>
+  <data name="SearchNoResultsSubtext" xml:space="preserve">
+    <value>Check the spelling, or try part of a title, an artist or an album.</value>
+  </data>
+  <data name="EmptyQueueHeader" xml:space="preserve">
+    <value>The queue is empty</value>
+  </data>
+  <data name="EmptyQueueSubtext" xml:space="preserve">
+    <value>Anything you play or add will line up here.</value>
+  </data>
   <data name="Folder" xml:space="preserve">
     <value>Folder</value>
   </data>
@@ -1171,6 +1191,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>Increase speed</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Next track</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Previous track</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Next chapter</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Previous chapter</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Add to playlist</value>
@@ -1614,5 +1646,168 @@
   <data name="MoveToCategoryCaption" xml:space="preserve">
     <value>Move to {0}</value>
     <comment>#Format[String category]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Audio options</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Subtitle options</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Decrease {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Increase {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Use system setting</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="FindMatch" xml:space="preserve">
+    <value>Find match</value>
+  </data>
+  <data name="FindMatchForFolder" xml:space="preserve">
+    <value>For the folder</value>
+  </data>
+  <data name="FindMatchUse" xml:space="preserve">
+    <value>Use this match</value>
+  </data>
+  <data name="FindMatchSearch" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="FindMatchQueryName" xml:space="preserve">
+    <value>Title to search for</value>
+  </data>
+  <data name="FindMatchSources" xml:space="preserve">
+    <value>Searching {0}, the sources ticked in Settings. Only what you type is sent.</value>
+    <comment>#Format[String sources]</comment>
+  </data>
+  <data name="FindMatchSearching" xml:space="preserve">
+    <value>Searching {0}</value>
+    <comment>#Format[String sources]</comment>
+  </data>
+  <data name="FindMatchNoMatches" xml:space="preserve">
+    <value>No matches for "{0}". Try the original or English title.</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="FindMatchCurrent" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="FindMatchKept" xml:space="preserve">
+    <value>The match you choose is kept: scanning the library never replaces it. A poster you picked yourself still wins.</value>
+  </data>
+  <data name="FindMatchMetadataOffHeader" xml:space="preserve">
+    <value>Online metadata is off</value>
+  </data>
+  <data name="FindMatchMetadataOff" xml:space="preserve">
+    <value>Nothing is searched until you turn it on and tick a source in Settings.</value>
+  </data>
+  <data name="FindMatchNoSourcesHeader" xml:space="preserve">
+    <value>No source is ticked</value>
+  </data>
+  <data name="OpenSettings" xml:space="preserve">
+    <value>Open Settings</value>
+  </data>
+  <data name="FindMatchPinned" xml:space="preserve">
+    <value>Pinned. Scans leave this folder's match alone.</value>
+  </data>
+  <data name="FindMatchUnpin" xml:space="preserve">
+    <value>Let scans choose again</value>
+  </data>
+  <data name="ListOfTwo" xml:space="preserve">
+    <value>{0} and {1}</value>
+    <comment>#Format[String first, String second]</comment>
+  </data>
+  <data name="MediaFormatTvSeries" xml:space="preserve">
+    <value>TV series</value>
+  </data>
+  <data name="MediaFormatFilm" xml:space="preserve">
+    <value>Film</value>
+  </data>
+  <data name="MediaFormatOva" xml:space="preserve">
+    <value>OVA</value>
+  </data>
+  <data name="MediaFormatOna" xml:space="preserve">
+    <value>ONA</value>
+  </data>
+  <data name="MediaFormatSpecial" xml:space="preserve">
+    <value>Special</value>
+  </data>
+  <data name="MediaFormatShort" xml:space="preserve">
+    <value>Short</value>
+  </data>
+  <data name="ClipASection" xml:space="preserve">
+    <value>Clip a section</value>
+  </data>
+  <data name="ClipMarkIn" xml:space="preserve">
+    <value>Mark in</value>
+  </data>
+  <data name="ClipMarkOut" xml:space="preserve">
+    <value>Mark out</value>
+  </data>
+  <data name="ClipMarkName" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>#Format[String action, String time]</comment>
+  </data>
+  <data name="ClipKeyHint" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>#Format[String action, String key]</comment>
+  </data>
+  <data name="ClipSaveAs" xml:space="preserve">
+    <value>Save clip as</value>
+  </data>
+  <data name="ClipCancel" xml:space="preserve">
+    <value>Cancel clipping</value>
+  </data>
+  <data name="ClipRange" xml:space="preserve">
+    <value>Clip {0} to {1} · {2}</value>
+    <comment>#Format[String start, String end, String length]</comment>
+  </data>
+  <data name="ClipRangeOpen" xml:space="preserve">
+    <value>Clip {0} to the playhead · set Mark out to finish</value>
+    <comment>#Format[String start]</comment>
+  </data>
+  <data name="ClipSaving" xml:space="preserve">
+    <value>Saving {0}</value>
+    <comment>#Format[String name]</comment>
+  </data>
+  <data name="ClipNotSupported" xml:space="preserve">
+    <value>This file can't be clipped without re-encoding. Clipping works on MKV and MP4 files.</value>
+  </data>
+  <data name="ClipCannotCut" xml:space="preserve">
+    <value>This file can't be cut without re-encoding.</value>
+  </data>
+  <data name="ClipNothingInRange" xml:space="preserve">
+    <value>There's nothing to save between the marks.</value>
+  </data>
+  <data name="ClipSavedNotificationTitle" xml:space="preserve">
+    <value>Clip saved, {0}</value>
+    <comment>#Format[String length]</comment>
+  </data>
+  <data name="ClipSaveFailedNotificationTitle" xml:space="preserve">
+    <value>Couldn't save the clip</value>
+  </data>
+  <data name="ClipLimitedAudio" xml:space="preserve">
+    <value>{0} audio: some apps and chats play this clip silent.</value>
+    <comment>#Format[String codec]</comment>
+  </data>
+  <data name="ClipConvertAudio" xml:space="preserve">
+    <value>Convert audio for sharing</value>
+  </data>
+  <data name="ClipConvertAudioHint" xml:space="preserve">
+    <value>Re-encodes only the sound, as stereo AAC. The picture is copied as it is. Saves as MP4.</value>
+  </data>
+  <data name="ClipCannotConvertNotificationTitle" xml:space="preserve">
+    <value>Couldn't save as MP4</value>
+  </data>
+  <data name="ClipCannotConvertNotificationMessage" xml:space="preserve">
+    <value>This video or audio can't go in an MP4 without re-encoding. Save it as MKV instead.</value>
   </data>
 </root>

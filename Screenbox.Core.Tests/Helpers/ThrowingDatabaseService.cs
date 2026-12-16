@@ -33,6 +33,7 @@ public sealed class ThrowingDatabaseService : IDatabaseService
     public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => throw Fail();
     public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => throw Fail();
     public Task SetFolderCustomTitleAsync(string path, string? customTitle) => throw Fail();
+    public Task SetFolderProviderPinAsync(string path, string? pin) => throw Fail();
     public Task<string?> ClearManualFolderPosterAsync(string path) => throw Fail();
     public Task DeleteFolderMetadataAsync(string path) => throw Fail();
     public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => throw Fail();
@@ -42,5 +43,9 @@ public sealed class ThrowingDatabaseService : IDatabaseService
     public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw Fail();
     public Task<List<WatchStateDto>> ListWatchStateAsync() => throw Fail();
     public Task DeleteWatchStateAsync(string location) => throw Fail();
+    public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw Fail();
+    public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw Fail();
+    public Task DeleteRecentEntryAsync(string id) => throw Fail();
+    public Task ClearRecentEntriesAsync() => throw Fail();
     public Task<FolderStats> GetFolderStatsAsync(string folderPath) => throw Fail();
 }

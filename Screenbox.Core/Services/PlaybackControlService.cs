@@ -1,8 +1,7 @@
 using System.Threading.Tasks;
-using Screenbox.Core.Factories;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Windows.Media;
-using Windows.Storage;
 using Windows.Storage.Search;
 
 namespace Screenbox.Core.Services;
@@ -10,133 +9,165 @@ namespace Screenbox.Core.Services;
 public sealed class PlaybackControlService : IPlaybackControlService
 {
     private readonly IFilesService _filesService;
-    private readonly IMediaListFactory _mediaListFactory;
+    private readonly IQueueService _queueService;
 
     public PlaybackControlService(
         IFilesService filesService,
-        IMediaListFactory mediaListFactory)
+        IQueueService queueService)
     {
         _filesService = filesService;
-        _mediaListFactory = mediaListFactory;
+        _queueService = queueService;
     }
 
-    public bool CanNext(Playlist playlist, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None, bool hasNeighbor = false)
+    public bool CanNext(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
     {
+        if (session.Items.Count == 0 || session.CurrentIndex < 0) return false;
+
         // With list repeat, we can always go next if there are items
-        if (repeatMode == MediaPlaybackAutoRepeatMode.List && playlist.Items.Count > 0) return true;
+        if (repeatMode == MediaPlaybackAutoRepeatMode.List) return true;
 
         // With a single item, we can only go next if there is a neighboring file
-        if (playlist.Items.Count == 1 && hasNeighbor) return true;
+        if (session.Items.Count == 1 && session.NeighboringFilesQuery is not null) return true;
 
-        return playlist.CurrentIndex >= 0 && playlist.CurrentIndex < playlist.Items.Count - 1;
+        return session.CurrentIndex < session.Items.Count - 1;
     }
 
-    public bool CanPrevious(Playlist playlist, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None, bool hasNeighbor = false)
+    public bool CanPrevious(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
     {
         // We can always go back even when there is only one item in the queue
         // If there is no previous item then the player will just restart the current item
-        return playlist.Items.Count > 0 && playlist.CurrentIndex >= 0;
+        return session.Items.Count > 0 && session.CurrentIndex >= 0;
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public async Task<PlaybackNavigationResult?> GetNeighboringNextAsync(Playlist playlist, StorageFileQueryResult neighboringFilesQuery)
+    public async Task<PlaybackNavigationResult?> GetNextAsync(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
     {
-        // Single file with neighboring files
-        if (playlist.Items.Count == 1 && playlist.CurrentItem?.Source is StorageFile file)
+        if (session.Items.Count == 1 && session.NeighboringFilesQuery is { } query)
         {
-            var nextFile = await _filesService.GetNextFileAsync(file, neighboringFilesQuery);
-            if (nextFile != null)
-            {
-                var result = await _mediaListFactory.ParseMediaListAsync(nextFile);
-                var newPlaylist = new Playlist(result.NextItem, result.Items, playlist);
-                return new PlaybackNavigationResult(newPlaylist, result.NextItem);
-            }
+            return await GetNeighboringNextAsync(session, query);
         }
 
-        return null;
+        return GetNext(session, repeatMode);
     }
 
-    public PlaybackNavigationResult? GetNext(Playlist playlist, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
+    public async Task<PlaybackNavigationResult?> GetPreviousAsync(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
     {
-        if (playlist.Items.Count == 0 || playlist.CurrentItem == null)
-            return null;
-
-        // Normal next navigation
-        if (playlist.CurrentIndex >= 0 && playlist.CurrentIndex < playlist.Items.Count - 1)
+        if (session.Items.Count == 1 && session.NeighboringFilesQuery is { } query)
         {
-            return new PlaybackNavigationResult(playlist.Items[playlist.CurrentIndex + 1]);
+            return await GetNeighboringPreviousAsync(session, query);
         }
 
-        // At the end - handle repeat mode
-        if (repeatMode == MediaPlaybackAutoRepeatMode.List && playlist.Items.Count > 0)
-        {
-            // Loop back to first item
-            return new PlaybackNavigationResult(playlist.Items[0]);
-        }
-
-        // No repeat mode means stop
-        return null;
+        return GetPrevious(session, repeatMode);
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public async Task<PlaybackNavigationResult?> GetNeighboringPreviousAsync(Playlist playlist, StorageFileQueryResult neighboringFilesQuery)
-    {
-        // Single file with neighboring files
-        if (playlist.Items.Count == 1 && playlist.CurrentItem?.Source is StorageFile file)
-        {
-            var previousFile = await _filesService.GetPreviousFileAsync(file, neighboringFilesQuery);
-            if (previousFile != null)
-            {
-                var result = await _mediaListFactory.ParseMediaListAsync(previousFile);
-                var newPlaylist = new Playlist(result.NextItem, result.Items, playlist);
-                return new PlaybackNavigationResult(newPlaylist, result.NextItem);
-            }
-        }
-
-        return null;
-    }
-
-    public PlaybackNavigationResult? GetPrevious(Playlist playlist, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
-    {
-        if (playlist.Items.Count == 0 || playlist.CurrentItem == null)
-            return null;
-
-        // Normal previous navigation
-        if (playlist.CurrentIndex >= 1 && playlist.CurrentIndex < playlist.Items.Count)
-        {
-            return new PlaybackNavigationResult(playlist.Items[playlist.CurrentIndex - 1]);
-        }
-
-        // At the beginning - handle repeat mode
-        if (repeatMode == MediaPlaybackAutoRepeatMode.List && playlist.Items.Count > 0)
-        {
-            // Loop back to last item
-            return new PlaybackNavigationResult(playlist.Items[playlist.Items.Count - 1]);
-        }
-
-        // No repeat mode means stop
-        return null;
-    }
-
-    public PlaybackNavigationResult? HandleMediaEnded(Playlist playlist, MediaPlaybackAutoRepeatMode repeatMode)
+    public PlaybackNavigationResult? HandleMediaEnded(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode)
     {
         switch (repeatMode)
         {
-            case MediaPlaybackAutoRepeatMode.List when playlist.CurrentIndex == playlist.Items.Count - 1:
-                return new PlaybackNavigationResult(playlist.Items[0]);
+            case MediaPlaybackAutoRepeatMode.List when session.CurrentIndex == session.Items.Count - 1:
+                return new PlaybackNavigationResult(session.Items[0]);
 
             case MediaPlaybackAutoRepeatMode.Track:
                 // Track repeat is handled by the media player itself
                 return null;
 
             default:
-                if (playlist.Items.Count > 1)
+                if (session.Items.Count > 1)
                 {
-                    return GetNext(playlist, repeatMode);
+                    return GetNext(session, repeatMode);
                 }
                 break;
         }
 
+        return null;
+    }
+
+    private async Task<PlaybackNavigationResult?> GetNeighboringNextAsync(QueueSession session, StorageFileQueryResult neighboringFilesQuery)
+    {
+        // Single file with neighboring files
+        if (session.Items.Count == 1 && session.CurrentItem?.Media.Source is IFileMediaSource fileSource && await _filesService.ResolveFileAsync(fileSource) is { } file)
+        {
+            var nextFile = await _filesService.GetNextFileAsync(file, neighboringFilesQuery);
+            if (nextFile is not null)
+            {
+                var result = await _queueService.ParseQueueAsync(nextFile);
+                var newQueue = new QueueSession(result.CurrentIndex, result.Items, session)
+                {
+                    SessionId = result.SessionId
+                };
+                if (newQueue.CurrentItem is { } nextItem)
+                {
+                    return new PlaybackNavigationResult(newQueue, nextItem);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private PlaybackNavigationResult? GetNext(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
+    {
+        if (session.Items.Count == 0 || session.CurrentItem is null)
+            return null;
+
+        // Normal next navigation
+        if (session.CurrentIndex >= 0 && session.CurrentIndex < session.Items.Count - 1)
+        {
+            return new PlaybackNavigationResult(session.Items[session.CurrentIndex + 1]);
+        }
+
+        // At the end - handle repeat mode
+        if (repeatMode == MediaPlaybackAutoRepeatMode.List && session.Items.Count > 0)
+        {
+            // Loop back to first item
+            return new PlaybackNavigationResult(session.Items[0]);
+        }
+
+        // No repeat mode means stop
+        return null;
+    }
+
+    private async Task<PlaybackNavigationResult?> GetNeighboringPreviousAsync(QueueSession session, StorageFileQueryResult neighboringFilesQuery)
+    {
+        // Single file with neighboring files
+        if (session.Items.Count == 1 && session.CurrentItem?.Media.Source is IFileMediaSource fileSource && await _filesService.ResolveFileAsync(fileSource) is { } file)
+        {
+            var previousFile = await _filesService.GetPreviousFileAsync(file, neighboringFilesQuery);
+            if (previousFile is not null)
+            {
+                var result = await _queueService.ParseQueueAsync(previousFile);
+                var newQueue = new QueueSession(result.CurrentIndex, result.Items, session)
+                {
+                    SessionId = result.SessionId
+                };
+                if (newQueue.CurrentItem is { } nextItem)
+                {
+                    return new PlaybackNavigationResult(newQueue, nextItem);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private PlaybackNavigationResult? GetPrevious(QueueSession session, MediaPlaybackAutoRepeatMode repeatMode = MediaPlaybackAutoRepeatMode.None)
+    {
+        if (session.Items.Count == 0 || session.CurrentItem is null)
+            return null;
+
+        // Normal previous navigation
+        if (session.CurrentIndex >= 1 && session.CurrentIndex < session.Items.Count)
+        {
+            return new PlaybackNavigationResult(session.Items[session.CurrentIndex - 1]);
+        }
+
+        // At the beginning - handle repeat mode
+        if (repeatMode == MediaPlaybackAutoRepeatMode.List && session.Items.Count > 0)
+        {
+            // Loop back to last item
+            return new PlaybackNavigationResult(session.Items[session.Items.Count - 1]);
+        }
+
+        // No repeat mode means stop
         return null;
     }
 }

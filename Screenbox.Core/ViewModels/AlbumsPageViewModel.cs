@@ -21,24 +21,37 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
     IRecipient<PropertyChangedMessage<MusicLibrary>>
 {
-    public ObservableCollection<ObservableAlbumGroup> GroupedAlbums { get; } = [];
+    private readonly BulkObservableCollection<ObservableAlbumGroup> _groupedAlbums = new();
+
+    public ObservableCollection<ObservableAlbumGroup> GroupedAlbums => _groupedAlbums;
 
     [ObservableProperty]
     public partial AlbumSortOrder SortBy { get; set; } = AlbumSortOrder.Title;
 
     [ObservableProperty]
+    public partial string? SelectedGenre { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Genres { get; set; } = [];
+
+    [ObservableProperty]
     public partial AlbumViewModel? ContextAlbum { get; set; }
 
     private readonly LibraryContext _libraryContext;
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
+    private readonly IMediaThumbnailService _thumbnailService;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _refreshTimer;
 
-    public AlbumsPageViewModel(LibraryContext libraryContext, ISettingsService settingsService)
+    public AlbumsPageViewModel(
+        LibraryContext libraryContext,
+        LibrarySettingsContext librarySettings,
+        IMediaThumbnailService thumbnailService)
     {
         _libraryContext = libraryContext;
-        _settingsService = settingsService;
-        SortBy = _settingsService.PersistentAlbumsSortOrder;
+        _librarySettings = librarySettings;
+        _thumbnailService = thumbnailService;
+        SortBy = _librarySettings.AlbumsSortOrder;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _refreshTimer = _dispatcherQueue.CreateTimer();
 
@@ -59,23 +72,27 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
     {
         // No need to run fetch async. HomePageViewModel should already called the method.
         IsLoading = _libraryContext.IsLoadingMusic;
-        Songs = _libraryContext.Music.Songs;
+        Genres = _libraryContext.Music.Genres;
+
+        if (!_libraryContext.IsLoadingMusic && SelectedGenre is not null && SelectedGenre != string.Empty && !Genres.Contains(SelectedGenre, StringComparer.CurrentCultureIgnoreCase))
+        {
+            SelectedGenre = null;
+            return;
+        }
+
+        Songs = GetFilteredSongs().ToList();
 
         var groups = GetCurrentGrouping(_libraryContext, SortBy);
         if (Songs.Count < 5000)
         {
             // Only sync when the number of items is low enough
             // Sync on too many items can cause UI hang
-            GroupedAlbums.SyncObservableGroups(groups, (key, items)
+            _groupedAlbums.SyncObservableGroups(groups, (key, items)
                 => items as ObservableAlbumGroup ?? new ObservableAlbumGroup(key, items));
         }
         else
         {
-            GroupedAlbums.Clear();
-            foreach (IGrouping<string, AlbumViewModel> group in groups)
-            {
-                GroupedAlbums.Add(new ObservableAlbumGroup(group));
-            }
+            _groupedAlbums.ReplaceAll(groups.Select(static group => new ObservableAlbumGroup(group)));
         }
 
         // Progressively update when it's still loading
@@ -89,9 +106,36 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
         }
     }
 
-    private List<IGrouping<string, AlbumViewModel>> GetDefaultGrouping(LibraryContext context)
+    private IEnumerable<MediaViewModel> GetFilteredSongs()
     {
-        var groups = context.Music.Albums.Values
+        IReadOnlyList<MediaViewModel> allSongs = _libraryContext.Music.Songs;
+        return SelectedGenre switch
+        {
+            null => allSongs,
+            "" => allSongs.Where(s => string.IsNullOrWhiteSpace(s.MediaInfo.MusicProperties.Genre)),
+            _ => allSongs.Where(s => GenreHelpers.MatchesGenre(s.MediaInfo.MusicProperties.Genre, SelectedGenre))
+        };
+    }
+
+    private IEnumerable<AlbumViewModel> GetFilteredAlbums(LibraryContext context)
+    {
+        IEnumerable<AlbumViewModel> allAlbums = context.Music.Albums.Values;
+        foreach (AlbumViewModel album in allAlbums)
+        {
+            album.UpdateProperties();
+        }
+
+        return SelectedGenre switch
+        {
+            null => allAlbums,
+            "" => allAlbums.Where(a => a.RelatedSongs.Any(s => string.IsNullOrWhiteSpace(s.MediaInfo.MusicProperties.Genre))),
+            _ => allAlbums.Where(a => a.RelatedSongs.Any(s => GenreHelpers.MatchesGenre(s.MediaInfo.MusicProperties.Genre, SelectedGenre)))
+        };
+    }
+
+    private List<IGrouping<string, AlbumViewModel>> GetDefaultGrouping(LibraryContext context, IEnumerable<AlbumViewModel> albums)
+    {
+        var groups = albums
             .OrderBy(a => a.Name, StringComparer.CurrentCulture)
             .GroupBy(album => album == context.Music.UnknownAlbum
                 ? MediaGroupingHelpers.OtherGroupSymbol
@@ -114,9 +158,9 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
         return sortedGroup;
     }
 
-    private List<IGrouping<string, AlbumViewModel>> GetArtistGrouping(LibraryContext context)
+    private List<IGrouping<string, AlbumViewModel>> GetArtistGrouping(LibraryContext context, IEnumerable<AlbumViewModel> albums)
     {
-        var groups = context.Music.Albums.Values.GroupBy(a => a.ArtistName)
+        var groups = albums.GroupBy(a => a.ArtistName)
             .OrderBy(g => g.Key, StringComparer.CurrentCulture)
             .ToList();
 
@@ -131,9 +175,9 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
         return groups;
     }
 
-    private List<IGrouping<string, AlbumViewModel>> GetYearGrouping(LibraryContext context)
+    private List<IGrouping<string, AlbumViewModel>> GetYearGrouping(IEnumerable<AlbumViewModel> albums)
     {
-        var groups = context.Music.Albums.Values.GroupBy(a =>
+        var groups = albums.GroupBy(a =>
                 a.Year > 0
                     ? a.Year.ToString() ?? MediaGroupingHelpers.OtherGroupSymbol
                     : MediaGroupingHelpers.OtherGroupSymbol)
@@ -142,9 +186,9 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
         return groups;
     }
 
-    private List<IGrouping<string, AlbumViewModel>> GetDateAddedGrouping(LibraryContext context)
+    private List<IGrouping<string, AlbumViewModel>> GetDateAddedGrouping(IEnumerable<AlbumViewModel> albums)
     {
-        var groups = context.Music.Albums.Values.GroupBy(a => a.DateAdded.Date)
+        var groups = albums.GroupBy(a => a.DateAdded.Date)
             .OrderByDescending(g => g.Key)
             .Select(g =>
                 new ListGrouping<string, AlbumViewModel>(
@@ -156,12 +200,13 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
 
     private List<IGrouping<string, AlbumViewModel>> GetCurrentGrouping(LibraryContext context, AlbumSortOrder sortBy)
     {
+        var albums = GetFilteredAlbums(context);
         return sortBy switch
         {
-            AlbumSortOrder.Artist => GetArtistGrouping(context),
-            AlbumSortOrder.Year => GetYearGrouping(context),
-            AlbumSortOrder.DateAdded => GetDateAddedGrouping(context),
-            _ => GetDefaultGrouping(context)
+            AlbumSortOrder.Artist => GetArtistGrouping(context, albums),
+            AlbumSortOrder.Year => GetYearGrouping(albums),
+            AlbumSortOrder.DateAdded => GetDateAddedGrouping(albums),
+            _ => GetDefaultGrouping(context, albums)
         };
     }
 
@@ -170,24 +215,37 @@ public sealed partial class AlbumsPageViewModel : BaseMusicContentViewModel,
         if (args.Phase != 0) return;
         if (args.Item is AlbumViewModel album)
         {
-            await album.LoadAlbumArtAsync();
+            await album.LoadAlbumArtAsync(_thumbnailService);
         }
     }
 
     partial void OnSortByChanged(AlbumSortOrder value)
     {
-        _settingsService.PersistentAlbumsSortOrder = value;
-        var groups = GetCurrentGrouping(_libraryContext, value);
-        GroupedAlbums.Clear();
-        foreach (IGrouping<string, AlbumViewModel> group in groups)
-        {
-            GroupedAlbums.Add(new ObservableAlbumGroup(group));
-        }
+        _librarySettings.AlbumsSortOrder = value;
+        UpdateGrouping();
+    }
+
+    partial void OnSelectedGenreChanged(string? value)
+    {
+        Songs = GetFilteredSongs().ToList();
+        UpdateGrouping();
+    }
+
+    private void UpdateGrouping()
+    {
+        var groups = GetCurrentGrouping(_libraryContext, SortBy);
+        _groupedAlbums.ReplaceAll(groups.Select(static group => new ObservableAlbumGroup(group)));
     }
 
     [RelayCommand]
     private void SetSortBy(AlbumSortOrder tag)
     {
         SortBy = tag;
+    }
+
+    [RelayCommand]
+    private void SetGenre(string? genre)
+    {
+        SelectedGenre = genre;
     }
 }

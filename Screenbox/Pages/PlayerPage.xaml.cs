@@ -138,7 +138,12 @@ public sealed partial class PlayerPage : Page
     private void BackgroundElementOnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         double overshoot = 200;   // extra space for animation
-        double edgeLength = Math.Max(e.NewSize.Width, e.NewSize.Height) + overshoot;
+        double edgeLength = Math.Ceiling(Math.Max(e.NewSize.Width, e.NewSize.Height) + overshoot);
+        if (!double.IsNaN(BackgroundArt.Width) && Math.Abs(BackgroundArt.Width - edgeLength) < 1.0)
+        {
+            return;
+        }
+
         BackgroundArt.Width = edgeLength;
         BackgroundArt.Height = edgeLength;
     }
@@ -540,6 +545,24 @@ public sealed partial class PlayerPage : Page
         }
     }
 
+    // [ and ] are read as typed characters: they sit on different keys, some behind AltGr, in other layouts.
+    private void LayoutRoot_OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
+    {
+        if (!ViewModel.IsPlayerVisibilityVisible || !PlayerControls.ViewModel.HasVideo) return;
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
+        switch (args.Character)
+        {
+            case '[':
+                PlayerControls.Clip.SetMarkInCommand.Execute(null);
+                args.Handled = true;
+                break;
+            case ']' when PlayerControls.Clip.IsClipping:
+                PlayerControls.Clip.SetMarkOutCommand.Execute(null);
+                args.Handled = true;
+                break;
+        }
+    }
+
     private void LayoutRoot_OnPreviewKeyUp(object sender, KeyRoutedEventArgs e)
     {
         if (e.OriginalKey is VirtualKey.Space or VirtualKey.GamepadX &&
@@ -597,6 +620,14 @@ public sealed partial class PlayerPage : Page
 
     private void EscapeKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        // Esc leaves clipping before it leaves full screen or hides the controls.
+        if (PlayerControls.Clip.IsClipping)
+        {
+            PlayerControls.Clip.CancelCommand.Execute(null);
+            args.Handled = true;
+            return;
+        }
+
         switch (ViewModel.ViewMode)
         {
             case WindowViewMode.Compact:
@@ -648,9 +679,8 @@ public sealed partial class PlayerPage : Page
 
     private bool ShouldMirrorBadgeIcon(PlaybackCommandKind kind)
     {
-        return kind is not (PlaybackCommandKind.RateUp
-                or PlaybackCommandKind.RateDown
-                or PlaybackCommandKind.Rewind
-                or PlaybackCommandKind.FastForward);
+        return kind is not (PlaybackCommandKind.Rewind or PlaybackCommandKind.FastForward
+                or PlaybackCommandKind.Next or PlaybackCommandKind.Previous
+                or PlaybackCommandKind.RateUp or PlaybackCommandKind.RateDown);
     }
 }

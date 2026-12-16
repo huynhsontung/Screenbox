@@ -1,0 +1,151 @@
+name: Compare ILC output size
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Enter a branch, tag, or SHA to compare from (e.g., v1.0.0)'
+        required: true
+        type: string
+      head_ref:
+        description: 'Enter a branch, tag, or SHA to compare (default: latest commit of selected branch)'
+        required: false
+        type: string
+      architecture:
+        description: 'Choose the processor architecture'
+        required: true
+        type: choice
+        default: x64
+        options:
+          - arm64
+          - x64
+          - x86
+      detail_level:
+        description: 'Choose MSBuild level of detail'
+        required: true
+        default: 'normal'
+        type: choice
+        options:
+          - quiet
+          - minimal
+          - normal
+          - detailed
+          - diagnostic
+      upload_dgml:
+        description: 'Upload the generated codegen and scan DGML files'
+        required: true
+        type: boolean
+        default: true
+      upload_map:
+        description: 'Upload the generated object-layout map file'
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.checkout_path }}
+    runs-on: ${{ inputs.architecture == 'arm64' && 'windows-11-vs2026-arm' || 'windows-latest' }}
+    permissions:
+      actions: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: ${{ inputs.base_ref }}
+            checkout_path: baseline
+          - ref: ${{ inputs.head_ref || github.sha }}
+            checkout_path: compare
+    env:
+      ARCH: ${{ inputs.architecture }}
+      APP_PROJ_PATH: Screenbox
+    steps:
+      - name: Checkout ${{ matrix.ref }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          path: ${{ matrix.checkout_path }}
+
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          skip-lts-prepass: true
+
+      - name: Setup MSBuild.exe
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: ${{ env.ARCH }}
+
+      - name: Extract target framework
+        working-directory: ${{ matrix.checkout_path }}
+        run: |
+          $tfm = msbuild "$env:APP_PROJ_PATH/Screenbox.csproj" -nologo -getProperty:TargetFramework
+          "PROJ_TFM=$tfm" >> $env:GITHUB_ENV
+
+      - name: Publish ${{ matrix.ref }}
+        working-directory: ${{ matrix.checkout_path }}
+        run: |
+          msbuild "$env:APP_PROJ_PATH/Screenbox.csproj" `
+            -restore `
+            -v:${{ inputs.detail_level }} `
+            -t:Publish `
+            -p:Configuration=Release `
+            -p:Platform=$env:ARCH `
+            -p:IlcGenerateMstatFile=true `
+            -p:IlcGenerateDgmlFile=true `
+            -p:IlcGenerateMapFile=true
+
+      - name: Upload ${{ matrix.checkout_path }} artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.checkout_path }}
+          path: |
+            ${{ matrix.checkout_path }}/${{ env.APP_PROJ_PATH }}/obj/${{ env.ARCH }}/Release/${{ env.PROJ_TFM }}/native/*.mstat
+            ${{ inputs.upload_dgml && format('{0}/{1}/obj/{2}/Release/{3}/native/*.dgml.xml', matrix.checkout_path, env.APP_PROJ_PATH, env.ARCH, env.PROJ_TFM) || '' }}
+            ${{ inputs.upload_map && format('{0}/{1}/obj/{2}/Release/{3}/native/*.map.xml', matrix.checkout_path, env.APP_PROJ_PATH, env.ARCH, env.PROJ_TFM) || '' }}
+          if-no-files-found: error
+          retention-days: 5
+
+  compare:
+    name: Compare artifacts
+    needs: publish
+    runs-on: windows-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download baseline artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: baseline
+          path: downloads
+          skip-decompress: true
+
+      - name: Download compare artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: compare
+          path: downloads
+          skip-decompress: true
+
+      - name: Install Sizoscope CLI
+        run: dotnet tool install --global sizoscope-cli
+
+      - name: Compare .mstat files
+        run: sizoscope-cli downloads/baseline.zip downloads/compare.zip --output sizoscope-diff.txt
+
+      - name: Publish report to summary
+        run: ./scripts/ConvertTo-SizoscopeSummary.ps1 -InputPath sizoscope-diff.txt -OutputPath "$env:GITHUB_STEP_SUMMARY"
+
+      - name: Upload Sizoscope diff artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: sizoscope-diff.txt
+          if-no-files-found: error
+          retention-days: 5
+          archive: false

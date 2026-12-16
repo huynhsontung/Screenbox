@@ -59,6 +59,16 @@ public sealed class EpisodeComparerTests
     }
 
     [Test]
+    public async Task Sort_CountsNumbers_WhenNoEpisodeIsRecognised()
+    {
+        string[] names = ["Part 10.mkv", "Part 2.mkv", "part 1.mkv", "Part 02.mkv"];
+
+        Array.Sort(names, EpisodeComparer.Instance);
+
+        await Assert.That(string.Join("|", names)).IsEqualTo("part 1.mkv|Part 02.mkv|Part 2.mkv|Part 10.mkv");
+    }
+
+    [Test]
     public async Task Sort_IsStableForIdenticalEpisodeNumbers()
     {
         // Two versions of the same episode must not be reordered arbitrarily.

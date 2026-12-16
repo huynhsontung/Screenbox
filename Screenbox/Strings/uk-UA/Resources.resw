@@ -318,6 +318,9 @@
   <data name="UnknownGenre" xml:space="preserve">
     <value>Невідомий жанр</value>
   </data>
+  <data name="AllGenres" xml:space="preserve">
+    <value>Усі жанри</value>
+  </data>
   <data name="AddFolder" xml:space="preserve">
     <value>Додати теку</value>
   </data>
@@ -557,6 +560,10 @@
   </data>
   <data name="SearchResultVideoHeader" xml:space="preserve">
     <value>Результати пошуку відео «{0}»</value>
+    <comment>#Format[String query]</comment>
+  </data>
+  <data name="SearchResultPlaylistHeader" xml:space="preserve">
+    <value>Результати списку відтворення для «{0}»</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -872,6 +879,10 @@
     <value>Сортувати за {0}</value>
     <comment>#Format[String sortBy]</comment>
   </data>
+  <data name="FilterByGenreAutomationName" xml:space="preserve">
+    <value>Застосовано фільтр за жанром: {0}</value>
+    <comment>#Format[String genre]</comment>
+  </data>
   <data name="Artist" xml:space="preserve">
     <value>Виконавець</value>
   </data>
@@ -943,15 +954,6 @@
   </data>
   <data name="SettingsEnqueueAllFilesInFolderHeader" xml:space="preserve">
     <value>Додати усі файли в теці до черги</value>
-  </data>
-  <data name="ThemeAuto" xml:space="preserve">
-    <value>Використовувати системні налаштування</value>
-  </data>
-  <data name="ThemeDark" xml:space="preserve">
-    <value>Темна</value>
-  </data>
-  <data name="ThemeLight" xml:space="preserve">
-    <value>Світла</value>
   </data>
   <data name="SettingsThemeSelectionDescription" xml:space="preserve">
     <value>Змінити загальну колірну схему програми</value>
@@ -1054,6 +1056,18 @@
   </data>
   <data name="IncreaseRate" xml:space="preserve">
     <value>Збільшити швидкість</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Наступний трек</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Попередній трек</value>
+  </data>
+  <data name="NextChapter" xml:space="preserve">
+    <value>Наступний розділ</value>
+  </data>
+  <data name="PreviousChapter" xml:space="preserve">
+    <value>Попередній розділ</value>
   </data>
   <data name="AddToPlaylist" xml:space="preserve">
     <value>Додати до списку відтворення</value>
@@ -1160,8 +1174,31 @@
     <value>Змінити</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Aspect ratio: {0}</value>
+    <value>Співвідношення сторін: {0}</value>
     <comment>#Format[String ratio]</comment>
+  </data>
+  <data name="AudioOptions" xml:space="preserve">
+    <value>Параметри звуку</value>
+  </data>
+  <data name="SubtitleOptions" xml:space="preserve">
+    <value>Параметри субтитрів</value>
+  </data>
+  <data name="DecreaseValue" xml:space="preserve">
+    <value>Зменшити {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="IncreaseValue" xml:space="preserve">
+    <value>Збільшити {0}</value>
+    <comment>#Format[String value]</comment>
+  </data>
+  <data name="ElementThemeDefault" xml:space="preserve">
+    <value>Використовувати системні налаштування</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value>Світлий</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>Темний</value>
   </data>
 </root>
 

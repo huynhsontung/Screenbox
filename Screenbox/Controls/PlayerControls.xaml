@@ -14,6 +14,7 @@
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:sbui="using:Screenbox.UI"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:ui="using:CommunityToolkit.WinUI"
     d:DesignHeight="128"
@@ -25,17 +26,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///Styles/Flyout.xaml" />
             </ResourceDictionary.MergedDictionaries>
-
-            <!--  Preset values for playback speed options  -->
-            <x:Double x:Key="Speed025">0.25</x:Double>
-            <x:Double x:Key="Speed050">0.5</x:Double>
-            <x:Double x:Key="Speed075">0.75</x:Double>
-            <x:Double x:Key="Speed100">1.0</x:Double>
-            <x:Double x:Key="Speed125">1.25</x:Double>
-            <x:Double x:Key="Speed150">1.5</x:Double>
-            <x:Double x:Key="Speed175">1.75</x:Double>
-            <x:Double x:Key="Speed200">2.0</x:Double>
-            <x:Double x:Key="Speed400">4.0</x:Double>
 
             <converters:ToggleButtonCheckToRepeatModeConverter x:Key="ToggleButtonCheckToRepeatModeConverter" />
 
@@ -52,22 +42,12 @@
             </Flyout>
 
             <Flyout x:Key="CustomPlaybackSpeedFlyout" ShouldConstrainToRootBounds="True">
-                <StackPanel
-                    Width="180"
-                    Orientation="Vertical"
-                    Spacing="8">
-                    <Slider
-                        x:Name="SpeedSlider"
-                        Header="{strings:Resources Key=CustomPlaybackSpeed}"
-                        IsThumbToolTipEnabled="False"
-                        Maximum="2"
-                        Minimum="0"
-                        SmallChange="0.01"
-                        StepFrequency="0.05"
-                        ValueChanged="SpeedSlider_OnValueChanged"
-                        Value="1.0" />
-                    <TextBlock HorizontalAlignment="Center"><Run Text="{Binding ElementName=SpeedSlider, Path=Value, FallbackValue=1}" /> <Run Text="×" /></TextBlock>
-                </StackPanel>
+                <Flyout.FlyoutPresenterStyle>
+                    <Style BasedOn="{StaticResource DefaultFlyoutPresenterStyle}" TargetType="FlyoutPresenter">
+                        <Setter Property="Padding" Value="0,0,0,15" />
+                    </Style>
+                </Flyout.FlyoutPresenterStyle>
+                <controls:PlaybackSpeedControl MinWidth="296" />
             </Flyout>
 
             <Flyout x:Key="CustomAspectRatioFlyout" ShouldConstrainToRootBounds="True">
@@ -75,13 +55,16 @@
                     <TextBox
                         x:Name="AspectRatioTextBox"
                         AutomationProperties.Name="Custom aspect ratio TextBox"
-                        Header="{strings:Resources Key=CustomAspectRatio}"
                         PlaceholderText="16:9"
                         TextChanged="AspectRatioTextBox_OnTextChanged" />
                 </StackPanel>
             </Flyout>
 
             <MenuFlyout x:Key="NormalPlayerContextMenu">
+                <interactivity:Interaction.Behaviors>
+                    <behaviors:AddToPlaylistFlyoutBehavior DataContext="{x:Bind ViewModel.PlayQueue.CurrentItem, Mode=OneWay}" TargetSubItem="{x:Bind AddToPlaylistSubMenu}" />
+                </interactivity:Interaction.Behaviors>
+
                 <MenuFlyoutItem
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemFileKey}"
                     Command="{x:Bind Common.OpenFilesCommand}"
@@ -93,9 +76,17 @@
                         <KeyboardAccelerator Key="O" Modifiers="Control" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
+                <MenuFlyoutSubItem
+                    x:Name="AddToPlaylistSubMenu"
+                    IsEnabled="{x:Bind ViewModel.HasActiveItem, Mode=OneWay}"
+                    Text="{x:Bind strings:Resources.AddToPlaylist}">
+                    <MenuFlyoutSubItem.Icon>
+                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource PlaylistAddGlyph}" />
+                    </MenuFlyoutSubItem.Icon>
+                </MenuFlyoutSubItem>
                 <MenuFlyoutItem
                     Command="{StaticResource OpenWithCommand}"
-                    CommandParameter="{x:Bind ViewModel.PlayQueue.CurrentItem, Mode=OneWay}"
+                    CommandParameter="{x:Bind ViewModel.PlayQueue.CurrentItem.Media, Mode=OneWay, FallbackValue={x:Null}}"
                     Icon="{ui:FontIcon Glyph=&#xE7AC;,
                                        MirroredWhenRightToLeft=True}"
                     IsEnabled="{x:Bind ViewModel.HasActiveItem, Mode=OneWay}"
@@ -103,7 +94,7 @@
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem
                     Command="{StaticResource OpenInFileExplorerCommand}"
-                    CommandParameter="{x:Bind ViewModel.PlayQueue.CurrentItem, Mode=OneWay}"
+                    CommandParameter="{x:Bind ViewModel.PlayQueue.CurrentItem.Media, Mode=OneWay, FallbackValue={x:Null}}"
                     Icon="{ui:FontIcon Glyph=&#xEC50;}"
                     IsEnabled="{x:Bind ViewModel.HasActiveItem, Mode=OneWay}"
                     Text="{x:Bind strings:Resources.OpenInFileExplorer}"
@@ -111,7 +102,7 @@
                 <MenuFlyoutItem
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemPropertiesKey}"
                     Command="{StaticResource ShowPropertiesCommand}"
-                    CommandParameter="{x:Bind ViewModel.PlayQueue.CurrentItem, Mode=OneWay}"
+                    CommandParameter="{x:Bind ViewModel.PlayQueue.CurrentItem.Media, Mode=OneWay, FallbackValue={x:Null}}"
                     Icon="{ui:FontIcon Glyph=&#xE946;}"
                     IsEnabled="{x:Bind ViewModel.HasActiveItem, Mode=OneWay}"
                     Text="{x:Bind strings:Resources.Properties}">
@@ -125,77 +116,68 @@
                     KeyTipPlacementMode="Left"
                     Text="{x:Bind strings:Resources.PlaybackSpeed}">
                     <MenuFlyoutSubItem.Icon>
-                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToSpeedGlyph(ViewModel.PlaybackRate), Mode=OneWay}" />
+                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToSpeedGlyph(PlaybackSession.PlaybackRate), Mode=OneWay}" />
                     </MenuFlyoutSubItem.Icon>
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed025MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed025MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed025}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed025}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed025), Mode=OneWay}"
                         Text="0.25 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed05MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed05MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed050}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed050}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed050), Mode=OneWay}"
                         Text="0.5 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed075MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed075MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed075}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed075}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed075), Mode=OneWay}"
                         Text="0.75 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed1MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed1MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed100}"
                         GroupName="SpeedGroup"
-                        IsChecked="True"
-                        Tag="{StaticResource Speed100}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed100), Mode=OneWay}"
                         Text="1 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed125MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed125MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed125}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed125}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed125), Mode=OneWay}"
                         Text="1.25 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed15MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed15MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed150}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed150}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed150), Mode=OneWay}"
                         Text="1.5 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed175MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed175MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed175}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed175}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed175), Mode=OneWay}"
                         Text="1.75 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed2MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed2MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed200}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed200}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed200), Mode=OneWay}"
                         Text="2 ×" />
                     <muxc:RadioMenuFlyoutItem
-                        x:Name="PlaybackSpeed4MenuItem"
-                        Command="{x:Bind ViewModel.SetPlaybackRateCommand}"
-                        CommandParameter="{x:Bind PlaybackSpeed4MenuItem.Tag}"
+                        Command="{x:Bind PlaybackSession.SetPlaybackRateCommand}"
+                        CommandParameter="{x:Bind controls:PlaybackSpeedControl.Speed400}"
                         GroupName="SpeedGroup"
-                        Tag="{StaticResource Speed400}"
+                        IsChecked="{x:Bind sbui:DoubleHelper.AreClose(PlaybackSession.PlaybackRate, controls:PlaybackSpeedControl.Speed400), Mode=OneWay}"
                         Text="4 ×" />
                     <MenuFlyoutSeparator />
                     <muxc:RadioMenuFlyoutItem
                         x:Name="CustomPlaybackSpeedMenuItem"
                         Click="CustomSpeedMenuItem_OnClick"
                         GroupName="SpeedGroup"
+                        IsChecked="{x:Bind IsCustomPlaybackRate(PlaybackSession.PlaybackRate), Mode=OneWay}"
                         Text="{x:Bind strings:Resources.Custom}" />
                 </MenuFlyoutSubItem>
                 <MenuFlyoutItem
@@ -209,6 +191,13 @@
                         <KeyboardAccelerator Key="S" Modifiers="Shift" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
+                <!--  Starts clipping. [ does the same, and moves Mark in once started: PlayerPage reads it as a typed character.  -->
+                <MenuFlyoutItem
+                    Command="{x:Bind Clip.SetMarkInCommand}"
+                    Icon="{ui:FontIcon Glyph=&#xE8C6;}"
+                    IsEnabled="{x:Bind ViewModel.HasVideo, Mode=OneWay}"
+                    KeyboardAcceleratorTextOverride="["
+                    Text="{x:Bind strings:Resources.ClipASection}" />
                 <MenuFlyoutItem
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemCastKey}"
                     Click="CastMenuFlyoutItem_OnClick"
@@ -349,6 +338,54 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
+        <!--  The marked clip: a band with light ends, so it reads without colour. Drawn under the seek bar's thumb.  -->
+        <Grid
+            Grid.Row="0"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            Margin="12,0"
+            AutomationProperties.AccessibilityView="Raw"
+            IsHitTestVisible="False"
+            Visibility="{x:Bind Clip.HasMarkIn, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandBefore(Clip.MarkIn), Mode=OneWay}" />
+                <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandRange(Clip.MarkIn, Clip.MarkOut, SeekBar.ViewModel.Time), Mode=OneWay}" />
+                <ColumnDefinition Width="{x:Bind controls:PlayerControls.BandAfter(Clip.MarkIn, Clip.MarkOut, SeekBar.ViewModel.Time, SeekBar.ViewModel.Length), Mode=OneWay}" />
+            </Grid.ColumnDefinitions>
+            <Rectangle
+                Grid.Column="1"
+                Height="22"
+                Fill="{ThemeResource EmberAccentBrush}"
+                Opacity="0.22"
+                RadiusX="3"
+                RadiusY="3" />
+            <Rectangle
+                Grid.Column="1"
+                Height="22"
+                RadiusX="3"
+                RadiusY="3"
+                Stroke="{ThemeResource EmberAccentBrush}"
+                StrokeThickness="1" />
+            <Rectangle
+                Grid.Column="1"
+                Width="3"
+                Height="28"
+                Margin="-1,0,0,0"
+                HorizontalAlignment="Left"
+                Fill="{ThemeResource EmberTextBrush}"
+                RadiusX="1.5"
+                RadiusY="1.5" />
+            <Rectangle
+                Grid.Column="1"
+                Width="3"
+                Height="28"
+                Margin="0,0,-1,0"
+                HorizontalAlignment="Right"
+                Fill="{ThemeResource EmberTextBrush}"
+                RadiusX="1.5"
+                RadiusY="1.5" />
+        </Grid>
+
         <!--  Seek  -->
         <controls:SeekBar
             x:Name="SeekBar"
@@ -390,7 +427,7 @@
                 <Button.KeyboardAccelerators>
                     <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
                     <KeyboardAccelerator Key="K" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
-                    <KeyboardAccelerator Key="Space" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
+                    <!--<KeyboardAccelerator Key="Space" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />-->
                 </Button.KeyboardAccelerators>
             </Button>
 
@@ -403,11 +440,15 @@
                 AutomationProperties.Name="{x:Bind PreviousButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
                 Command="{x:Bind ViewModel.PreviousCommand}"
                 CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource LeftCornerRadiusFilterConverter}}"
-                Style="{StaticResource PlayerButtonStyle}">
+                Style="{StaticResource PlayerButtonStyle}"
+                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                 <FontIcon Glyph="&#xE892;" />
                 <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="PageUp" />
-                    <KeyboardAccelerator Key="P" Modifiers="Shift" />
+                    <KeyboardAccelerator
+                        Key="P"
+                        Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                        Modifiers="Shift" />
+                    <KeyboardAccelerator Key="PageUp" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
                 </Button.KeyboardAccelerators>
             </Button>
             <Button
@@ -418,13 +459,45 @@
                 AutomationProperties.Name="{x:Bind NextButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
                 Command="{x:Bind ViewModel.NextCommand}"
                 CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource RightCornerRadiusFilterConverter}}"
-                Style="{StaticResource PlayerButtonStyle}">
+                Style="{StaticResource PlayerButtonStyle}"
+                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                 <FontIcon Glyph="&#xE893;" />
                 <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="PageDown" />
-                    <KeyboardAccelerator Key="N" Modifiers="Shift" />
+                    <KeyboardAccelerator
+                        Key="N"
+                        Invoked="PreviousNextKeyboardAccelerator_OnInvoked"
+                        Modifiers="Shift" />
+                    <KeyboardAccelerator Key="PageDown" Invoked="PreviousNextKeyboardAccelerator_OnInvoked" />
                 </Button.KeyboardAccelerators>
             </Button>
+
+            <!--  Mark in + Mark out take Previous and Next's place while clipping  -->
+            <StackPanel
+                Grid.Column="1"
+                Grid.ColumnSpan="2"
+                Orientation="Horizontal"
+                Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}">
+                <Button
+                    x:Name="MarkInButton"
+                    AutomationProperties.Name="{x:Bind strings:Resources.ClipMarkIn}"
+                    Command="{x:Bind Clip.SetMarkInCommand}"
+                    CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource LeftCornerRadiusFilterConverter}}"
+                    IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
+                    Style="{StaticResource PlayerButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind MarkInHint}">
+                    <PathIcon Data="M4.16,3.34 H8.34 V4.59 H5.41 V15.41 H8.34 V16.66 H4.16 Z M10,9.38 H14.25 L12.09,7.16 L13,6.25 L16.75,10 L13,13.75 L12.09,12.84 L14.25,10.62 H10 Z" />
+                </Button>
+                <Button
+                    x:Name="MarkOutButton"
+                    AutomationProperties.Name="{x:Bind strings:Resources.ClipMarkOut}"
+                    Command="{x:Bind Clip.SetMarkOutCommand}"
+                    CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource RightCornerRadiusFilterConverter}}"
+                    IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
+                    Style="{StaticResource PlayerButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind MarkOutHint}">
+                    <PathIcon Data="M15.84,3.34 H11.66 V4.59 H14.59 V15.41 H11.66 V16.66 H15.84 Z M3.34,9.38 H7.59 L5.41,7.16 L6.34,6.25 L10.09,10 L6.34,13.75 L5.41,12.84 L7.59,10.62 H3.34 Z" />
+                </Button>
+            </StackPanel>
 
             <!--  Time  -->
             <controls:TimeDisplay
@@ -444,7 +517,7 @@
                 Margin="5,0,0,2"
                 VerticalAlignment="Center"
                 Text="•"
-                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count), Mode=OneWay}" />
+                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, Clip.IsClipping), Mode=OneWay}" />
 
             <Button
                 x:Name="ChapterButton"
@@ -454,7 +527,7 @@
                 AutomationProperties.Name="{x:Bind converters:ChapterTitleConverter.GetChapterTitle(SeekBar.ViewModel.CurrentChapterCue, SeekBar.ViewModel.Chapters), Mode=OneWay}"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                 Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count), Mode=OneWay}">
+                Visibility="{x:Bind GetChapterVisibility(ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, Clip.IsClipping), Mode=OneWay}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -496,12 +569,22 @@
                         </Flyout.FlyoutPresenterStyle>
                         <controls:ChapterPickerControl
                             ChapterCommand="{x:Bind SeekBar.ViewModel.SeekToChapterCommand}"
-                            ChaptersSource="{x:Bind SeekBar.ViewModel.Chapters}"
+                            ChaptersSource="{x:Bind SeekBar.ViewModel.Chapters, Mode=OneWay}"
                             Label="{x:Bind strings:Resources.ChapterPluralized(SeekBar.ViewModel.Chapters.Count), Mode=OneWay}"
                             SelectedChapter="{x:Bind SeekBar.ViewModel.CurrentChapterCue, Mode=TwoWay}" />
                     </Flyout>
                 </Button.Flyout>
             </Button>
+
+            <TextBlock
+                x:Name="ClipReadout"
+                Grid.Column="5"
+                Margin="16,0,0,2"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource EmberTextMutedBrush}"
+                TextTrimming="CharacterEllipsis"
+                Typography.NumeralAlignment="Tabular"
+                Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}" />
         </Grid>
         <!--#endregion-->
 
@@ -542,7 +625,8 @@
                 AutomationProperties.Name="{x:Bind ShuffleButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
                 IsChecked="{x:Bind ViewModel.PlayQueue.ShuffleMode, Mode=TwoWay}"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                Style="{StaticResource PlayerToggleButtonStyle}">
+                Style="{StaticResource PlayerToggleButtonStyle}"
+                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToShuffleGlyph(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}" />
                 <ToggleButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="S" Modifiers="Control" />
@@ -558,7 +642,8 @@
                 IsChecked="{x:Bind ViewModel.PlayQueue.RepeatMode, Converter={StaticResource ToggleButtonCheckToRepeatModeConverter}, Mode=TwoWay}"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                 IsThreeState="True"
-                Style="{StaticResource PlayerToggleButtonStyle}">
+                Style="{StaticResource PlayerToggleButtonStyle}"
+                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToRepeatGlyph(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}" />
                 <ToggleButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="R" Modifiers="Control" />
@@ -568,13 +653,14 @@
             <Button
                 x:Name="AudioAndCaptionButton"
                 Margin="0,0,4,0"
-                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.AudioAndCaption}"
-                AccessKey="{x:Bind strings:KeyboardResources.PlayerAudioAndCaptionsKey}"
                 HorizontalContentAlignment="Stretch"
                 VerticalContentAlignment="Stretch"
+                extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.AudioAndCaption}"
+                AccessKey="{x:Bind strings:KeyboardResources.PlayerAudioAndCaptionsKey}"
                 AutomationProperties.Name="{x:Bind controls:CompositeTrackPicker.GetButtonName(strings:Resources.AudioAndCaption, AudioTrackSubtitlePicker.ViewModel.MissingAudio, AudioTrackSubtitlePicker.ViewModel.MissingSubtitle, AudioTrackSubtitlePicker.ViewModel.DefaultsFailed, AudioTrackSubtitlePicker.ViewModel.ShowName), Mode=OneWay}"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
-                Style="{StaticResource PlayerButtonStyle}">
+                Style="{StaticResource PlayerButtonStyle}"
+                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                 <Grid>
                     <FontIcon
                         HorizontalAlignment="Center"
@@ -635,7 +721,7 @@
                 AutomationProperties.Name="{x:Bind CompactOverlayButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleCompactLayoutCommand}"
                 Style="{StaticResource PlayerButtonStyle}"
-                Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
+                Visibility="{x:Bind controls:PlayerControls.ShowUnless(helpers:DeviceInfoHelper.IsDesktop, Clip.IsClipping), Mode=OneWay}">
                 <FontIcon
                     x:Name="CompactOverlayButtonIcon"
                     FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
@@ -673,9 +759,78 @@
                 IsAccessKeyScope="True"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                 Style="{StaticResource PlayerButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind strings:Resources.More}">
+                ToolTipService.ToolTip="{x:Bind strings:Resources.More}"
+                Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                 <FontIcon Glyph="&#xE712;" />
             </Button>
+            <StackPanel Orientation="Horizontal" Visibility="{x:Bind Clip.IsClipping, Mode=OneWay}">
+                <StackPanel
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    Visibility="{x:Bind Clip.HasLimitedAudio, Mode=OneWay}">
+                    <FontIcon
+                        FontSize="14"
+                        Foreground="{ThemeResource EmberTextMutedBrush}"
+                        Glyph="&#xE7BA;" />
+                    <TextBlock
+                        x:Name="LimitedAudioText"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="NoWrap" />
+                </StackPanel>
+                <ToggleButton
+                    x:Name="ConvertAudioButton"
+                    Width="Auto"
+                    Padding="10,0,12,0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.ClipConvertAudio}"
+                    IsChecked="{x:Bind Clip.ConvertAudio, Mode=TwoWay}"
+                    IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
+                    Style="{StaticResource PlayerToggleButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind strings:Resources.ClipConvertAudioHint}"
+                    Visibility="{x:Bind Clip.HasLimitedAudio, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon
+                            FontSize="14"
+                            Glyph="&#xE73E;"
+                            Visibility="{x:Bind Clip.ConvertAudio, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind strings:Resources.ClipConvertAudio}" />
+                    </StackPanel>
+                </ToggleButton>
+                <Border
+                    Width="1"
+                    Height="24"
+                    Margin="6,0"
+                    Background="{ThemeResource EmberStrokeSubtleBrush}" />
+                <Button
+                    x:Name="SaveClipButton"
+                    Width="Auto"
+                    Padding="10,0,14,0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.ClipSaveAs}"
+                    Command="{x:Bind Clip.SaveCommand}"
+                    IsEnabled="{x:Bind Clip.CanSave, Mode=OneWay}"
+                    KeyboardAcceleratorPlacementMode="Hidden"
+                    Style="{StaticResource PlayerButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind SaveClipHint}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE74E;" />
+                        <TextBlock Text="{x:Bind strings:Resources.ClipSaveAs}" />
+                    </StackPanel>
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="S" Modifiers="Control,Shift" />
+                    </Button.KeyboardAccelerators>
+                </Button>
+                <Button
+                    x:Name="CancelClipButton"
+                    Margin="4,0,0,0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.ClipCancel}"
+                    Command="{x:Bind Clip.CancelCommand}"
+                    Style="{StaticResource PlayerButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind CancelClipHint}">
+                    <FontIcon Glyph="&#xE711;" />
+                </Button>
+            </StackPanel>
         </StackPanel>
         <!--#endregion-->
 

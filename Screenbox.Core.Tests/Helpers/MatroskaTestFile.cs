@@ -133,6 +133,7 @@ internal sealed class MatroskaTestFile
     private readonly List<byte[]> _tracks = [];
     private readonly List<byte[]> _clusters = [];
     private readonly List<byte[]> _trailing = [];
+    private readonly List<byte[]> _leading = [];
 
     public long? TimestampScale { get; set; }
 
@@ -183,6 +184,13 @@ internal sealed class MatroskaTestFile
     public MatroskaTestFile AddUnknownSizeCluster(ulong timestamp, params byte[][] blocks)
     {
         _clusters.Add(Ebml.UnknownSizeElement(Ebml.ClusterId, Ebml.Concat(Ebml.Uint(Ebml.ClusterTimestampId, timestamp)), Ebml.Concat(blocks)));
+        return this;
+    }
+
+    /// <summary>Adds a top-level element (for example Attachments or Chapters) between the tracks and the clusters.</summary>
+    public MatroskaTestFile AddLeading(byte[] element)
+    {
+        _leading.Add(element);
         return this;
     }
 
@@ -247,6 +255,7 @@ internal sealed class MatroskaTestFile
         byte[] segmentBody = Ebml.Concat(
             Ebml.Element(Ebml.InfoId, info.ToArray()),
             Ebml.Element(Ebml.TracksId, _tracks.ToArray()),
+            Ebml.Concat(_leading.ToArray()),
             Ebml.Concat(_clusters.ToArray()),
             Ebml.Concat(_trailing.ToArray()));
 

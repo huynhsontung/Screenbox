@@ -1,3 +1,4 @@
+using Screenbox.Core.MediaSources;
 using System;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
@@ -15,8 +16,14 @@ namespace Screenbox.Converters;
 /// </summary>
 public static partial class GlyphConverter
 {
+    //private const string PreviousSolidGlyph = "\uE622";
+    //private const string NextSolidGlyph = "\uE623";
     private const string PauseSolidGlyph = "\uE62E";
     private const string MuteGlyph = "\uE74F";
+    private const string PlayGlyph = "\uE768";
+    private const string PauseGlyph = "\uE769";
+    private const string PreviousGlyph = "\uE892";
+    private const string NextGlyph = "\uE893";
     private const string MoviesGlyph = "\uE8B2";
     private const string AudioGlyph = "\uE8D6";
     private const string PlaySolidGlyph = "\uF5B0";
@@ -127,9 +134,6 @@ public static partial class GlyphConverter
     /// </returns>
     public static string ToPlayPauseGlyph(bool value)
     {
-        const string PlayGlyph = "\uE768";
-        const string PauseGlyph = "\uE769";
-
         return value ? PauseGlyph : PlayGlyph;
     }
 
@@ -202,20 +206,22 @@ public static partial class GlyphConverter
         //const string StopSolidGlyph = "\uEE95";
         const string ChevronLeftMedGlyph = "\uE973";
         const string ChevronRightMedGlyph = "\uE974";
-        const string RewindGlyph = "\uE628";
-        const string FastForwardGlyph = "\uE627";
+        const string RewindGlyph = "\uE627";
+        const string FastForwardGlyph = "\uE628";
 
         return kind switch
         {
-            PlaybackCommandKind.Play => PlaySolidGlyph,
-            PlaybackCommandKind.Pause => PauseSolidGlyph,
+            PlaybackCommandKind.Play => PlayGlyph,
+            PlaybackCommandKind.Pause => PauseGlyph,
             //PlaybackCommandKind.Stop => StopSolidGlyph,
             PlaybackCommandKind.Rewind => ChevronLeftMedGlyph,
             PlaybackCommandKind.FastForward => ChevronRightMedGlyph,
+            PlaybackCommandKind.Next => NextGlyph,
+            PlaybackCommandKind.Previous => PreviousGlyph,
             PlaybackCommandKind.Volume when value is int volume => ToVolumeGlyph(isMute: false, volume),
             PlaybackCommandKind.Mute => MuteGlyph,
-            PlaybackCommandKind.RateUp => RewindGlyph,
-            PlaybackCommandKind.RateDown => FastForwardGlyph,
+            PlaybackCommandKind.RateUp => FastForwardGlyph,
+            PlaybackCommandKind.RateDown => RewindGlyph,
             _ => string.Empty,
         };
     }
@@ -235,8 +241,8 @@ public static partial class GlyphConverter
     public static string ToSearchSuggestionGlyph(SearchSuggestionType value)
     {
         const string ContactGlyph = "\uE77B";
-        const string MusicInfoGlyph = "\uE90B";
         const string MusicAlbumGlyph = "\uE93C";
+        const string PlaylistGlyph = "\U000F00A8";
 
         return value switch
         {
@@ -244,7 +250,7 @@ public static partial class GlyphConverter
             SearchSuggestionType.Album => MusicAlbumGlyph,
             SearchSuggestionType.Artist => ContactGlyph,
             SearchSuggestionType.Video => MoviesGlyph,
-            SearchSuggestionType.Playlist => MusicInfoGlyph,
+            SearchSuggestionType.Playlist => PlaylistGlyph,
             _ => string.Empty,
         };
     }
@@ -305,16 +311,32 @@ public static partial class GlyphConverter
     /// </summary>
     /// <param name="mediaViewModel">The media view model to convert.</param>
     /// <returns>A glyph code representing the media type.</returns>
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    public static string ToMediaGlyph(MediaViewModel? mediaViewModel)
+        public static string ToMediaGlyph(MediaViewModel? mediaViewModel)
     {
         const string GlobeGlyph = "\uE774";
+        const string DocumentGlyph = "\uE8A5";
 
         return mediaViewModel switch
         {
-            { Source: StorageFile file } => ToStorageItemGlyph(file),
+            { Source: IFileMediaSource fileSource } when FilesHelpers.IsSupportedVideo(fileSource.FileType) => MoviesGlyph,
+            { Source: IFileMediaSource fileSource } when FilesHelpers.IsSupportedAudio(fileSource.FileType) => AudioGlyph,
+            { Source: IFileMediaSource } => DocumentGlyph,
             { IsFromLibrary: true } => ToMediaTypeGlyph(mediaViewModel.MediaType),
             _ => GlobeGlyph,
         };
     }
+
+    /// <summary>
+    /// Gets the placeholder glyph code for a live media collection (folder or playlist file).
+    /// </summary>
+    /// <param name="isPlaylistFile"><see langword="true"/> if the collection originates from a playlist file; otherwise <see langword="false"/>.</param>
+    /// <returns>A glyph code representing either a playlist or folder icon.</returns>
+    public static string ToMediaCollectionGlyph(bool isPlaylistFile)
+    {
+        const string FolderGlyph = "\uE8B7";
+        const string PlaylistGlyph = "\U000F00A8";
+
+        return isPlaylistFile ? PlaylistGlyph : FolderGlyph;
+    }
 }
+

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Models.Serialization;
 
@@ -103,7 +104,9 @@ public sealed class JikanMetadataProvider : IMetadataProvider
                     title!,
                     item.Synopsis,
                     item.Year,
-                    item.Images?.Jpg?.LargeImageUrl));
+                    item.Images?.Jpg?.LargeImageUrl,
+                    Format: MediaFormats.Parse(item.Type),
+                    Episodes: item.Episodes));
             }
 
             return matches;

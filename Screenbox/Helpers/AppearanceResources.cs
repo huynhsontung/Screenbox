@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
-using Screenbox.Core.Services;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -35,7 +35,7 @@ public static class AppearanceResources
     private static readonly UISettings UISettings = new();
 
     private static readonly object Recipient = new();
-    private static ISettingsService? _settings;
+    private static GeneralSettingsContext? _settings;
     private static DispatcherQueue? _dispatcherQueue;
 
     /// <summary>Raised on the UI thread after the accent has been applied.</summary>
@@ -51,7 +51,7 @@ public static class AppearanceResources
     /// Applies the saved appearance and starts following changes. Call on the UI thread, after
     /// <see cref="EmberThemeResources.Apply"/> has put the tokens in place.
     /// </summary>
-    public static void Initialize(ISettingsService settings)
+    public static void Initialize(GeneralSettingsContext settings)
     {
         if (_settings is not null) return;
         _settings = settings;
@@ -60,7 +60,8 @@ public static class AppearanceResources
         ApplyAccent();
         ReadMediumTileSizes();
         UISettings.ColorValuesChanged += UISettings_ColorValuesChanged;
-        WeakReferenceMessenger.Default.Register<object, SettingsChangedMessage>(Recipient, static (_, message) => OnSettingsChanged(message));
+        WeakReferenceMessenger.Default.Register<object, SettingChangedMessage<GeneralSettingsContext, AccentOption>>(Recipient, static (_, message) => OnSettingChanged(message.PropertyName));
+        WeakReferenceMessenger.Default.Register<object, SettingChangedMessage<GeneralSettingsContext, string>>(Recipient, static (_, message) => OnSettingChanged(message.PropertyName));
     }
 
     /// <summary>
@@ -81,9 +82,9 @@ public static class AppearanceResources
         return double.IsNaN(size) ? (double)Application.Current.Resources[key] : size;
     }
 
-    private static void OnSettingsChanged(SettingsChangedMessage message)
+    private static void OnSettingChanged(string propertyName)
     {
-        if (message.SettingsName is nameof(ISettingsService.AccentMode) or nameof(ISettingsService.CustomAccent))
+        if (propertyName is nameof(GeneralSettingsContext.AccentMode) or nameof(GeneralSettingsContext.CustomAccent))
         {
             // Ember's own brushes follow at once. WinUI's controls keep copies of theirs made at start-up, so Settings
             // asks for a restart to finish the change.

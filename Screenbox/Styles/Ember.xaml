@@ -5,21 +5,20 @@
 
     <!--
         Ember: every colour of the theme lives in this file, so a future theme is another copy of it.
-
+        
         How native controls pick these up, checked against the WinUI 2.8.7 package and its source:
         - WinUI's colour brushes (TextFillColorPrimaryBrush and friends) are defined in the theme dictionaries of
-          XamlControlsResources, and controls reach them through aliases such as ButtonForeground. Declaring a brush
-          of the same name here only guarantees the outcome for lookups made directly by that name. So
-          Helpers/EmberThemeResources.cs writes the token colours into WinUI's own brush objects at startup, which
-          every alias already points at. The mapping lives in that file.
+        XamlControlsResources, and controls reach them through aliases such as ButtonForeground. Declaring a brush
+        of the same name here only guarantees the outcome for lookups made directly by that name. So
+        Helpers/EmberThemeResources.cs writes the token colours into WinUI's own brush objects at startup, which
+        every alias already points at. The mapping lives in that file.
         - Control level keys whose WinUI value is not a solid colour brush, such as the acrylic behind flyouts, cannot
-          be recoloured that way. They are replaced below instead. This works because this file is the last entry in
-          XamlControlsResources.MergedDictionaries, and merged dictionaries are searched, last first, before the
-          theme dictionaries of the dictionary that owns them.
-
+        be recoloured that way. They are replaced below instead. This works because App.xaml merges this file last and
+        XamlControlsResources first, and merged dictionaries are searched last first.
+        
         Token colours must stay literal. Helpers/EmberThemeResources.cs reads the dictionaries of themes that are not
         active, where a StaticResource would resolve against the active theme instead.
-
+        
         Screenbox.Core.Tests measures the contrast of these tokens, so an edit that breaks contrast fails the tests.
     -->
     <ResourceDictionary.ThemeDictionaries>

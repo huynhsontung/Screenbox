@@ -1,0 +1,149 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'assets/**'
+      - 'docs/**'
+      - 'LICENSE'
+      - '*.md'
+  pull_request:
+    paths-ignore:
+      - 'assets/**'
+      - 'docs/**'
+      - 'LICENSE'
+      - '*.md'
+
+jobs:
+  xaml-format-check:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install XAML Styler Console
+        run: dotnet tool install --global XamlStyler.Console
+
+      - name: Check XAML format
+        run: xstyler.exe --passive --directory ${{ github.workspace }} --recursive
+
+  test:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          skip-lts-prepass: true
+
+      - name: Setup MSBuild.exe
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-test-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-test-
+
+      - name: Build tests
+        run: msbuild Screenbox.Core.Tests\Screenbox.Core.Tests.csproj -p:Configuration=Release -p:Platform=x64 -p:OutDir=C:\BuildOutput\ -restore
+
+      - name: Run tests
+        run: C:\BuildOutput\Screenbox.Core.Tests.exe
+
+  build:
+    runs-on: windows-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      APP_PROJ_PATH: Screenbox
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          skip-lts-prepass: true
+
+      - name: Setup MSBuild.exe
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Setup Windows App Developer CLI
+        uses: microsoft/setup-WinAppCli@v0.3
+
+      - name: Update package manifest
+        run: ./scripts/Update-AppxManifest.ps1 -Identity Sideload
+
+      - name: Update project version
+        run: ./scripts/Update-ProjectVersion.ps1
+
+      - name: Create self-signed certificate
+        id: certificate
+        env:
+          WINAPP_CLI_TELEMETRY_OPTOUT: '1'
+        run: |
+          $certPassword = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=')
+          Write-Output "::add-mask::$certPassword"
+          winapp cert generate `
+            --manifest "$env:APP_PROJ_PATH/Package.appxmanifest" `
+            --password "$certPassword" `
+            --output "$env:APP_PROJ_PATH/Screenbox_TemporaryKey.pfx" `
+            --install
+
+          $cert = Get-PfxCertificate `
+            -FilePath "$env:APP_PROJ_PATH/Screenbox_TemporaryKey.pfx" `
+            -Password (ConvertTo-SecureString -String $certPassword -AsPlainText -Force)
+          "thumbprint=$($cert.Thumbprint)" >> $env:GITHUB_OUTPUT
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Build app package
+        run: |
+          msbuild $env:APP_PROJ_PATH/Screenbox.csproj `
+            -restore `
+            -p:RestoreConfigFile=nuget.config `
+            -p:ContinuousIntegrationBuild=true `
+            -p:Configuration=Release `
+            -p:Platform=x64 `
+            -p:UapAppxPackageBuildMode=SideloadOnly `
+            -p:AppxPackageSigningEnabled=True `
+            -p:PackageCertificateThumbprint=${{ steps.certificate.outputs.thumbprint }}
+
+      - name: Upload sideload app package artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/*.msixbundle
+          archive: false
+
+      - name: Create pre-install kit artifact
+        run: ./scripts/Export-InstallKit.ps1 -OutputPath "$env:APP_PROJ_PATH/AppPackages/*_Test/Screenbox-PreInstallKit.zip" -IncludeCertificate
+
+      - name: Upload pre-install kit artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/Screenbox-PreInstallKit.zip
+          archive: false

@@ -4,13 +4,12 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
-using Screenbox.Core.Models;
+using Screenbox.Core.MediaSources;
+using Screenbox.Core.Playback;
 using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.AccessCache;
-using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
 using Windows.Storage.Search;
 using Windows.System;
@@ -41,43 +40,33 @@ public sealed class FilesService : IFilesService
         }
     }
 
-    public async Task<StorageFile?> GetNextFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery)
+    public Task<StorageFile?> GetNextFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) =>
+        GetNeighborAsync(currentFile, neighboringFilesQuery, 1);
+
+    public Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) =>
+        GetNeighborAsync(currentFile, neighboringFilesQuery, -1);
+
+    /// <summary>Steps through the query's supported files in episode order. The query's own order puts 10 after 1.</summary>
+    private static async Task<StorageFile?> GetNeighborAsync(IStorageFile currentFile, StorageFileQueryResult query, int step)
     {
-        // Due to limitations with NeighboringFilesQuery, manually find the next supported file
-        uint startIndex = await neighboringFilesQuery.FindStartIndexAsync(currentFile);
-        if (startIndex == uint.MaxValue) return null;
-        startIndex += 1;
-
-        // The following line return a native vector view.
-        // It does not fetch all the files in the directory at once.
-        // No need for manual paging!
-        IReadOnlyList<StorageFile> files = await neighboringFilesQuery.GetFilesAsync(startIndex, uint.MaxValue);
-        return files.FirstOrDefault(x => x.IsSupported());
-    }
-
-    public async Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery)
-    {
-        // Due to limitations with NeighboringFilesQuery, manually find the previous supported file
-        uint startIndex = await neighboringFilesQuery.FindStartIndexAsync(currentFile);
-        if (startIndex == uint.MaxValue) return null;
-
-        // The following line return a native vector view.
-        // It does not fetch all the files in the directory at once.
-        // No need for manual paging!
-        IReadOnlyList<StorageFile> files = await neighboringFilesQuery.GetFilesAsync(0, startIndex);
-        return files.LastOrDefault(x => x.IsSupported());
+        List<StorageFile> files = (await query.GetFilesAsync())
+            .Where(file => file.IsSupported())
+            .OrderBy(file => file.Name, EpisodeComparer.Instance)
+            .ToList();
+        int index = files.FindIndex(file => file.IsEqual(currentFile));
+        return index < 0 ? null : files.ElementAtOrDefault(index + step);
     }
 
     public StorageItemQueryResult GetSupportedItems(StorageFolder folder)
     {
         // Don't use indexer when querying. Potential incomplete result.
-        QueryOptions queryOptions = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedFormats.ToArray());
+        QueryOptions queryOptions = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedFormats);
         return folder.CreateItemQueryWithOptions(queryOptions);
     }
 
     public IAsyncOperation<uint> GetSupportedItemCountAsync(StorageFolder folder)
     {
-        QueryOptions queryOptions = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedFormats.ToArray());
+        QueryOptions queryOptions = new(CommonFileQuery.DefaultQuery, FilesHelpers.SupportedFormats);
         return folder.CreateItemQueryWithOptions(queryOptions).GetItemCountAsync();
     }
 
@@ -147,59 +136,167 @@ public sealed class FilesService : IFilesService
         }
     }
 
-    public void AddToRecent(IStorageItem item)
+    public async Task OpenFolderAsync(StorageFolder folder)
+    {
+        await Launcher.LaunchFolderAsync(folder);
+    }
+
+    public string? AddToRecent(IStorageItem item)
     {
         string metadata = DateTimeOffset.Now.ToUnixTimeSeconds().ToString();
         try
         {
-            StorageApplicationPermissions.MostRecentlyUsedList.Add(item, metadata);
+            return StorageApplicationPermissions.MostRecentlyUsedList.Add(item, metadata);
         }
         catch (Exception)
         {
             // System.Exception: Element not found. (Exception from HRESULT: 0x80070490)
             // Ownership issue?
+            return null;
         }
-    }
-
-    public async Task<MediaInfo> GetMediaInfoAsync(StorageFile file)
-    {
-        MediaPlaybackType mediaType = FilesHelpers.GetMediaTypeForFile(file);
-        if (!file.IsAvailable) return new MediaInfo(mediaType);
-
-        try
-        {
-            BasicProperties basicProperties = await file.GetBasicPropertiesAsync();
-            switch (mediaType)
-            {
-                case MediaPlaybackType.Video:
-                    VideoProperties videoProperties = await file.Properties.GetVideoPropertiesAsync();
-                    return new MediaInfo(basicProperties, videoProperties);
-                case MediaPlaybackType.Music:
-                    MusicProperties musicProperties = await file.Properties.GetMusicPropertiesAsync();
-                    return new MediaInfo(basicProperties, musicProperties);
-            }
-        }
-        catch (Exception e) when (IsExpectedStoragePropertiesHResult(e.HResult))
-        {
-            // Expected transient WinRT failures while querying StorageFile properties:
-            //   0x800706BA RPC_S_SERVER_UNAVAILABLE - the RPC server is unavailable.
-            //   0x8000000E E_ILLEGAL_METHOD_CALL    - file's property provider isn't ready
-            //                                         (file became unavailable after IsAvailable,
-            //                                          app suspended, or item disposed).
-            //   0x80070490 ERROR_NOT_FOUND          - element not found.
-            // These are already handled by returning a default MediaInfo; don't report to Sentry.
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Failed to load media metadata for '{Path}'.", file.Path);
-        }
-
-        return new MediaInfo(mediaType);
     }
 
     public IAsyncOperation<StorageFolder> GetFrameCaptureFolderAsync(string token)
     {
         return GetFrameCaptureFolderFromTokenAsync(token).AsAsyncOperation();
+    }
+
+    public string SetFrameCaptureFolder(StorageFolder folder, string? previousToken = null)
+    {
+        // Release the previous entry so the FutureAccessList (capped at 1000 items) doesn't accumulate stale folders.
+        if (!string.IsNullOrEmpty(previousToken) && StorageApplicationPermissions.FutureAccessList.ContainsItem(previousToken))
+        {
+            StorageApplicationPermissions.FutureAccessList.Remove(previousToken);
+        }
+
+        return StorageApplicationPermissions.FutureAccessList.Add(folder, "frame-capture");
+    }
+
+    public async Task<StorageFile> SaveSnapshotAsync(IMediaPlayer mediaPlayer, string frameCaptureFolderToken)
+    {
+        StorageFolder tempFolder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(
+            $"snapshot_{DateTimeOffset.Now.Ticks}",
+            CreationCollisionOption.FailIfExists);
+
+        try
+        {
+            if (!mediaPlayer.TryTakeSnapshot(tempFolder.Path))
+            {
+                throw new Exception("Media player failed to save snapshot");
+            }
+
+            StorageFile file = (await tempFolder.GetFilesAsync())[0];
+            StorageFolder destFolder = await GetFrameCaptureFolderAsync(frameCaptureFolderToken);
+            return await file.CopyAsync(
+                destFolder,
+                $"Screenbox_{DateTimeOffset.Now:yyyyMMdd_HHmmss}{file.FileType}",
+                NameCollisionOption.GenerateUniqueName);
+        }
+        finally
+        {
+            await tempFolder.DeleteAsync(StorageDeleteOption.PermanentDelete);
+        }
+    }
+
+    public async Task<StorageFile?> TryGetFileFromPathAsync(string path)
+    {
+        try
+        {
+            return await StorageFile.GetFileFromPathAsync(path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public async Task<StorageFolder?> TryGetFolderFromPathAsync(string path)
+    {
+        try
+        {
+            return await StorageFolder.GetFolderFromPathAsync(path);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public async Task<StorageFile?> TryGetFileFromTokenAsync(string? token)
+    {
+        if (string.IsNullOrEmpty(token)) return null;
+
+        try
+        {
+            if (StorageApplicationPermissions.MostRecentlyUsedList.ContainsItem(token))
+            {
+                return await StorageApplicationPermissions.MostRecentlyUsedList.GetFileAsync(
+                    token,
+                    AccessCacheOptions.SuppressAccessTimeUpdate);
+            }
+
+            if (StorageApplicationPermissions.FutureAccessList.ContainsItem(token))
+            {
+                return await StorageApplicationPermissions.FutureAccessList.GetFileAsync(
+                    token,
+                    AccessCacheOptions.SuppressAccessTimeUpdate);
+            }
+        }
+        catch (Exception)
+        {
+            // Access cache lookup failed or unavailable.
+        }
+
+        return null;
+    }
+
+    public async Task<StorageFolder?> TryGetFolderFromTokenAsync(string? token)
+    {
+        if (string.IsNullOrEmpty(token)) return null;
+
+        try
+        {
+            if (StorageApplicationPermissions.MostRecentlyUsedList.ContainsItem(token))
+            {
+                return await StorageApplicationPermissions.MostRecentlyUsedList.GetFolderAsync(
+                    token,
+                    AccessCacheOptions.SuppressAccessTimeUpdate);
+            }
+
+            if (StorageApplicationPermissions.FutureAccessList.ContainsItem(token))
+            {
+                return await StorageApplicationPermissions.FutureAccessList.GetFolderAsync(
+                    token,
+                    AccessCacheOptions.SuppressAccessTimeUpdate);
+            }
+        }
+        catch (Exception)
+        {
+            // Access cache lookup failed or unavailable.
+        }
+
+        return null;
+    }
+
+    public async Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource)
+    {
+        if (fileSource.TryGetStorageFile(out StorageFile? cachedFile))
+        {
+            return cachedFile;
+        }
+
+        StorageFile? file = await TryGetFileFromTokenAsync(fileSource.Token);
+        if (file is null && !string.IsNullOrEmpty(fileSource.Path))
+        {
+            file = await TryGetFileFromPathAsync(fileSource.Path);
+        }
+
+        if (file is not null)
+        {
+            fileSource.UpdateStorageFile(file);
+        }
+
+        return file;
     }
 
     private static async Task<StorageFolder> GetFrameCaptureFolderFromTokenAsync(string token)
@@ -213,24 +310,24 @@ public sealed class FilesService : IFilesService
             }
             catch (Exception e) when (e is FileNotFoundException or UnauthorizedAccessException)
             {
-                // Folder was moved, deleted, or access was revoked. Fall back to the default location.
+                // Folder was moved, deleted, or access was revoked.
             }
         }
 
-        StorageLibrary pictureLibrary = await StorageLibrary.GetLibraryAsync(KnownLibraryId.Pictures);
-        StorageFolder defaultSaveFolder = pictureLibrary.SaveFolder;
+        try
+        {
+            StorageLibrary pictureLibrary = await StorageLibrary.GetLibraryAsync(KnownLibraryId.Pictures);
+            StorageFolder savePicturesFolder = pictureLibrary.SaveFolder;
 
-        return await defaultSaveFolder.CreateFolderAsync("Screenbox", CreationCollisionOption.OpenIfExists);
-    }
+            return await savePicturesFolder.CreateFolderAsync("Screenbox", CreationCollisionOption.OpenIfExists);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Pictures library permission missing or access denied.
+        }
 
-    private static bool IsExpectedStoragePropertiesHResult(int hresult)
-    {
-        const int RPC_S_SERVER_UNAVAILABLE = unchecked((int)0x800706BA);
-        const int E_ILLEGAL_METHOD_CALL = unchecked((int)0x8000000E);
-        const int ERROR_NOT_FOUND = unchecked((int)0x80070490);
-        return hresult == RPC_S_SERVER_UNAVAILABLE
-               || hresult == E_ILLEGAL_METHOD_CALL
-               || hresult == ERROR_NOT_FOUND;
+        // Fall back to captures folder.
+        return KnownFolders.AppCaptures;
     }
 
     private FileOpenPicker GetFilePickerForFormats(IReadOnlyCollection<string> formats)

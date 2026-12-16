@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.Storage;
@@ -10,13 +9,12 @@ public sealed partial class NetworkPageViewModel : ObservableRecipient
 {
     [ObservableProperty] public partial string TitleText { get; set; }
 
+    [ObservableProperty] public partial IReadOnlyList<string> Breadcrumbs { get; set; } = [];
+
     public NetworkPageViewModel()
     {
         TitleText = string.Empty;
-        Breadcrumbs = new ObservableCollection<string>();
     }
-
-    public ObservableCollection<string> Breadcrumbs { get; }
 
     public void OnNavigatedTo(object? parameter)
     {
@@ -33,12 +31,13 @@ public sealed partial class NetworkPageViewModel : ObservableRecipient
 
     private void UpdateBreadcrumbs(IReadOnlyList<StorageFolder>? crumbs)
     {
-        Breadcrumbs.Clear();
-        if (crumbs == null) return;
-        TitleText = crumbs.LastOrDefault()?.DisplayName ?? string.Empty;
-        foreach (StorageFolder storageFolder in crumbs)
+        if (crumbs == null)
         {
-            Breadcrumbs.Add(storageFolder.DisplayName);
+            Breadcrumbs = [];
+            return;
         }
+
+        TitleText = crumbs.LastOrDefault()?.DisplayName ?? string.Empty;
+        Breadcrumbs = crumbs.Select(static folder => folder.DisplayName).ToArray();
     }
 }

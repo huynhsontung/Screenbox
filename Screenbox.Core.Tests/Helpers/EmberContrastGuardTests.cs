@@ -85,6 +85,18 @@ public sealed class EmberContrastGuardTests
     ];
 
     [Test]
+    public async Task AppResources_MergeWinUIFirstAndEmberLast()
+    {
+        // EmberThemeResources writes the tokens into the first dictionary holding WinUI's brushes. In another order the
+        // app still starts, but its controls lose the theme without any error.
+        XElement merged = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "App.xaml"))
+            .Descendants(PresentationNamespace + "ResourceDictionary.MergedDictionaries").First();
+
+        await Assert.That(merged.Elements().First().Name.LocalName).IsEqualTo("XamlControlsResources");
+        await Assert.That(merged.Elements().Last().Attribute("Source")?.Value).IsEqualTo("ms-appx:///Styles/Ember.xaml");
+    }
+
+    [Test]
     public async Task ContrastRatio_MatchesTheWcagFormula()
     {
         await Assert.That(ContrastRatio(new Rgb(0, 0, 0), new Rgb(255, 255, 255))).IsEqualTo(21d).Within(0.001);
@@ -342,21 +354,8 @@ public sealed class EmberContrastGuardTests
             .Single(dictionary => KeyOf(dictionary) == theme);
     }
 
-    private static string FindEmberFile()
-    {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Screenbox.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        if (directory is null)
-        {
-            throw new DirectoryNotFoundException($"No repository root above {AppContext.BaseDirectory}.");
-        }
-
-        return Path.Combine(directory.FullName, "Screenbox", "Styles", "Ember.xaml");
-    }
+    // The project file copies it beside the tests, which a build server may put outside the repository.
+    private static string FindEmberFile() => Path.Combine(AppContext.BaseDirectory, "Ember.xaml");
 
     private static Argb ParseColour(string literal)
     {

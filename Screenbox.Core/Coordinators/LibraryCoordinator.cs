@@ -1,12 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
+using Screenbox.Core.ViewModels;
 using Windows.Devices.Enumeration;
 using Windows.Storage;
 using Windows.Storage.Search;
@@ -17,12 +23,16 @@ namespace Screenbox.Core.Coordinators;
 /// <summary>
 /// Stateful coordinator that owns library watchers/timers and invokes <see cref="ILibraryService"/> operations.
 /// </summary>
-public sealed partial class LibraryCoordinator : ILibraryCoordinator
+public sealed partial class LibraryCoordinator : ILibraryCoordinator,
+    IRecipient<SettingChangedMessage<LibrarySettingsContext, bool>>,
+    IRecipient<FolderTitleChangedMessage>
 {
     private readonly LibraryContext _context;
     private readonly ILibraryService _libraryService;
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly ILogger<LibraryCoordinator> _logger;
+    private readonly IDatabaseService _database;
+    private readonly MediaViewModelFactory _mediaFactory;
 
     private readonly DispatcherQueueTimer _musicRefreshTimer;
     private readonly DispatcherQueueTimer _videosRefreshTimer;
@@ -35,18 +45,22 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
     private CancellationTokenSource? _musicFetchCts;
     private CancellationTokenSource? _videosFetchCts;
 
-    private bool UseIndexer => _settingsService.UseIndexer;
-    private bool SearchRemovableStorage => _settingsService.SearchRemovableStorage && SystemInformation.IsXbox;
+    private bool UseIndexer => _librarySettings.UseIndexer;
+    private bool SearchRemovableStorage => _librarySettings.SearchRemovableStorage && SystemInformation.IsXbox;
 
     public LibraryCoordinator(
         LibraryContext context,
         ILibraryService libraryService,
-        ISettingsService settingsService,
+        LibrarySettingsContext librarySettings,
+        IDatabaseService database,
+        MediaViewModelFactory mediaFactory,
         ILogger<LibraryCoordinator> logger)
     {
+        _database = database;
+        _mediaFactory = mediaFactory;
         _context = context;
         _libraryService = libraryService;
-        _settingsService = settingsService;
+        _librarySettings = librarySettings;
         _logger = logger;
 
         DispatcherQueue dispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -54,11 +68,65 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
         _videosRefreshTimer = dispatcherQueue.CreateTimer();
         _storageDeviceRefreshTimer = dispatcherQueue.CreateTimer();
 
+        WeakReferenceMessenger.Default.Register<SettingChangedMessage<LibrarySettingsContext, bool>>(this);
+        WeakReferenceMessenger.Default.Register<FolderTitleChangedMessage>(this);
+
         if (SystemInformation.IsXbox)
         {
             _portableStorageDeviceWatcher = DeviceInformation.CreateWatcher(DeviceClass.PortableStorageDevice);
             _portableStorageDeviceWatcher.Removed += OnPortableStorageDeviceChanged;
             _portableStorageDeviceWatcher.Updated += OnPortableStorageDeviceChanged;
+        }
+    }
+
+    /// <summary>Renames the videos under a folder whose custom title changed, so every screen shows the new name now.</summary>
+    public void Receive(FolderTitleChangedMessage message)
+    {
+        Dictionary<string, string> titles = new(_context.FolderTitles, StringComparer.OrdinalIgnoreCase);
+        if (message.Title is null) titles.Remove(message.Path);
+        else titles[message.Path] = message.Title;
+        _context.FolderTitles = titles;
+
+        string prefix = message.Path.TrimEnd('\\') + '\\';
+        foreach (MediaViewModel media in _context.Videos.Videos.Where(media =>
+                     media.Location.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            _mediaFactory.Describe(media);
+        }
+    }
+
+    // Read before the videos are listed, so their names use the user's titles from the start.
+    private async Task LoadFolderTitlesAsync()
+    {
+        try
+        {
+            Dictionary<string, string> titles = new(StringComparer.OrdinalIgnoreCase);
+            foreach (FolderMetadataDto folder in await _database.ListFolderMetadataAsync())
+            {
+                if (!string.IsNullOrWhiteSpace(folder.CustomTitle)) titles[folder.Path] = folder.CustomTitle;
+            }
+
+            _context.FolderTitles = titles;
+        }
+        catch (Exception e)
+        {
+            // Without the titles, shows are named by their folders, which is still not a file name.
+            _logger.LogWarning(e, "Could not read custom folder titles.");
+        }
+    }
+
+    public async void Receive(SettingChangedMessage<LibrarySettingsContext, bool> message)
+    {
+        if (message.PropertyName is nameof(LibrarySettingsContext.UseIndexer) or nameof(LibrarySettingsContext.SearchRemovableStorage))
+        {
+            try
+            {
+                await RefreshWatchersAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to refresh library watchers after setting change.");
+            }
         }
     }
 
@@ -96,6 +164,7 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
                 _context.Music = report;
             });
             var result = await _libraryService.FetchMusicAsync(_context.MusicStorageLibrary, _musicQuery, useCache, cts.Token, progress);
+            _context.IsLoadingMusic = false;
             _context.Music = result;
         }
         catch (OperationCanceledException)
@@ -123,11 +192,13 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
         _context.IsLoadingVideos = true;
         try
         {
+            await LoadFolderTitlesAsync();
             var progress = new Progress<VideosLibrary>(report =>
             {
                 _context.Videos = report;
             });
             var result = await _libraryService.FetchVideosAsync(_context.VideosStorageLibrary, _videosQuery, useCache, cts.Token, progress);
+            _context.IsLoadingVideos = false;
             _context.Videos = result;
         }
         catch (OperationCanceledException)
@@ -193,8 +264,16 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
             _musicQuery = null;
         }
 
-        var result = await KnownFolders.RequestAccessAsync(KnownFolderId.MusicLibrary);
-        if (_musicQuery is null && result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+        var hasAccess = true;
+        if (SystemInformation.IsKnownFolderRequestAccessSupported)
+        {
+            var result = await KnownFolders.RequestAccessAsync(KnownFolderId.MusicLibrary);
+            hasAccess = result == KnownFoldersAccessStatus.Allowed ||
+                        (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                         result == KnownFoldersAccessStatus.AllowedPerAppFolder);
+        }
+
+        if (_musicQuery is null && hasAccess)
         {
             _musicQuery = _libraryService.CreateMusicLibraryQuery(UseIndexer);
             _musicQuery.ContentsChanged += OnMusicQueryContentsChanged;
@@ -214,8 +293,16 @@ public sealed partial class LibraryCoordinator : ILibraryCoordinator
             _videosQuery = null;
         }
 
-        var result = await KnownFolders.RequestAccessAsync(KnownFolderId.VideosLibrary);
-        if (_videosQuery is null && result is KnownFoldersAccessStatus.Allowed or KnownFoldersAccessStatus.AllowedPerAppFolder)
+        var hasAccess = true;
+        if (SystemInformation.IsKnownFolderRequestAccessSupported)
+        {
+            var result = await KnownFolders.RequestAccessAsync(KnownFolderId.VideosLibrary);
+            hasAccess = result == KnownFoldersAccessStatus.Allowed ||
+                        (SystemInformation.IsKnownFolderAllowedPerAppFolderSupported &&
+                         result == KnownFoldersAccessStatus.AllowedPerAppFolder);
+        }
+
+        if (_videosQuery is null && hasAccess)
         {
             _videosQuery = _libraryService.CreateVideosLibraryQuery(UseIndexer);
             _videosQuery.ContentsChanged += OnVideosQueryContentsChanged;

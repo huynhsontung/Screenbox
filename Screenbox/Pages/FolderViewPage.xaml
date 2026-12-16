@@ -9,6 +9,7 @@
     xmlns:converters="using:Screenbox.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:extensions="using:Screenbox.Extensions"
+    xmlns:flyouts="using:Screenbox.Flyouts"
     xmlns:helpers="using:Screenbox.Helpers"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -47,80 +48,14 @@
                 </Setter>
             </Style>
 
-            <MenuFlyout x:Key="ItemFlyout">
-                <interactivity:Interaction.Behaviors>
-                    <behaviors:AddToPlaylistFlyoutBehavior TargetSubItem="{x:Bind AddToPlaylistSubMenu}" />
-                </interactivity:Interaction.Behaviors>
-                <MenuFlyoutItem
-                    Command="{x:Bind ViewModel.PlayCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
-                    Text="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.ContextItem.Media.IsPlaying), Mode=OneWay}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.ContextItem.Media.IsPlaying), Mode=OneWay}" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem
-                    Command="{x:Bind ViewModel.PlayNextCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
-                    Icon="{ui:FontIcon FontFamily={StaticResource ScreenboxSymbolThemeFontFamily},
-                                       Glyph={StaticResource PlayAddGlyph}}"
-                    Text="{x:Bind strings:Resources.PlayNext}" />
-                <MenuFlyoutItem
-                    Command="{x:Bind ViewModel.AddToQueueCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
-                    Text="{x:Bind strings:Resources.AddToQueue}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon
-                            x:Name="AddToQueueMenuFlyoutItemIcon"
-                            FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                            Glyph="{StaticResource PlaylistMusicAddGlyph}" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem
-                    Command="{x:Bind Common.ToggleWatchedCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem.Media, Mode=OneWay}"
-                    Text="{x:Bind helpers:ItemLabelHelper.GetWatchedToggleLabel(ViewModel.ContextItem.Media.IsWatched), Mode=OneWay}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToWatchedToggleGlyph(ViewModel.ContextItem.Media.IsWatched), Mode=OneWay}" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutSubItem x:Name="AddToPlaylistSubMenu" Text="{x:Bind strings:Resources.AddToPlaylist}">
-                    <MenuFlyoutSubItem.Icon>
-                        <FontIcon
-                            x:Name="AddToPlaylistMenuFlyoutSubItemIcon"
-                            FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                            Glyph="{StaticResource PlaylistAddGlyph}" />
-                    </MenuFlyoutSubItem.Icon>
-                </MenuFlyoutSubItem>
-                <MenuFlyoutItem
-                    Command="{StaticResource OpenWithCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem.Media, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xE7AC;,
-                                       MirroredWhenRightToLeft=True}"
-                    Text="{x:Bind strings:Resources.OpenWith}" />
-                <MenuFlyoutItem
-                    Command="{StaticResource OpenInFileExplorerCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem.Media, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xEC50;}"
-                    Text="{x:Bind strings:Resources.OpenInFileExplorer}"
-                    Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}" />
-                <MenuFlyoutItem
-                    Command="{StaticResource ShowPropertiesCommand}"
-                    CommandParameter="{x:Bind ViewModel.ContextItem.Media, Mode=OneWay}"
-                    Icon="{ui:FontIcon Glyph=&#xE946;}"
-                    Text="{x:Bind strings:Resources.Properties}" />
-                <MenuFlyoutSeparator Visibility="{x:Bind Common.IsAdvancedModeEnabled}" />
-                <MenuFlyoutItem
-                    CommandParameter="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
-                    Icon="{ui:SymbolIcon Symbol=Setting}"
-                    Text="{x:Bind strings:Resources.SetPlaybackOptions}"
-                    Visibility="{x:Bind Common.IsAdvancedModeEnabled}">
-                    <MenuFlyoutItem.Command>
-                        <commands:SetPlaybackOptionsCommand PlayCommand="{x:Bind ViewModel.PlayCommand}" />
-                    </MenuFlyoutItem.Command>
-                </MenuFlyoutItem>
-            </MenuFlyout>
+            <flyouts:MediaMenuFlyout
+                x:Key="ItemFlyout"
+                AddToQueueCommand="{x:Bind ViewModel.AddToQueueCommand}"
+                ContextItem="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
+                IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
+                PlayCommand="{x:Bind ViewModel.PlayCommand}"
+                PlayNextCommand="{x:Bind ViewModel.PlayNextCommand}"
+                ToggleWatchedCommand="{x:Bind Common.ToggleWatchedCommand}" />
         </ResourceDictionary>
     </Page.Resources>
 
@@ -153,55 +88,6 @@
             ItemClicked="BreadcrumbBar_OnItemClicked"
             ItemsSource="{x:Bind ViewModel.Breadcrumbs}"
             KeyTipPlacementMode="Right" />
-
-        <!--  Choosing several folders at once at a library's root. The tiles show tick boxes while it is open, so selection never relies on colour.  -->
-        <Grid
-            x:Name="FolderSelectionBar"
-            Grid.Row="1"
-            Margin="{StaticResource ContentPagePadding}"
-            Padding="12,6,6,6"
-            Background="{ThemeResource EmberSurfaceBrush}"
-            BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
-            BorderThickness="1"
-            ColumnSpacing="8"
-            CornerRadius="6"
-            Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <CheckBox
-                x:Name="SelectAllFoldersBox"
-                VerticalAlignment="Center"
-                Click="SelectAllFolders_OnClick"
-                IsThreeState="False" />
-            <Button
-                x:Name="MoveSelectionButton"
-                Grid.Column="1"
-                Height="36"
-                Padding="14,0"
-                AutomationProperties.Name="{x:Bind strings:Resources.MoveToCategory}"
-                Click="MoveSelection_OnClick"
-                IsEnabled="False"
-                Style="{StaticResource AccentButtonStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="16" Glyph="&#xE8EC;" />
-                    <TextBlock FontWeight="ExtraBold" Text="{x:Bind strings:Resources.MoveToCategory}" />
-                    <FontIcon FontSize="10" Glyph="&#xE70D;" />
-                </StackPanel>
-            </Button>
-            <Button
-                Grid.Column="2"
-                Height="36"
-                Click="CancelSelection_OnClick"
-                Content="{x:Bind strings:Resources.Cancel}"
-                Style="{StaticResource SubtleButtonStyle}">
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="Escape" />
-                </Button.KeyboardAccelerators>
-            </Button>
-        </Grid>
 
         <muxc:ProgressBar
             Grid.Row="2"
@@ -301,21 +187,21 @@
             <GridView
                 x:Name="FolderView"
                 Grid.Column="1"
+                Margin="{StaticResource TopLargeMargin}"
+                Padding="{StaticResource MediaContentPagePadding}"
+                ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
+                ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                 AllowDrop="True"
                 DragItemsCompleted="FolderView_OnDragItemsCompleted"
                 DragItemsStarting="FolderView_OnDragItemsStarting"
                 DragLeave="FolderView_OnDragLeave"
                 DragOver="FolderView_OnDragOver"
                 Drop="FolderView_OnDrop"
-                SelectionChanged="FolderView_OnSelectionChanged"
-                Margin="{StaticResource TopLargeMargin}"
-                Padding="{StaticResource GridViewContentPagePadding}"
-                ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
-                ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                 IsItemClickEnabled="True"
                 ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
                 ItemsSource="{x:Bind ViewModel.Items}"
                 Loaded="FolderView_OnLoaded"
+                SelectionChanged="FolderView_OnSelectionChanged"
                 SelectionMode="None">
                 <GridView.Resources>
                     <commands:BindableCommand x:Key="MediaListViewItemPlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
@@ -420,7 +306,7 @@
                     </GroupStyle>
                 </GridView.GroupStyle>
                 <GridView.Footer>
-                    <Border Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
+                    <Border x:Name="FolderViewFooter" Height="{x:Bind Common.FooterBottomPaddingHeight, Mode=OneWay}" />
                 </GridView.Footer>
                 <interactivity:Interaction.Behaviors>
                     <behaviors:AutoFocusBehavior />
@@ -444,6 +330,69 @@
                 Message="{x:Bind strings:Resources.EmptyFolder}" />
         </Grid>
 
+        <!--
+            Choosing several folders at once at a library's root. The tiles show tick boxes while it is open, so selection never
+            relies on colour. It floats over the grid, above the mini player, so opening it never moves a tile from under the pointer.
+        -->
+        <Grid
+            x:Name="FolderSelectionBar"
+            Grid.Row="2"
+            Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Canvas.ZIndex="2"
+            Visibility="Collapsed">
+            <Grid
+                Margin="24,0,24,16"
+                Padding="12,6,6,6"
+                ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border
+                    Grid.ColumnSpan="3"
+                    Margin="-12,-6,-6,-6"
+                    Background="{ThemeResource EmberSurfaceBrush}"
+                    BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Shadow="{StaticResource ElevationThemeShadow}"
+                    Translation="0,0,32" />
+                <CheckBox
+                    x:Name="SelectAllFoldersBox"
+                    VerticalAlignment="Center"
+                    Click="SelectAllFolders_OnClick"
+                    IsThreeState="False" />
+                <Button
+                    x:Name="MoveSelectionButton"
+                    Grid.Column="1"
+                    Height="36"
+                    Padding="14,0"
+                    AutomationProperties.Name="{x:Bind strings:Resources.MoveToCategory}"
+                    Click="MoveSelection_OnClick"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE8EC;" />
+                        <TextBlock FontWeight="ExtraBold" Text="{x:Bind strings:Resources.MoveToCategory}" />
+                        <FontIcon FontSize="10" Glyph="&#xE70D;" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Grid.Column="2"
+                    Height="36"
+                    Click="CancelSelection_OnClick"
+                    Content="{x:Bind strings:Resources.Cancel}"
+                    Style="{StaticResource SubtleButtonStyle}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Escape" />
+                    </Button.KeyboardAccelerators>
+                </Button>
+            </Grid>
+        </Grid>
+
         <interactivity:Interaction.Behaviors>
             <behaviors:GamepadXYNavigationBehavior />
         </interactivity:Interaction.Behaviors>
@@ -461,7 +410,7 @@
                         <Setter Target="TitleText.FontSize" Value="{StaticResource TitleMediumTextBlockMinimalFontSize}" />
                         <Setter Target="TitleText.LineHeight" Value="{StaticResource TitleMediumTextBlockMinimalLineHeight}" />
                         <Setter Target="BreadcrumbBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="FolderView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="FolderView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="NoContentPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
@@ -479,19 +428,6 @@
                 </VisualState>
             </VisualStateGroup>
 
-            <VisualStateGroup x:Name="FlowDirectionStates">
-                <VisualState x:Name="LeftToRight" />
-
-                <VisualState x:Name="RightToLeft">
-                    <VisualState.StateTriggers>
-                        <StateTrigger IsActive="{x:Bind helpers:GlobalizationHelper.IsRightToLeftLanguage}" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="AddToQueueMenuFlyoutItemIcon.Glyph" Value="{StaticResource PlaylistMusicAddMirroredGlyph}" />
-                        <contract13NotPresent:Setter Target="AddToPlaylistMenuFlyoutSubItemIcon.Glyph" Value="{StaticResource PlaylistAddMirroredGlyph}" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
     </Grid>
 </Page>

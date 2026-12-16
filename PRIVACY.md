@@ -6,9 +6,7 @@ Screenbox Enhanced is a fork of [Screenbox](https://github.com/huynhsontung/Scre
 Your library, watch history, playback positions, custom titles and custom posters are stored locally on your device. None of it is uploaded anywhere.
 
 ## Telemetry
-Screenbox Enhanced can report crashes and errors to [Sentry](https://sentry.io/), but only when a build is configured with a Sentry DSN. Builds published from this repository ship without one, so they send no crash reports.
-
-If a build is configured with a DSN, a report contains exception and diagnostic details such as log messages, exception messages and stack traces, plus your machine model name, Windows version and Windows language. It does not contain personally identifiable information, and Screenbox Enhanced never collects usage behaviour or tracks in-app activity.
+Screenbox Enhanced sends no crash reports, usage data or telemetry of any kind.
 
 ## Optional online metadata
 Screenbox Enhanced can look up series titles, synopses, release years and poster art online. **This is off by default, and the app makes no request to any metadata service until you turn on Settings > Libraries > Online metadata.**

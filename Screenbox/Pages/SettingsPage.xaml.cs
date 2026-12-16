@@ -5,10 +5,12 @@ using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Windows.Globalization;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Navigation;
 
 using ColorChangedEventArgs = Microsoft.UI.Xaml.Controls.ColorChangedEventArgs;
@@ -23,11 +25,25 @@ namespace Screenbox.Pages;
 /// </summary>
 public sealed partial class SettingsPage : Page
 {
+    private const string SystemDefaultLanguage = "LanguageSystemDefault";
+
     internal SettingsPageViewModel ViewModel => (SettingsPageViewModel)DataContext;
 
     internal CommonViewModel Common { get; }
 
+    // The view model uses an empty string for "system default". Using that value directly in the
+    // ComboBox would result in a blank selected item on first launch.
+    private string SelectedLanguage
+    {
+        get => string.IsNullOrEmpty(ViewModel.Language) ? SystemDefaultLanguage : ViewModel.Language;
+        set => ViewModel.Language = value.Equals(SystemDefaultLanguage) ? string.Empty : value;
+    }
+
     private string[] VlcCommandLineHelpTextParts { get; }
+
+    private string[] LanguageOptions => _languageOptions;
+
+    private static readonly string[] _languageOptions = [SystemDefaultLanguage, .. ApplicationLanguages.ManifestLanguages];
 
     public SettingsPage()
     {
@@ -39,10 +55,6 @@ public sealed partial class SettingsPage : Page
         VlcCommandLineHelpTextParts = helpText.Contains("{0}")
             ? helpText.Split("{0}").Select(s => s.Trim()).Take(2).ToArray()
             : new[] { helpText, string.Empty };
-
-        // Set the "System default" language option string
-        var systemLanguageOption = ViewModel.AvailableLanguages[0];
-        systemLanguageOption.NativeName = Strings.Resources.LanguageSystemDefault;
 
         ActualThemeChanged += (_, _) => UpdateAccentPreview();
     }
@@ -131,5 +143,15 @@ public sealed partial class SettingsPage : Page
     private void PreviewTile_Loaded(object sender, RoutedEventArgs e)
     {
         PreviewTile.ShowAsPreview();
+    }
+
+    private void LanguageComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ApplicationLanguages.PrimaryLanguageOverride = ViewModel.Language;
+    }
+
+    private void ChangeFrameCaptureLocationHyperlink_OnClick(Hyperlink sender, HyperlinkClickEventArgs args)
+    {
+        ViewModel.ChangeFrameCaptureLocationCommand.Execute(null);
     }
 }

@@ -1,5 +1,7 @@
+using System;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -70,7 +72,10 @@ public sealed partial class VolumeControl : UserControl
     {
         var pointer = e.GetCurrentPoint((UIElement)sender);
         int mouseWheelDelta = pointer.Properties.MouseWheelDelta;
-        int volumeChange = mouseWheelDelta > 0 ? 5 : -5;
+        bool isTouchpad = TouchpadHelper.IsTouchpadDelta(mouseWheelDelta);
+        int volumeChange = isTouchpad
+            ? (mouseWheelDelta < 0 ? 5 : -5)
+            : (mouseWheelDelta > 0 ? 5 : -5);
         ViewModel.SetVolume(volumeChange, true);
     }
 
@@ -79,15 +84,28 @@ public sealed partial class VolumeControl : UserControl
         UpdateIndicatorBoostWidth();
     }
 
+    private void ToggleMuteKeyboardAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        ViewModel.HandleMuteToggleKey();
+        args.Handled = true;
+    }
+
     private void UpdateIndicatorBoostWidth()
     {
         int maxVolume = ViewModel.MaxVolume;
-        if (maxVolume < 100)
+        double targetWidth = maxVolume < 100
+            ? 0
+            : Math.Floor(VolumeSlider.ActualWidth * (maxVolume - 100) / maxVolume);
+        if (double.IsNaN(targetWidth) || targetWidth < 0)
         {
-            BoostIndicator.Width = 0;
             return;
         }
 
-        BoostIndicator.Width = VolumeSlider.ActualWidth * (maxVolume - 100) / maxVolume;
+        if (!double.IsNaN(BoostIndicator.Width) && Math.Abs(BoostIndicator.Width - targetWidth) < 0.5)
+        {
+            return;
+        }
+
+        BoostIndicator.Width = targetWidth;
     }
 }

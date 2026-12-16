@@ -1,7 +1,6 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -81,9 +80,6 @@ public static partial class DiscordActivityBuilder
     /// <summary>Discord's general activity type, shown as Playing, used while browsing.</summary>
     public const int PlayingType = 0;
 
-    [GeneratedRegex(@"^\s*Season\s*(\d{1,2})\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex BareSeasonFolderRegex();
-
     // Bracketed tags, and parentheses holding only a year or a release note. "(feat. ...)" and the like stay.
     [GeneratedRegex(@"\[[^\]]*\]|\{[^}]*\}|\(\s*(?:\d{4}|official(?:\s+music)?\s+(?:audio|video)|lyrics?(?:\s+video)?|audio|visuali[sz]er|hd|hq)\s*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TrackTagRegex();
@@ -123,13 +119,13 @@ public static partial class DiscordActivityBuilder
         DiscordMediaSource source, DiscordPlayback playback, bool showArtwork, bool showEpisodeTitle,
         DiscordActivityLabels labels, DateTimeOffset now)
     {
-        Description description = Describe(source);
+        MediaName description = MediaNames.Describe(source.FileName, source.Folders, source.IsInLibrary, source.CustomTitle);
 
         string? state = playback.IsPlaying
             ? description.Kind switch
             {
-                MediaKind.Film => labels.Film,
-                MediaKind.Extra => labels.Extra,
+                MediaNameKind.Film => labels.Film,
+                MediaNameKind.Extra => labels.Extra,
                 _ => showEpisodeTitle ? description.EpisodeTitle : null
             }
             : labels.PausedAt(Humanizer.ToDuration(playback.Position));
@@ -138,7 +134,7 @@ public static partial class DiscordActivityBuilder
         string largeImage = showArtwork && IsUsableImage(source.PosterUrl) ? source.PosterUrl! : FallbackImage;
 
         return new DiscordActivity(
-            FitText(description.Details) ?? new string(Padding, 2),
+            FitText(description.Line) ?? new string(Padding, 2),
             FitText(state),
             start,
             end,
@@ -237,107 +233,6 @@ public static partial class DiscordActivityBuilder
         writer.WriteEndObject();
     });
 
-    /// <summary>
-    /// Finds the folder that names the series: the nearest one that is not a season or extras folder, so a file in
-    /// <c>Show\Season 1\Extras</c> belongs to <c>Show</c>.
-    /// </summary>
-    /// <param name="folders">The folders above the file, nearest first.</param>
-    /// <returns>The folder's index, or -1 when every folder is a season or extras folder.</returns>
-    public static int FindSeriesFolder(IReadOnlyList<string> folders)
-    {
-        for (int i = 0; i < folders.Count; i++)
-        {
-            if (!HomeHeroChooser.IsSeasonOrSpecialsFolder(folders[i])) return i;
-        }
-
-        return -1;
-    }
-
-    private static Description Describe(DiscordMediaSource source)
-    {
-        IReadOnlyList<string> folders = source.Folders;
-        EpisodeInfo episode = EpisodeInfoParser.Parse(source.FileName, folders.Count > 0 ? folders[0] : null);
-        int seriesIndex = FindSeriesFolder(folders);
-
-        // "Attack on Titan Season 2" names the series "Attack on Titan". A custom title is the user's own word, kept whole.
-        string? folderSeries = seriesIndex < 0 ? null
-            : source.IsInLibrary ? NonEmpty(source.CustomTitle) ?? NonEmpty(SeriesNameNormalizer.Normalize(folders[seriesIndex]))
-            : NonEmpty(SeriesNameNormalizer.Normalize(folders[seriesIndex]));
-        string clean = EpisodeInfoParser.CleanTitle(source.FileName);
-
-        // An opening in Show\NCOP & NCED\Season 1 is an extra even though its own folder is a season folder.
-        bool inExtrasFolder = false;
-        for (int i = 0; i < (seriesIndex < 0 ? folders.Count : seriesIndex); i++)
-        {
-            inExtrasFolder |= SeriesNameNormalizer.IsNonSeriesFolder(folders[i]);
-        }
-
-        // An extra is never numbered as an episode of its series: "Mini - S01E01" in Extras is not episode 1.
-        // An OVA numbered in a folder of its own, such as Show OVA\Show OVA - 01, is an episode of that folder.
-        // A file numbered S00E02 is a numbered special of the series, wherever it sits, so it keeps its number.
-        bool isNumberedSpecial = episode.Season == 0 && episode.Episode is not null;
-        if (!isNumberedSpecial && (inExtrasFolder || (episode.IsSpecial && episode.Episode is null)))
-        {
-            string? series = source.IsInLibrary ? folderSeries : null;
-            string label = series is null ? clean : WithoutSeriesName(clean, series);
-            string details = series is null ? label : label.Length == 0 ? series : $"{series} - {label}";
-            return new Description(MediaKind.Extra, details, series ?? label, null);
-        }
-
-        if (episode.Episode is not { } number)
-        {
-            // A custom title wins. A film alone in a folder directly inside a library folder takes that folder's name,
-            // which the owner chose: a file title is often romaji or a release name. Deeper folders, such as
-            // Show\Movies, hold several films, so those keep their file titles.
-            string? ownFolder = source.IsInLibrary && folders.Count == 1 && seriesIndex == 0 ? folderSeries : null;
-            string film = (source.IsInLibrary ? NonEmpty(source.CustomTitle) : null) ?? ownFolder ?? clean;
-            return new Description(MediaKind.Film, film, film, null);
-        }
-
-        // A file with no name of its own, such as Show\Season 2\Episode 4.mkv, takes its season from its folder. A file
-        // that names its show keeps its own numbering, which is often counted across seasons: Season 2\Show - 25.mkv.
-        string? fileSeries = NonEmpty(EpisodeInfoParser.ParseShowName(source.FileName));
-        int? seasonNumber = episode.Season;
-        if (seasonNumber is null && fileSeries is null && folders.Count > 0
-            && BareSeasonFolderRegex().Match(folders[0]) is { Success: true } seasonFolder)
-        {
-            seasonNumber = int.Parse(seasonFolder.Groups[1].Value, CultureInfo.InvariantCulture);
-        }
-
-        string figure = seasonNumber is { } season
-            ? $"S{season.ToString("00", CultureInfo.InvariantCulture)}E{number.ToString("00", CultureInfo.InvariantCulture)}"
-            : $"E{number.ToString("00", CultureInfo.InvariantCulture)}";
-
-        // Outside the library the file names the series, and the folder only when the file does not: "Episode 4.mkv".
-        string? name = source.IsInLibrary ? folderSeries ?? fileSeries : fileSeries ?? folderSeries;
-        return new Description(MediaKind.Episode, name is null ? figure : $"{name} - {figure}", name, episode.Title);
-    }
-
-    /// <summary>
-    /// Drops the series' own name from the front of an extra's title, so "Show - NCED 01" under Show reads "NCED 01".
-    /// Only a name the series contains is dropped: "Show Mini - S01E01" keeps "Show Mini", which is a show of its own.
-    /// </summary>
-    private static string WithoutSeriesName(string title, string series)
-    {
-        int separator = title.IndexOf(" - ", StringComparison.Ordinal);
-        string first = separator < 0 ? title : title[..separator];
-        string key = Key(SeriesNameNormalizer.Normalize(first));
-        if (key.Length == 0 || !Key(series).Contains(key, StringComparison.Ordinal)) return title;
-        return separator < 0 ? string.Empty : title[(separator + 3)..];
-    }
-
-    // Letters and digits only, lower case, so "Dandadan" and "Dan Da Dan" are the same name.
-    private static string Key(string name)
-    {
-        StringBuilder key = new(name.Length);
-        foreach (char c in name)
-        {
-            if (char.IsLetterOrDigit(c)) key.Append(char.ToLowerInvariant(c));
-        }
-
-        return key.ToString();
-    }
-
     private static bool IsUsableImage(string? url) =>
         url is { Length: > 0 and <= MaxImageLength }
         && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
@@ -355,8 +250,6 @@ public static partial class DiscordActivityBuilder
         int cut = char.IsHighSurrogate(text[MaxTextLength - 1]) ? MaxTextLength - 1 : MaxTextLength;
         return text[..cut].TrimEnd();
     }
-
-    private static string? NonEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     /// <summary>Start and end in Unix milliseconds while playing; none while paused.</summary>
     private static (long? Start, long? End) Timestamps(DiscordPlayback playback, DateTimeOffset now)
@@ -404,13 +297,4 @@ public static partial class DiscordActivityBuilder
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
-
-    private enum MediaKind
-    {
-        Episode,
-        Film,
-        Extra
-    }
-
-    private readonly record struct Description(MediaKind Kind, string Details, string? Series, string? EpisodeTitle);
 }

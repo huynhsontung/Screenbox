@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -22,7 +24,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
     private static readonly TimeSpan DefaultInterFolderDelay = TimeSpan.FromMilliseconds(1500);
 
     private readonly IMetadataProviderFactory _providerFactory;
-    private readonly ISettingsService _settingsService;
+    private readonly LibrarySettingsContext _librarySettings;
     private readonly IDatabaseService _databaseService;
     private readonly IArtworkService _artworkService;
     private readonly ILogger<MetadataScrapeCoordinator> _logger;
@@ -30,14 +32,14 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
 
     public MetadataScrapeCoordinator(
         IMetadataProviderFactory providerFactory,
-        ISettingsService settingsService,
+        LibrarySettingsContext librarySettings,
         IDatabaseService databaseService,
         IArtworkService artworkService,
         ILogger<MetadataScrapeCoordinator> logger,
         TimeSpan? interFolderDelay = null)
     {
         _providerFactory = providerFactory;
-        _settingsService = settingsService;
+        _librarySettings = librarySettings;
         _databaseService = databaseService;
         _artworkService = artworkService;
         _logger = logger;
@@ -78,7 +80,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         // The whole feature is opt-in. Nothing below this line may run - not the cache read, and
         // certainly not a provider - until the user has turned the master toggle on. This is the
         // single gate every path through this method passes through first.
-        if (!_settingsService.MetadataEnabled)
+        if (!_librarySettings.MetadataEnabled)
         {
             return (null, false);
         }
@@ -96,6 +98,13 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         string query = ResolveQuery(folderPath, folderName);
 
         FolderScrapeCacheDto? cached = await _databaseService.LoadScrapeCacheAsync(folderPath);
+
+        // The user chose this folder's match in Find match: no scan, not even a refresh, may change it.
+        if ((await _databaseService.LoadFolderMetadataAsync(folderPath))?.ProviderPin is { Length: > 0 })
+        {
+            return (cached is null ? null : await BuildMatchFromCacheAsync(folderPath, query, cached), false);
+        }
+
         if (cached is not null && !refresh)
         {
             // Already scraped (matched or not) - short-circuit without touching a provider, and
@@ -166,7 +175,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
     /// <inheritdoc/>
     public async Task ScrapeLibraryAsync(IProgress<int>? progress, CancellationToken ct)
     {
-        if (!_settingsService.MetadataEnabled)
+        if (!_librarySettings.MetadataEnabled)
         {
             progress?.Report(100);
             return;
@@ -274,7 +283,54 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         return (null, null);
     }
 
-    private static string ResolveQuery(string folderPath, string folderName)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<FoundMatch>> FindMatchesAsync(string query, CancellationToken ct)
+    {
+        const int MaxResults = 8;
+        if (!_librarySettings.MetadataEnabled || string.IsNullOrWhiteSpace(query)) return [];
+
+        // All at once, so the user waits for the slowest source rather than every source in turn.
+        IReadOnlyList<IMetadataProvider> providers = _providerFactory.GetEnabledProviders();
+        IReadOnlyList<MetadataMatch>[] results = await Task.WhenAll(providers.Select(p => p.SearchAsync(query.Trim(), ct)));
+
+        List<FoundMatch> found = [];
+        for (int i = 0; i < providers.Count; i++)
+        {
+            foreach (MetadataMatch match in results[i])
+            {
+                found.Add(new FoundMatch(match, providers[i].Name));
+                if (found.Count == MaxResults) return found;
+            }
+        }
+
+        return found;
+    }
+
+    /// <inheritdoc/>
+    public async Task PinMatchAsync(string folderPath, FoundMatch found, CancellationToken ct)
+    {
+        await _databaseService.SetFolderProviderPinAsync(folderPath, found.Key);
+        await _databaseService.SaveScrapeCacheAsync(new FolderScrapeCacheDto
+        {
+            Path = folderPath,
+            Provider = found.Provider,
+            ProviderId = found.Match.ProviderId,
+            Synopsis = found.Match.Synopsis,
+            Year = found.Match.Year,
+            LastScraped = DateTimeOffset.UtcNow
+        });
+
+        if (found.Match.PosterUrl is { Length: > 0 } posterUrl)
+        {
+            await _artworkService.SetScrapedPosterAsync(folderPath, posterUrl, ct);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task UnpinAsync(string folderPath) => _databaseService.SetFolderProviderPinAsync(folderPath, null);
+
+    /// <summary>What a scan searches for a folder: its normalized name, or its parent's for a bare season folder.</summary>
+    internal static string ResolveQuery(string folderPath, string folderName)
     {
         string query = SeriesNameNormalizer.Normalize(folderName);
         if (!string.IsNullOrEmpty(query))

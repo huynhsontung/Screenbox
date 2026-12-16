@@ -3,23 +3,26 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Microsoft.Extensions.Logging;
+using CommunityToolkit.Mvvm.Messaging.Messages;
 using CommunityToolkit.WinUI;
+using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
-using Windows.Storage.AccessCache;
 using Windows.Storage.Streams;
 using Windows.System;
 using Windows.UI.Xaml.Media.Imaging;
@@ -27,15 +30,9 @@ using Windows.UI.Xaml.Media.Imaging;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class HomePageViewModel : ObservableRecipient,
+    IRecipient<PropertyChangedMessage<IReadOnlyList<IRecentItem>>>,
     IRecipient<QueueCurrentItemChangedMessage>
 {
-    /// <summary>
-    /// Matches the effective size of <see cref="Recent"/>, which is bounded by the platform's
-    /// MRU list capacity (<see cref="StorageApplicationPermissions.MostRecentlyUsedList"/> allows
-    /// at most 25 entries).
-    /// </summary>
-    private const int ContinueWatchingLimit = 25;
-
     /// <summary>Twice the hero's height, so the poster stays sharp at 200% display scaling.</summary>
     private const int HeroPosterDecodeHeight = 904;
 
@@ -45,14 +42,40 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     /// <summary>A library is never this deep. This only stops a walk up the folders from running on forever.</summary>
     private const int MaxFolderDepth = 32;
 
-    public ObservableCollection<MediaViewModel> Recent => _recentContext.Recent;
+    public ObservableCollection<IRecentItem> Recent { get; } = [];
 
     public ObservableCollection<MediaViewModel> ContinueWatching => _watchStateContext.ContinueWatching;
 
     public SelectionViewModel Selection { get; }
 
     [ObservableProperty]
-    public partial MediaViewModel? ContextMedia { get; set; }
+    [NotifyPropertyChangedFor(nameof(ContextAlbum))]
+    [NotifyPropertyChangedFor(nameof(ContextArtist))]
+    [NotifyPropertyChangedFor(nameof(ContextPlaylist))]
+    public partial IRecentItem? ContextMedia { get; set; }
+
+    /// <summary>Gets the Continue watching item a context menu was opened on.</summary>
+    [ObservableProperty]
+    public partial MediaViewModel? ContinueWatchingContextMedia { get; set; }
+
+    public AlbumViewModel? ContextAlbum => ContextMedia switch
+    {
+        AlbumViewModel { HasSongs: true } album => album,
+        RecentMediaItemViewModel mediaItem => mediaItem.Media.Album,
+        _ => null
+    };
+
+    public ArtistViewModel? ContextArtist => ContextMedia switch
+    {
+        ArtistViewModel { HasSongs: true } artist => artist,
+        AlbumViewModel album => album.RelatedSongs.FirstOrDefault()?.MainArtist,
+        RecentMediaItemViewModel mediaItem => mediaItem.Media.MainArtist,
+        _ => null
+    };
+
+    public PlaylistViewModel? ContextPlaylist => ContextMedia is PlaylistViewModel { HasItems: true } playlist
+        ? playlist
+        : null;
 
     /// <summary>Gets what the hero shows, or null when there is nothing to show.</summary>
     [ObservableProperty]
@@ -73,44 +96,58 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     public partial bool IsWelcomeVisible { get; set; }
 
     private readonly RecentContext _recentContext;
-    private readonly WatchStateContext _watchStateContext;
+    private readonly IRecentMediaCoordinator _recentMediaCoordinator;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly IFilesService _filesService;
-    private readonly ISettingsService _settingsService;
-    private readonly DispatcherQueue _dispatcherQueue;
-    private readonly DispatcherQueueTimer _changeDebounceTimer;
-    private readonly DispatcherQueueTimer _shelvesDebounceTimer;
-    private readonly ILogger<HomePageViewModel> _logger;
+    private readonly GeneralSettingsContext _generalSettings;
+    private readonly IQueueService _queueService;
+    private readonly WatchStateContext _watchStateContext;
     private readonly LibraryContext _libraryContext;
     private readonly INavigationService _navigationService;
     private readonly IArtworkService _artworkService;
     private readonly IDatabaseService _databaseService;
+    private readonly ISourceMetadataService _sourceMetadataService;
+    private readonly IMediaThumbnailService _thumbnailService;
+    private readonly ILogger<HomePageViewModel> _logger;
+    private readonly DispatcherQueue _dispatcherQueue;
+    private readonly DispatcherQueueTimer _changeDebounceTimer;
+    private readonly DispatcherQueueTimer _shelvesDebounceTimer;
     private bool _isContentLoaded;
     private int _heroGeneration;
 
     public HomePageViewModel(
         RecentContext recentContext,
-        WatchStateContext watchStateContext,
+        IRecentMediaCoordinator recentMediaCoordinator,
         SelectionViewModel selection,
         MediaViewModelFactory mediaFactory,
         IFilesService filesService,
-        ISettingsService settingsService,
+        GeneralSettingsContext generalSettings,
+        IQueueService queueService,
+        WatchStateContext watchStateContext,
         LibraryContext libraryContext,
         INavigationService navigationService,
         IArtworkService artworkService,
         IDatabaseService databaseService,
-        ILogger<HomePageViewModel> logger)
+        ISourceMetadataService sourceMetadataService,
+        IMediaThumbnailService thumbnailService,
+        ILogger<HomePageViewModel> logger,
+        IMessenger? messenger = null)
+        : base(messenger ?? WeakReferenceMessenger.Default)
     {
         Selection = selection;
         _recentContext = recentContext;
-        _watchStateContext = watchStateContext;
+        _recentMediaCoordinator = recentMediaCoordinator;
         _mediaFactory = mediaFactory;
         _filesService = filesService;
-        _settingsService = settingsService;
+        _generalSettings = generalSettings;
+        _queueService = queueService;
+        _watchStateContext = watchStateContext;
         _libraryContext = libraryContext;
         _navigationService = navigationService;
         _artworkService = artworkService;
         _databaseService = databaseService;
+        _sourceMetadataService = sourceMetadataService;
+        _thumbnailService = thumbnailService;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _changeDebounceTimer = _dispatcherQueue.CreateTimer();
@@ -118,8 +155,21 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
 
         Selection.SetItemsSource(Recent);
         Selection.PropertyChanged += Selection_OnPropertyChanged;
+        if (_generalSettings.ShowRecent)
+        {
+            Recent.SyncItems(_recentContext.Recent);
+        }
 
+        Messenger.Register<PropertyChangedMessage<IReadOnlyList<IRecentItem>>>(this);
         Messenger.Register<QueueCurrentItemChangedMessage>(this);
+    }
+
+    public void Receive(PropertyChangedMessage<IReadOnlyList<IRecentItem>> message)
+    {
+        if (ReferenceEquals(message.Sender, _recentContext) && _generalSettings.ShowRecent)
+        {
+            _dispatcherQueue.TryExecuteOrEnqueue(() => Recent.SyncItems(message.NewValue));
+        }
     }
 
     public void Receive(QueueCurrentItemChangedMessage message)
@@ -128,28 +178,14 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
 
         async void DebouncedAction()
         {
-            try
-            {
-                Task recentTask = _settingsService.ShowRecent
-                    ? UpdateRecentMediaListAsync(false)
-                    : Task.CompletedTask;
-                await Task.WhenAll(recentTask, RefreshContinueWatchingAsync());
-            }
-            catch (Exception e)
-            {
-                // This callback runs detached from any awaiter (fire-and-forget via the debounce
-                // timer), so an unhandled exception here would otherwise escape as an unobserved
-                // async void failure and take down the app with no crash log.
-                _logger.LogError(e, "Failed to refresh home page content after queue change.");
-            }
+            // Runs detached from any awaiter: RefreshContinueWatchingAsync catches its own failures.
+            await RefreshContinueWatchingAsync();
         }
     }
 
     public async void OnLoaded()
     {
-        // async void: an exception escaping here ends the process with no crash record. The Recent
-        // list reads the system's most-recently-used list and resolves each entry to a file, and
-        // either can fail; the home page must still open.
+        // async void: an exception escaping here ends the process with no crash record. The home page must still open.
         try
         {
             // These lists outlive the page, so this subscription has to end with it. See OnUnloaded.
@@ -187,6 +223,49 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         _shelvesDebounceTimer.Stop();
     }
 
+    private async Task UpdateContentAsync()
+    {
+        Task recentTask;
+        if (_generalSettings.ShowRecent)
+        {
+            Recent.SyncItems(_recentContext.Recent);
+            recentTask = LoadRecentAsync();
+        }
+        else
+        {
+            Recent.Clear();
+            recentTask = Task.CompletedTask;
+        }
+
+        await Task.WhenAll(recentTask, RefreshContinueWatchingAsync());
+    }
+
+    private async Task LoadRecentAsync()
+    {
+        await _recentMediaCoordinator.LoadAsync();
+
+        // The new list may have arrived off this thread and still be queued; the page's state needs it now.
+        Recent.SyncItems(_recentContext.Recent);
+        await _recentMediaCoordinator.LoadDetailsAsync();
+    }
+
+    private async Task RefreshContinueWatchingAsync()
+    {
+        try
+        {
+            await _watchStateContext.RefreshAsync();
+
+            // The shelf says how long each item has left, which needs its duration.
+            await Task.WhenAll(ContinueWatching.Where(media => !media.DetailsLoaded).Select(SafeLoadDetailsAsync));
+        }
+        catch (Exception e)
+        {
+            // OnLoaded (the ultimate caller here) is async void: nothing may escape from this
+            // path or the app terminates with no crash log and no Application Error event.
+            _logger.LogError(e, "Failed to refresh continue watching list.");
+        }
+    }
+
     private void Shelves_OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         // A refresh arrives as a run of single changes, and the hero only needs to look once they have settled.
@@ -222,7 +301,8 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     private async Task RefreshHeroAsync()
     {
         int generation = ++_heroGeneration;
-        if (HomeHeroChooser.Choose<MediaViewModel>(ContinueWatching, Recent) is not { } choice)
+        MediaViewModel[] recentMedia = Recent.OfType<RecentMediaItemViewModel>().Select(item => item.Media).ToArray();
+        if (HomeHeroChooser.Choose<MediaViewModel>(ContinueWatching, recentMedia) is not { } choice)
         {
             Hero = null;
             return;
@@ -253,7 +333,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             await SafeLoadDetailsAsync(media);
         }
 
-        StorageFile? file = media.Source as StorageFile;
+        StorageFile? file = media.Source is IFileMediaSource fileSource ? await _filesService.ResolveFileAsync(fileSource) : null;
         string fileName = file?.Name ?? media.Name;
 
         // Music has no series or episodes: a track named "Artist - 03" is not episode 3 of anything.
@@ -297,7 +377,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         }
         else
         {
-            hero.Wash = await TryCreateWashAsync(media.GetThumbnailSourceAsync, media);
+            hero.Wash = await TryCreateWashAsync(() => _thumbnailService.GetThumbnailStreamAsync(media.Source), media);
         }
 
         return hero;
@@ -476,205 +556,89 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     private void OpenUrl(Uri? url)
     {
         if (url == null) return;
-        Messenger.Send(new PlayMediaMessage(url));
+        Messenger.Send(new PlayMediaMessage(_mediaFactory.Create(url)));
     }
 
-    private async Task UpdateContentAsync()
+    [RelayCommand(CanExecute = nameof(CanPlayItem))]
+    private async Task PlayAsync(IRecentItem? item)
     {
-        // Update recent media
-        Task recentTask;
-        if (_settingsService.ShowRecent)
-        {
-            recentTask = UpdateRecentMediaListAsync(true);
-        }
-        else
-        {
-            lock (Recent)
-            {
-                Recent.Clear();
-                _recentContext.PathToMruMappings.Clear();
-                _recentContext.TokenToMediaMappings.Clear();
-                _recentContext.IsLoaded = true;
-            }
-            recentTask = Task.CompletedTask;
-        }
+        if (!CanPlayItem(item)) return;
 
-        await Task.WhenAll(recentTask, RefreshContinueWatchingAsync());
+        switch (item)
+        {
+            case RecentMediaItemViewModel mediaItem:
+                if (mediaItem.IsMediaActive)
+                {
+                    Messenger.Send(new TogglePlayPauseMessage(false));
+                }
+                else
+                {
+                    QueueFolderAndPlay(mediaItem.Media, resume: false);
+                }
+                break;
+
+            case AlbumViewModel album:
+                album.PlayAlbumCommand.Execute(null);
+                break;
+
+            case ArtistViewModel artist:
+                artist.PlayArtistCommand.Execute(null);
+                break;
+
+            case PlaylistViewModel playlist:
+                playlist.PlayCommand.Execute(null);
+                break;
+
+            case MediaCollectionViewModel collection:
+                await collection.PlayAsync();
+                break;
+        }
     }
 
-    private async Task RefreshContinueWatchingAsync()
+    [RelayCommand(CanExecute = nameof(CanPlayItem))]
+    private async Task PlayNextAsync(IRecentItem? item)
     {
-        try
+        if (item is null) return;
+        var items = await ResolveQueueItemsAsync(item);
+        if (items.Count > 0)
         {
-            await _watchStateContext.RefreshAsync(ContinueWatchingLimit);
-
-            // The shelf says how long each item has left, which needs its duration.
-            await Task.WhenAll(ContinueWatching.Where(media => !media.DetailsLoaded).Select(SafeLoadDetailsAsync));
-        }
-        catch (Exception e)
-        {
-            // OnLoaded (the ultimate caller here) is async void: nothing may escape from this
-            // path or the app terminates with no crash log and no Application Error event.
-            _logger.LogError(e, "Failed to refresh continue watching list.");
+            Messenger.SendPlayNext(items);
         }
     }
 
-    [DynamicWindowsRuntimeCast(typeof(StorageFile))]
-    private async Task UpdateRecentMediaListAsync(bool loadMediaDetails)
+    [RelayCommand(CanExecute = nameof(CanPlayItem))]
+    private async Task AddToQueueAsync(IRecentItem? item)
     {
-        // Assume UI Thread
-        string[] tokens = StorageApplicationPermissions.MostRecentlyUsedList.Entries
-            .OrderByDescending(x => x.Metadata)
-            .Select(x => x.Token)
-            .Where(t => !string.IsNullOrEmpty(t))
-            .ToArray();
-
-        if (tokens.Length == 0)
+        if (item is null) return;
+        var items = await ResolveQueueItemsAsync(item);
+        if (items.Count > 0)
         {
-            lock (Recent)
-            {
-                Recent.Clear();
-                _recentContext.PathToMruMappings.Clear();
-                _recentContext.TokenToMediaMappings.Clear();
-                _recentContext.IsLoaded = true;
-            }
-            return;
-        }
-
-        // Fast path: for tokens already known and cached in _recentContext, reuse existing MediaViewModel and StorageFile
-        var fetchTasks = tokens.Select(async token =>
-        {
-            if (_recentContext.TokenToMediaMappings.TryGetValue(token, out var cachedMedia) &&
-                cachedMedia.Source is StorageFile cachedFile)
-            {
-                return (Token: token, File: (StorageFile?)cachedFile, Media: (MediaViewModel?)cachedMedia);
-            }
-
-            StorageFile? file = await ConvertMruTokenToStorageFileAsync(token).ConfigureAwait(false);
-            return (Token: token, File: file, Media: (MediaViewModel?)null);
-        });
-
-        var results = await Task.WhenAll(fetchTasks).ConfigureAwait(true);
-
-        var validPairs = new List<(string Token, StorageFile File, MediaViewModel Media)>();
-        var tokensToRemove = new List<string>();
-
-        foreach (var (token, file, cachedMedia) in results)
-        {
-            if (file == null)
-            {
-                tokensToRemove.Add(token);
-                continue;
-            }
-
-            // TODO: Add support for playing playlist file from home page
-            if (file.IsSupportedPlaylist())
-            {
-                continue;
-            }
-
-            MediaViewModel media = cachedMedia ?? _mediaFactory.GetOrCreate(file);
-            validPairs.Add((token, file, media));
-        }
-
-        var targetList = validPairs.Select(p => p.Media).ToList();
-
-        lock (Recent)
-        {
-            // Update mappings for all valid pairs
-            _recentContext.PathToMruMappings.Clear();
-            _recentContext.TokenToMediaMappings.Clear();
-            foreach (var (token, _, media) in validPairs)
-            {
-                _recentContext.PathToMruMappings[media.Location] = token;
-                _recentContext.TokenToMediaMappings[token] = media;
-            }
-
-            // Sync the observable collection in-place
-            Recent.SyncItems(targetList);
-            _recentContext.IsLoaded = true;
-        }
-
-        // Remove stale/inaccessible MRU tokens
-        foreach (string token in tokensToRemove)
-        {
-            try
-            {
-                StorageApplicationPermissions.MostRecentlyUsedList.Remove(token);
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "Failed to remove stale MRU token '{Token}'.", token);
-            }
-        }
-
-        // Load media details & thumbnails for any items that need them
-        if (!loadMediaDetails) return;
-        var loadingTasks = new List<Task>();
-        foreach (MediaViewModel media in Recent)
-        {
-            if (!media.DetailsLoaded)
-            {
-                loadingTasks.Add(SafeLoadDetailsAsync(media));
-            }
-
-            if (media.Thumbnail == null)
-            {
-                loadingTasks.Add(SafeLoadThumbnailAsync(media));
-            }
-        }
-
-        if (loadingTasks.Count > 0)
-        {
-            await Task.WhenAll(loadingTasks);
+            Messenger.SendAddToQueue(items);
         }
     }
 
-    private async Task SafeLoadDetailsAsync(MediaViewModel media)
+    [RelayCommand]
+    private async Task RemoveAsync(IRecentItem? item)
     {
-        try
-        {
-            await media.LoadDetailsAsync(_filesService);
-        }
-        catch (ArgumentException)
-        {
-            // Expected: the underlying StorageFile (e.g. from MRU) may be stale and
-            // throw ArgumentException. Ignore silently — this is a known bad state.
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Failed to load recent media details for '{Path}'.", media.Location);
-        }
+        if (item is null) return;
+        await _recentMediaCoordinator.RemoveAsync(item);
     }
 
-    private async Task SafeLoadThumbnailAsync(MediaViewModel media)
+    /// <summary>Empties the Recent list. Files, watch progress and Continue watching are not touched.</summary>
+    [RelayCommand]
+    private async Task ClearRecentAsync()
     {
-        try
-        {
-            await media.LoadThumbnailAsync();
-        }
-        catch (ArgumentException)
-        {
-            // Expected: the underlying StorageFile (e.g. from MRU) may be stale and
-            // throw ArgumentException. Ignore silently — this is a known bad state.
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Failed to load a thumbnail for '{Path}'.", media.Location);
-        }
+        await _recentMediaCoordinator.ClearAsync();
     }
 
-    /// <summary>The hero's Resume: like <see cref="Play"/>, but it starts at the saved position.</summary>
+    /// <summary>The hero's Resume: like <see cref="PlayMedia"/>, but it starts at the saved position.</summary>
     [RelayCommand]
     private void Resume(MediaViewModel media) => StartPlayback(media, resume: true);
 
+    /// <summary>Plays a Continue watching item.</summary>
     [RelayCommand]
-    private void Play(MediaViewModel media) => StartPlayback(media, resume: false);
+    private void PlayMedia(MediaViewModel media) => StartPlayback(media, resume: false);
 
-    /// <summary>
-    /// Plays an item queued with the rest of its folder, as the season page does, so Next moves on to the following
-    /// episode. An item the library does not hold plays on its own.
-    /// </summary>
     private void StartPlayback(MediaViewModel media, bool resume)
     {
         if (media.IsMediaActive)
@@ -683,12 +647,21 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             return;
         }
 
+        QueueFolderAndPlay(media, resume);
+    }
+
+    /// <summary>
+    /// Plays an item queued with the rest of its folder, as the season page does, so Next moves on to the following
+    /// episode. An item the library does not hold plays on its own.
+    /// </summary>
+    private void QueueFolderAndPlay(MediaViewModel media, bool resume)
+    {
         List<MediaViewModel> queue = FolderQueue.Build(_libraryContext.Videos.Videos, v => v.Location, media.Location);
         MediaViewModel start = queue.Find(v => string.Equals(v.Location, media.Location, StringComparison.OrdinalIgnoreCase)) ?? media;
         start.IsResumeRequested = resume;
         if (queue.Count > 1)
         {
-            Messenger.SendQueueAndPlay(start, queue);
+            Messenger.SendQueueAndPlay(start, queue, pauseIfExists: false);
         }
         else
         {
@@ -696,25 +669,16 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         }
     }
 
-    [RelayCommand]
-    private void Remove(MediaViewModel media)
+    private async Task SafeLoadDetailsAsync(MediaViewModel media)
     {
-        lock (Recent)
+        try
         {
-            Recent.Remove(media);
-            if (_recentContext.PathToMruMappings.Remove(media.Location, out var token))
-            {
-                _recentContext.TokenToMediaMappings.Remove(token);
-                StorageApplicationPermissions.MostRecentlyUsedList.Remove(token);
-            }
+            await media.LoadDetailsAsync(_sourceMetadataService);
         }
-    }
-
-    /// <summary>Empties the Recent list. Files, watch progress and Continue watching are not touched.</summary>
-    [RelayCommand]
-    private void ClearRecent()
-    {
-        _recentContext.Clear();
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Failed to load media details for file type '{FileType}'.", Path.GetExtension(media.Location));
+        }
     }
 
     [RelayCommand]
@@ -722,82 +686,113 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     {
         StorageFolder? folder = await _filesService.PickFolderAsync();
         if (folder == null) return;
-        IReadOnlyList<IStorageItem> items = await _filesService.GetSupportedItems(folder).GetItemsAsync();
-        IStorageFile[] files = items.OfType<IStorageFile>().ToArray();
-        if (files.Length == 0) return;
-        Messenger.Send(new PlayMediaMessage(files));
+        await Messenger.PlayFilesAsync(new IStorageItem[] { folder }, _queueService, _generalSettings.EnqueueAllFilesInFolder);
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void PlaySelected()
+    private async Task PlaySelectedAsync()
     {
-        var items = Selection.GetSelectedItems<MediaViewModel>().ToArray();
+        var selected = Selection.GetSelectedItems<IRecentItem>();
+        Selection.DisableSelectionMode();
+
+        if (selected.Count == 1)
+        {
+            await PlayAsync(selected[0]);
+        }
+        else if (selected.Count > 1)
+        {
+            var items = await ResolveSelectedQueueItemsAsync(selected);
+            if (items.Length > 0)
+            {
+                Messenger.Send(new SetQueueMessage(new QueueSession(0, items), shouldPlay: true));
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task PlaySelectedNextAsync()
+    {
+        var selected = Selection.GetSelectedItems<IRecentItem>();
+        Selection.DisableSelectionMode();
+
+        var items = await ResolveSelectedQueueItemsAsync(selected);
         if (items.Length > 0)
         {
-            Messenger.SendQueueAndPlay(items[0], items, pauseIfExists: false);
+            Messenger.SendPlayNext(items);
         }
-
-        Selection.DisableSelectionMode();
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void PlaySelectedNext()
+    private async Task AddSelectedToQueueAsync()
     {
-        var items = Selection.GetSelectedItems<MediaViewModel>();
-        items.Reverse();
-        Messenger.SendPlayNext(items.ToArray());
+        var selected = Selection.GetSelectedItems<IRecentItem>();
         Selection.DisableSelectionMode();
+
+        var items = await ResolveSelectedQueueItemsAsync(selected);
+        if (items.Length > 0)
+        {
+            Messenger.SendAddToQueue(items);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void AddSelectedToQueue()
+    private async Task RemoveSelectedAsync()
     {
-        var items = Selection.GetSelectedItems<MediaViewModel>().ToArray();
-        Messenger.SendAddToQueue(items);
-        Selection.DisableSelectionMode();
-    }
-
-    [RelayCommand(CanExecute = nameof(HasSelection))]
-    private void RemoveSelected()
-    {
-        var copy = Selection.GetSelectedItems<MediaViewModel>().ToArray();
+        var copy = Selection.GetSelectedItems<IRecentItem>().ToArray();
         foreach (var item in copy)
         {
-            Remove(item);
+            await _recentMediaCoordinator.RemoveAsync(item);
         }
 
         Selection.DisableSelectionMode();
     }
 
-    private async Task<StorageFile?> ConvertMruTokenToStorageFileAsync(string token)
+    private static async Task<QueueItemViewModel[]> ResolveSelectedQueueItemsAsync(IReadOnlyList<IRecentItem> selected)
     {
-        try
+        var resolvedLists = await Task.WhenAll(selected.Select(ResolveQueueItemsAsync));
+        return resolvedLists.SelectMany(list => list).ToArray();
+    }
+
+    private static async Task<IReadOnlyList<QueueItemViewModel>> ResolveQueueItemsAsync(IRecentItem item)
+    {
+        switch (item)
         {
-            return await StorageApplicationPermissions.MostRecentlyUsedList.GetFileAsync(token,
-                AccessCacheOptions.SuppressAccessTimeUpdate);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-        catch (System.IO.FileNotFoundException)
-        {
-            return null;
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Failed to resolve MRU token '{Token}' to a file.", token);
-            return null;
+            case RecentMediaItemViewModel mediaItem:
+                return new[] { new QueueItemViewModel(mediaItem.Media) };
+            case AlbumViewModel album:
+            {
+                QueueOrigin origin = QueueOrigin.ForAlbum(album);
+                return album.OrderedSongs.Select(song => new QueueItemViewModel(song, origin)).ToArray();
+            }
+            case ArtistViewModel artist:
+            {
+                QueueOrigin origin = QueueOrigin.ForArtist(artist);
+                return artist.OrderedSongs.Select(song => new QueueItemViewModel(song, origin)).ToArray();
+            }
+            case PlaylistViewModel playlist:
+            {
+                QueueOrigin origin = QueueOrigin.ForPlaylist(playlist);
+                return playlist.Items.Select(entry => new QueueItemViewModel(entry.Media, origin)).ToArray();
+            }
+            case MediaCollectionViewModel collection:
+            {
+                QueueOrigin origin = QueueOrigin.ForMediaCollection(collection.Name, collection.SourcePath, collection.Token);
+                var playable = await collection.GetPlayableItemsAsync();
+                return playable.Select(media => new QueueItemViewModel(media, origin)).ToArray();
+            }
+            default:
+                return Array.Empty<QueueItemViewModel>();
         }
     }
+
+    private static bool CanPlayItem(IRecentItem? item) => item switch
+    {
+        AlbumViewModel album => album.HasSongs,
+        ArtistViewModel artist => artist.HasSongs,
+        PlaylistViewModel playlist => playlist.HasItems,
+        not null => true,
+        _ => false
+    };
 
     private bool HasSelection() => Selection.SelectedRanges.Count > 0;
 
@@ -807,4 +802,3 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         public static FolderChain Empty { get; } = new(Array.Empty<StorageFolder>(), false);
     }
 }
-
