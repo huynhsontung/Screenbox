@@ -95,7 +95,7 @@ internal static class EmberThemeResources
     /// <summary>
     /// Writes a colour theme over the tokens, and the tokens into WinUI's brushes, for the dark and light themes.
     /// </summary>
-    /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c> first and Ember last.</param>
+    /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c>, with Ember last inside it.</param>
     /// <param name="colourTheme">The colour theme setting.</param>
     /// <param name="isUltraDark">Whether the app theme is Ultra dark, whose black and greys replace the dark theme's.</param>
     public static void Apply(Application application, ColourThemeOption colourTheme, bool isUltraDark)
@@ -144,7 +144,7 @@ internal static class EmberThemeResources
     /// hover colours, and the WinUI brushes mapped from them. Only colours change, never the brush objects, so open
     /// pages follow at once. High Contrast keeps its system colours.
     /// </summary>
-    /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c> first and Ember last.</param>
+    /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c>, with Ember last inside it.</param>
     /// <param name="dark">The palette made for the dark theme.</param>
     /// <param name="light">The palette made for the light theme.</param>
     /// <param name="colourTheme">The colour theme, which shapes the glow.</param>
@@ -406,7 +406,7 @@ internal static class EmberThemeResources
         return owner.ThemeDictionaries.TryGetValue(themeKey, out object? value) ? value as ResourceDictionary : null;
     }
 
-    /// <summary>Finds WinUI's own dictionary. App.xaml merges it first, and Ember repeats some of its brush keys, so the search starts there.</summary>
+    /// <summary>Finds WinUI's own dictionary. App.xaml merges it into the root.</summary>
     private static ResourceDictionary? FindNativeDictionary(ResourceDictionary appResources)
     {
         foreach (ResourceDictionary dictionary in appResources.MergedDictionaries)
@@ -420,10 +420,18 @@ internal static class EmberThemeResources
         return null;
     }
 
-    /// <summary>Finds the merged dictionary holding the tokens. App.xaml merges it last, so the search starts there.</summary>
+    /// <summary>
+    /// Merges one more dictionary into WinUI's, over everything App.xaml put there, so both WinUI's styles and the app's
+    /// read it. Call before any control applies a style.
+    /// </summary>
+    public static void Merge(Application application, ResourceDictionary dictionary) =>
+        FindNativeDictionary(application.Resources)?.MergedDictionaries.Add(dictionary);
+
+    /// <summary>Finds the dictionary holding the tokens. App.xaml merges it last into WinUI's, so the search starts there.</summary>
     private static ResourceDictionary? FindEmberDictionary(ResourceDictionary appResources)
     {
-        var mergedDictionaries = appResources.MergedDictionaries;
+        if (FindNativeDictionary(appResources)?.MergedDictionaries is not { } mergedDictionaries) return null;
+
         for (int i = mergedDictionaries.Count - 1; i >= 0; i--)
         {
             ResourceDictionary dictionary = mergedDictionaries[i];

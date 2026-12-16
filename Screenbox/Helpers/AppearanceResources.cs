@@ -159,7 +159,7 @@ public static class AppearanceResources
             TallControlRadius = ButtonShapes.GetTallControlRadius(settings.ButtonShape);
             if (settings.ColourTheme == ColourThemeOption.Ember && settings.ButtonShape == ButtonShapeOption.Standard) return;
 
-            Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary
+            EmberThemeResources.Merge(Application.Current, new ResourceDictionary
             {
                 ["MediaItemCornerRadius"] = new CornerRadius(ColourThemes.GetTileContainerRadius(TileRadius)),
                 ["ControlCornerRadius"] = new CornerRadius(ButtonShapes.GetControlRadius(settings.ButtonShape)),

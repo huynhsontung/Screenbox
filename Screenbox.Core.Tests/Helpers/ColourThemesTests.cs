@@ -134,7 +134,7 @@ public sealed class ColourThemesTests
 
     [Test]
     [Arguments(ButtonShapeOption.Standard, 4, 4, 4)]
-    [Arguments(ButtonShapeOption.Rounder, 18, 99, 4)]
+    [Arguments(ButtonShapeOption.Rounder, 18, 22, 4)]
     [Arguments(ButtonShapeOption.Square, 0, 0, 0)]
     public async Task ButtonShapes_GiveTheirRadii(ButtonShapeOption shape, double control, double tall, double checkBox)
     {

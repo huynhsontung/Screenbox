@@ -5,8 +5,8 @@ namespace Screenbox.Core.Helpers;
 /// <summary>The corner radii behind the Button shape setting.</summary>
 public static class ButtonShapes
 {
-    /// <summary>The radius for a control taller than 36 px when it has to be a full pill. XAML holds it to half the height.</summary>
-    private const double Pill = 99;
+    /// <summary>Half of the 44 px these controls measure. XAML holds a larger radius to half the height but not across, which draws an oval.</summary>
+    private const double Pill = 22;
 
     /// <summary>
     /// Gets the radius WinUI's own controls take. Rounder is 18, a full pill at the 36 px or less that buttons and fields

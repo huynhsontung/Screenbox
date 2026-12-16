@@ -87,14 +87,16 @@ public sealed class EmberContrastGuardTests
     ];
 
     [Test]
-    public async Task AppResources_MergeWinUIFirstAndEmberLast()
+    public async Task AppResources_MergeEmberLastInsideWinUI()
     {
-        // EmberThemeResources writes the tokens into the first dictionary holding WinUI's brushes. In another order the
-        // app still starts, but its controls lose the theme without any error.
-        XElement merged = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "App.xaml"))
-            .Descendants(PresentationNamespace + "ResourceDictionary.MergedDictionaries").First();
+        // WinUI's styles look through their own dictionary before a neighbour. With Ember beside it the app still starts,
+        // but menus, drop-downs and tooltips lose the theme without any error.
+        XElement winUI = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "App.xaml"))
+            .Descendants().First(element => element.Name.LocalName == "XamlControlsResources");
 
-        await Assert.That(merged.Elements().First().Name.LocalName).IsEqualTo("XamlControlsResources");
+        await Assert.That(winUI.ElementsAfterSelf().Any()).IsFalse();
+
+        XElement merged = winUI.Elements().Single(element => element.Name.LocalName == "XamlControlsResources.MergedDictionaries");
         await Assert.That(merged.Elements().Last().Attribute("Source")?.Value).IsEqualTo("ms-appx:///Styles/Ember.xaml");
     }
 
