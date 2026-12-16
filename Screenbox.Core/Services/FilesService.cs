@@ -40,31 +40,21 @@ public sealed class FilesService : IFilesService
         }
     }
 
-    public async Task<StorageFile?> GetNextFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery)
+    public Task<StorageFile?> GetNextFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) =>
+        GetNeighborAsync(currentFile, neighboringFilesQuery, 1);
+
+    public Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) =>
+        GetNeighborAsync(currentFile, neighboringFilesQuery, -1);
+
+    /// <summary>Steps through the query's supported files in episode order. The query's own order puts 10 after 1.</summary>
+    private static async Task<StorageFile?> GetNeighborAsync(IStorageFile currentFile, StorageFileQueryResult query, int step)
     {
-        // Due to limitations with NeighboringFilesQuery, manually find the next supported file
-        uint startIndex = await neighboringFilesQuery.FindStartIndexAsync(currentFile);
-        if (startIndex == uint.MaxValue) return null;
-        startIndex += 1;
-
-        // The following line return a native vector view.
-        // It does not fetch all the files in the directory at once.
-        // No need for manual paging!
-        IReadOnlyList<StorageFile> files = await neighboringFilesQuery.GetFilesAsync(startIndex, uint.MaxValue);
-        return files.FirstOrDefault(x => x.IsSupported());
-    }
-
-    public async Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery)
-    {
-        // Due to limitations with NeighboringFilesQuery, manually find the previous supported file
-        uint startIndex = await neighboringFilesQuery.FindStartIndexAsync(currentFile);
-        if (startIndex == uint.MaxValue) return null;
-
-        // The following line return a native vector view.
-        // It does not fetch all the files in the directory at once.
-        // No need for manual paging!
-        IReadOnlyList<StorageFile> files = await neighboringFilesQuery.GetFilesAsync(0, startIndex);
-        return files.LastOrDefault(x => x.IsSupported());
+        List<StorageFile> files = (await query.GetFilesAsync())
+            .Where(file => file.IsSupported())
+            .OrderBy(file => file.Name, EpisodeComparer.Instance)
+            .ToList();
+        int index = files.FindIndex(file => file.IsEqual(currentFile));
+        return index < 0 ? null : files.ElementAtOrDefault(index + step);
     }
 
     public StorageItemQueryResult GetSupportedItems(StorageFolder folder)

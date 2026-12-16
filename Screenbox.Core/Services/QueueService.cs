@@ -95,7 +95,7 @@ public sealed class QueueService : IQueueService
 
                 case StorageFolder storageFolder:
                     var subItems = await storageFolder.GetItemsAsync(0, MaxQueueSize);
-                    storageItemQueue.AddRange(subItems);
+                    storageItemQueue.AddRange(subItems.OrderBy(item => item.Name, EpisodeComparer.Instance));
                     break;
             }
         }
@@ -304,7 +304,10 @@ public sealed class QueueService : IQueueService
             return session;
         }
 
-        var neighboringFiles = await neighboringFilesQuery.GetFilesAsync();
+        // In episode order, as the folder page lists them, whatever order the query is in.
+        List<StorageFile> neighboringFiles = (await neighboringFilesQuery.GetFilesAsync())
+            .OrderBy(file => file.Name, EpisodeComparer.Instance)
+            .ToList();
         var result = await TryParseQueueAsync(neighboringFiles, null, expandPlaylists: false, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 

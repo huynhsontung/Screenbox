@@ -1,10 +1,16 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Factories;
+using Screenbox.Core.MediaSources;
+using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
+using Windows.Storage.Search;
 
 namespace Screenbox.Core.Tests.ViewModels;
 
@@ -95,6 +101,65 @@ public sealed class FolderViewPageViewModelTests
         public Task PruneOrphanedArtworkAsync(IReadOnlyList<string> libraryFolderPaths) => throw new NotSupportedException();
         public Task<bool> SetScrapedPosterAsync(string folderPath, string posterUrl, CancellationToken ct) => throw new NotSupportedException();
         public Task<ImageLinkResult> FetchImageFromLinkAsync(string url, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Test]
+    [Arguments("Episode {0}.mkv")]
+    [Arguments("Kestrel Road - S01E{0}.mkv")]
+    [Arguments("Kestrel Road Part {0}.mkv")]
+    public async Task EveryWayToReachTheNextEpisode_FollowsTheOrderThePageShows(string pattern)
+    {
+        using var fixture = new TestDirectoryFixture();
+        string path = Path.Combine(fixture.DirectoryPath, "Kestrel Road");
+        Directory.CreateDirectory(path);
+        string[] expected = [.. new[] { 1, 2, 3, 10, 11, 20 }.Select(n => string.Format(pattern, n))];
+        foreach (string name in expected) await File.WriteAllBytesAsync(Path.Combine(path, name), [0]);
+        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(path);
+        var files = new FilesService(NullLogger<FilesService>.Instance);
+        var media = new MediaViewModelFactory(new MediaSourceFactory(files), new LibraryContext());
+        DispatcherQueueTestHelper.EnsureDispatcherQueue();
+        var vm = new FolderViewPageViewModel(files, null!,
+            new StorageItemViewModelFactory(files, null!, media, NullLogger<StorageItemViewModel>.Instance, null!, null!, null!),
+            null!, null!, null!, null!, null!, null!, NullLogger<FolderViewPageViewModel>.Instance);
+
+        // Nothing pumps the dispatcher queue in a test, so an await that came back to it would never finish.
+        SynchronizationContext.SetSynchronizationContext(null);
+
+        await vm.OnNavigatedTo(new[] { folder });
+        await Assert.That(string.Join("|", vm.Items.Select(i => i.StorageItem.Name))).IsEqualTo(string.Join("|", expected));
+
+        // The queue the page plays from.
+        string[]? queued = null;
+        var recipient = new object();
+        WeakReferenceMessenger.Default.Register<SetQueueMessage>(recipient, (_, m) =>
+        {
+            string[] locations = [.. m.Value.Items.Select(i => i.Media.Location)];
+            if (locations.Length > 0 && locations[0].StartsWith(path, StringComparison.OrdinalIgnoreCase)) queued = locations;
+        });
+        vm.PlayCommand.Execute(vm.Items[0]);
+        WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        await Assert.That(string.Join("|", queued!.Select(Path.GetFileName))).IsEqualTo(string.Join("|", expected));
+
+        // The queue, and then the single file steps, for a file opened from File Explorer.
+        StorageFile first = await folder.GetFileAsync(expected[0]);
+        StorageFileQueryResult query = (await files.GetNeighboringFilesQueryAsync(first))!;
+        var queues = new QueueService(media, files);
+        QueueSession session = await queues.ParseQueueAsync(first);
+        session.NeighboringFilesQuery = query;
+        session = await queues.AddNeighboringFilesAsync(session);
+        await Assert.That(string.Join("|", session.Items.Select(i => Path.GetFileName(i.Media.Location)))).IsEqualTo(string.Join("|", expected));
+        await Assert.That(session.CurrentIndex).IsEqualTo(0);
+
+        for (int i = 0; i < expected.Length; i++)
+        {
+            StorageFile current = await folder.GetFileAsync(expected[i]);
+            await Assert.That((await files.GetNextFileAsync(current, query))?.Name).IsEqualTo(expected.ElementAtOrDefault(i + 1));
+            await Assert.That((await files.GetPreviousFileAsync(current, query))?.Name).IsEqualTo(i == 0 ? null : expected[i - 1]);
+        }
+
+        // A whole folder, opened or dropped.
+        QueueSession? dropped = await queues.TryParseQueueAsync([folder]);
+        await Assert.That(string.Join("|", dropped!.Items.Select(i => Path.GetFileName(i.Media.Location)))).IsEqualTo(string.Join("|", expected));
     }
 
     [Test]

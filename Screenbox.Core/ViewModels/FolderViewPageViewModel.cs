@@ -640,8 +640,8 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 folders.Add(item);
         }
 
-        // Sort files using EpisodeComparer
-        files.Sort((a, b) => EpisodeComparer.Instance.Compare(a.Name, b.Name));
+        // By file name: the item's own Name is made for display, and EpisodeComparer cannot read it.
+        files.Sort((a, b) => EpisodeComparer.Instance.Compare(a.StorageItem.Name, b.StorageItem.Name));
 
         // Rebuild: folders first, then sorted files
         List<StorageItemViewModel> ordered = [..folders, ..files];
