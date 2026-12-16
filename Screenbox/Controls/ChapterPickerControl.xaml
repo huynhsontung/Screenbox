@@ -15,7 +15,12 @@
     d:DesignWidth="400"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <converters:ChapterTitleConverter x:Key="ChapterTitleConverter" Chapters="{x:Bind ChaptersSource, Mode=OneWay}" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Styles/OverlayListItem.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <converters:ChapterTitleConverter x:Key="ChapterTitleConverter" Chapters="{x:Bind ChaptersSource, Mode=OneWay}" />
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid Width="224">

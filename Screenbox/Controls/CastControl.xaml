@@ -15,6 +15,9 @@
     mc:Ignorable="d">
     <UserControl.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Styles/OverlayListItem.xaml" />
+            </ResourceDictionary.MergedDictionaries>
             <converters:RendererGlyphConverter x:Key="RendererGlyphConverter" />
         </ResourceDictionary>
     </UserControl.Resources>
