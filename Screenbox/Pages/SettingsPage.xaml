@@ -278,11 +278,11 @@
                                     XYFocusKeyboardNavigation="Enabled">
                                     <RadioButton
                                         x:Name="EmberAccentButton"
+                                        MinWidth="176"
                                         AutomationProperties.Name="{x:Bind strings:Resources.AccentColourEmber}"
                                         Checked="EmberAccentButton_Checked"
                                         GroupName="AccentColour"
                                         IsChecked="{x:Bind IsOption(ViewModel.AccentMode, 0), Mode=OneWay}"
-                                        MinWidth="176"
                                         Style="{StaticResource AccentSwatchRadioButtonStyle}">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Ellipse
@@ -299,11 +299,11 @@
                                     </RadioButton>
                                     <RadioButton
                                         x:Name="WindowsAccentButton"
+                                        MinWidth="176"
                                         AutomationProperties.Name="{x:Bind strings:Resources.AccentColourWindows}"
                                         Checked="WindowsAccentButton_Checked"
                                         GroupName="AccentColour"
                                         IsChecked="{x:Bind IsOption(ViewModel.AccentMode, 1), Mode=OneWay}"
-                                        MinWidth="176"
                                         Style="{StaticResource AccentSwatchRadioButtonStyle}">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Ellipse
@@ -321,12 +321,12 @@
                                     <!--  Opens the colour picker on every press, so a custom colour can be changed again.  -->
                                     <RadioButton
                                         x:Name="CustomAccentButton"
+                                        MinWidth="176"
                                         AutomationProperties.Name="{x:Bind strings:Resources.Custom}"
                                         Checked="CustomAccentButton_Checked"
                                         Click="CustomAccentButton_Click"
                                         GroupName="AccentColour"
                                         IsChecked="{x:Bind IsOption(ViewModel.AccentMode, 2), Mode=OneWay}"
-                                        MinWidth="176"
                                         Style="{StaticResource AccentSwatchRadioButtonStyle}">
                                         <FlyoutBase.AttachedFlyout>
                                             <Flyout Placement="Bottom">
@@ -504,7 +504,7 @@
                     Header="{x:Bind strings:Resources.SettingsSearchRemovableStorageHeader}"
                     HeaderIcon="{ui:FontIcon Glyph=&#xE88E;}"
                     ItemTemplate="{StaticResource RemovableStorageFolderTemplate}"
-                    ItemsSource="{x:Bind ViewModel.RemovableStorageFolders}"
+                    ItemsSource="{x:Bind ViewModel.RemovableStorageFolders, Mode=OneWay}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsXbox}">
                     <interactivity:Interaction.Behaviors>
                         <behaviors:SettingsExpanderXYNavigationBehavior />
@@ -520,7 +520,7 @@
                     Description="{x:Bind strings:Resources.LocationSpecified(ViewModel.MusicLocations.Count), Mode=OneWay, FallbackValue={x:Null}}"
                     Header="{x:Bind strings:Resources.SettingsMusicLibraryLocationsHeader}"
                     ItemTemplate="{StaticResource MusicLibraryLocationTemplate}"
-                    ItemsSource="{x:Bind ViewModel.MusicLocations}"
+                    ItemsSource="{x:Bind ViewModel.MusicLocations, Mode=OneWay}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <ctc:SettingsExpander.HeaderIcon>
                         <FontIcon
@@ -553,7 +553,7 @@
                     Description="{x:Bind strings:Resources.LocationSpecified(ViewModel.VideoLocations.Count), Mode=OneWay, FallbackValue={x:Null}}"
                     Header="{x:Bind strings:Resources.SettingsVideoLibraryLocationsHeader}"
                     ItemTemplate="{StaticResource VideosLibraryLocationTemplate}"
-                    ItemsSource="{x:Bind ViewModel.VideoLocations}"
+                    ItemsSource="{x:Bind ViewModel.VideoLocations, Mode=OneWay}"
                     Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                     <ctc:SettingsExpander.HeaderIcon>
                         <FontIcon
@@ -667,7 +667,10 @@
                             <ctc:SettingsCard.Description>
                                 <TextBlock Text="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}" />
                             </ctc:SettingsCard.Description>
-                            <StackPanel MinWidth="160" Orientation="Vertical" Spacing="4">
+                            <StackPanel
+                                MinWidth="160"
+                                Orientation="Vertical"
+                                Spacing="4">
                                 <Button
                                     x:Name="ScanLibraryNowButton"
                                     MinWidth="{StaticResource SettingsCardButtonMinWidth}"
@@ -677,8 +680,8 @@
                                     Content="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}" />
                                 <muxc:ProgressBar
                                     Maximum="100"
-                                    Value="{x:Bind ViewModel.MetadataScanProgress, Mode=OneWay}"
-                                    Visibility="{x:Bind ViewModel.IsScanningLibraryMetadata, Mode=OneWay}" />
+                                    Visibility="{x:Bind ViewModel.IsScanningLibraryMetadata, Mode=OneWay}"
+                                    Value="{x:Bind ViewModel.MetadataScanProgress, Mode=OneWay}" />
                             </StackPanel>
                         </ctc:SettingsCard>
                     </ctc:SettingsExpander.Items>
@@ -1217,8 +1220,8 @@
                                 <HyperlinkButton Content="{x:Bind strings:Resources.HyperlinkSourceCode}" NavigateUri="https://github.com/KayTwoOne/ScreenboxEnhanced" />
                                 <HyperlinkButton Content="{x:Bind strings:Resources.HyperlinkOriginalProject}" NavigateUri="https://github.com/huynhsontung/Screenbox" />
                                 <TextBlock
-                                    Margin="12,8,0,4"
                                     MaxWidth="560"
+                                    Margin="12,8,0,4"
                                     HorizontalAlignment="Left"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Style="{StaticResource CaptionTextBlockStyle}"

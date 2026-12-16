@@ -93,13 +93,19 @@ public sealed partial class PropertyViewModel : ObservableObject
             }
         }
 
-        UpdateProperties(media);
+        StorageFile? resolvedFile = media.Source is IFileMediaSource fileSource
+            ? await _filesService.ResolveFileAsync(fileSource)
+            : null;
+
+        UpdateProperties(media, resolvedFile);
     }
 
     /// <summary>
     /// Populates the property collections with metadata keys and values from the given <paramref name="media"/> item.
     /// </summary>
-    public void UpdateProperties(MediaViewModel media)
+    public void UpdateProperties(MediaViewModel media) => UpdateProperties(media, resolvedFile: null);
+
+    private void UpdateProperties(MediaViewModel media, StorageFile? resolvedFile)
     {
         List<MediaMetadata> mediaEntries = new();
         List<MediaMetadata> videoEntries = new();
@@ -146,7 +152,7 @@ public sealed partial class PropertyViewModel : ObservableObject
         switch (media.Source)
         {
             case IFileMediaSource fileSource:
-                _mediaFile = fileSource.StorageFile;
+                _mediaFile = resolvedFile ?? (fileSource.TryGetStorageFile(out StorageFile? cachedFile) ? cachedFile : null);
                 _mediaFilePath = fileSource.Path;
                 _mediaUri = null;
                 CanNavigateToFile = true;

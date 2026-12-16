@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Core.Helpers;
@@ -92,12 +93,19 @@ public sealed partial class VolumeControl : UserControl
     private void UpdateIndicatorBoostWidth()
     {
         int maxVolume = ViewModel.MaxVolume;
-        if (maxVolume < 100)
+        double targetWidth = maxVolume < 100
+            ? 0
+            : Math.Floor(VolumeSlider.ActualWidth * (maxVolume - 100) / maxVolume);
+        if (double.IsNaN(targetWidth) || targetWidth < 0)
         {
-            BoostIndicator.Width = 0;
             return;
         }
 
-        BoostIndicator.Width = VolumeSlider.ActualWidth * (maxVolume - 100) / maxVolume;
+        if (!double.IsNaN(BoostIndicator.Width) && Math.Abs(BoostIndicator.Width - targetWidth) < 0.5)
+        {
+            return;
+        }
+
+        BoostIndicator.Width = targetWidth;
     }
 }

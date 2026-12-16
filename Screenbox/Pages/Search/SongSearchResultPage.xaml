@@ -66,8 +66,7 @@
             x:Name="SongListView"
             Grid.Row="1"
             Margin="{StaticResource TopLargeMargin}"
-            Padding="{StaticResource ContentPagePadding}"
-            ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
             IsItemClickEnabled="True"
             ItemsSource="{x:Bind ViewModel.SearchResult.Songs, FallbackValue={x:Null}}"
@@ -102,7 +101,7 @@
                         <Setter Target="HeaderText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="HeaderText.FontSize" Value="{StaticResource TitleMediumTextBlockMinimalFontSize}" />
                         <Setter Target="HeaderText.LineHeight" Value="{StaticResource TitleMediumTextBlockMinimalLineHeight}" />
-                        <Setter Target="SongListView.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="SongListView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

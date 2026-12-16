@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -48,7 +47,7 @@ public sealed partial class SeekBarViewModel :
 
     [ObservableProperty] public partial ChapterCue? CurrentChapterCue { get; set; }
 
-    public ObservableCollection<ChapterCue> Chapters { get; }
+    [ObservableProperty] public partial IReadOnlyList<ChapterCue> Chapters { get; set; } = [];
 
     private TimeSpan NaturalDuration => TimeSpan.FromMilliseconds(Length);
 
@@ -95,7 +94,6 @@ public sealed partial class SeekBarViewModel :
         _originalPositionTimer.IsRepeating = false;
         ShouldShowPreview = true;
         ShouldHandleKeyDown = true;
-        Chapters = new ObservableCollection<ChapterCue>();
 
         if (MediaPlayer != null)
         {
@@ -393,7 +391,7 @@ public sealed partial class SeekBarViewModel :
                 IsSeekable = false;
                 Time = 0;
                 CurrentChapterCue = null;
-                Chapters.Clear();
+                Chapters = [];
             });
         }
         else
@@ -402,7 +400,7 @@ public sealed partial class SeekBarViewModel :
             {
                 Time = 0;
                 CurrentChapterCue = null;
-                Chapters.Clear();
+                Chapters = [];
             });
         }
     }
@@ -471,13 +469,7 @@ public sealed partial class SeekBarViewModel :
 
     private void UpdateChapters(IReadOnlyList<ChapterCue>? chapterList)
     {
-        Chapters.Clear();
-        if (chapterList == null) return;
-
-        foreach (ChapterCue chapterCue in chapterList)
-        {
-            Chapters.Add(chapterCue);
-        }
+        Chapters = chapterList is { Count: > 0 } ? new List<ChapterCue>(chapterList) : [];
     }
 
     /// <remarks>

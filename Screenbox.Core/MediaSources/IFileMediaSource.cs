@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Windows.Storage;
 
 namespace Screenbox.Core.MediaSources;
@@ -24,12 +25,21 @@ public interface IFileMediaSource : IMediaSource
     string? Token { get; set; }
 
     /// <summary>
-    /// Gets the cached <see cref="Windows.Storage.StorageFile"/> if already resolved or provided upfront; otherwise <see langword="null"/>.
+    /// Attempts to retrieve the cached <see cref="Windows.Storage.StorageFile"/> without triggering I/O.
+    /// For re-resolvable library files, the cached reference may be weakly held and reclaimed by GC at any time;
+    /// callers must use the returned <paramref name="file"/> local rather than calling this method repeatedly.
     /// </summary>
-    StorageFile? StorageFile { get; }
+    bool TryGetStorageFile([NotNullWhen(true)] out StorageFile? file);
 
     /// <summary>
     /// Updates the cached <see cref="Windows.Storage.StorageFile"/> instance.
     /// </summary>
     void UpdateStorageFile(StorageFile file);
+
+    /// <summary>
+    /// Releases any strong reference to the cached <see cref="Windows.Storage.StorageFile"/>
+    /// when the file can be re-resolved from its <see cref="Path"/>, allowing the WinRT proxy
+    /// to be garbage-collected while keeping a weak reference for short-term reuse.
+    /// </summary>
+    void ReleaseStorageFile();
 }

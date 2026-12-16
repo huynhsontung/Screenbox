@@ -10,13 +10,13 @@ public sealed partial class ChapterTitleConverter : DependencyObject, IValueConv
 {
     public static readonly DependencyProperty ChaptersProperty = DependencyProperty.Register(
         nameof(Chapters),
-        typeof(IList<ChapterCue>),
+        typeof(IReadOnlyList<ChapterCue>),
         typeof(ChapterTitleConverter),
         new PropertyMetadata(null));
 
-    public IList<ChapterCue>? Chapters
+    public IReadOnlyList<ChapterCue>? Chapters
     {
-        get => (IList<ChapterCue>?)GetValue(ChaptersProperty);
+        get => (IReadOnlyList<ChapterCue>?)GetValue(ChaptersProperty);
         set => SetValue(ChaptersProperty, value);
     }
 
@@ -29,12 +29,23 @@ public sealed partial class ChapterTitleConverter : DependencyObject, IValueConv
     /// The chapter title with leading whitespace removed if available; otherwise,
     /// a fallback title derived from the chapter index.
     /// </returns>
-    public static string GetChapterTitle(ChapterCue? chapterCue, IList<ChapterCue>? chapters)
+    public static string GetChapterTitle(ChapterCue? chapterCue, IReadOnlyList<ChapterCue>? chapters)
     {
         if (chapterCue is null) return string.Empty;
-        return !string.IsNullOrWhiteSpace(chapterCue.Title) || chapters is null
-            ? chapterCue.Title.TrimStart()
-            : Strings.Resources.ChapterName(chapters.IndexOf(chapterCue) + 1);
+        if (!string.IsNullOrWhiteSpace(chapterCue.Title) || chapters is null)
+            return chapterCue.Title.TrimStart();
+
+        int index = -1;
+        for (int i = 0; i < chapters.Count; i++)
+        {
+            if (EqualityComparer<ChapterCue>.Default.Equals(chapters[i], chapterCue))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        return Strings.Resources.ChapterName(index + 1);
     }
 
     [DynamicWindowsRuntimeCast(typeof(ChapterCue))]

@@ -12,8 +12,17 @@
     xmlns:templates="using:Screenbox.Templates">
 
     <Application.Resources>
-        <muxc:XamlControlsResources>
-            <muxc:XamlControlsResources.MergedDictionaries>
+        <!--
+            Use ResourceDictionary as root instead of muxc:XamlControlsResources so top-level WinUI 2 keys
+            (loaded via Source(uri) in XamlControlsResources, e.g., ScrollViewerScrollBarMargin and implicit
+            ScrollBar/Slider styles) can be overridden; a dictionary's direct keys beat its MergedDictionaries.
+            See: https://learn.microsoft.com/en-us/windows/apps/design/style/xaml-resource-dictionary#merged-resource-dictionaries
+            See: https://github.com/microsoft/microsoft-ui-xaml/blob/v2.8.7/dev/dll/XamlControlsResources.cpp
+            See: https://github.com/microsoft/microsoft-ui-xaml/issues/5209
+        -->
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <muxc:XamlControlsResources />
                 <ResourceDictionary>
                     <!--  Brushes  -->
                     <ResourceDictionary.ThemeDictionaries>
@@ -75,8 +84,9 @@
                     <!--  Content margins  -->
                     <Thickness x:Key="ContentPagePadding">56,0</Thickness>
                     <Thickness x:Key="ContentPageMinimalPadding">16,0</Thickness>
-                    <Thickness x:Key="GridViewContentPagePadding">52,0</Thickness>
-                    <Thickness x:Key="GridViewContentPageMinimalPadding">14,0</Thickness>
+
+                    <Thickness x:Key="MediaContentPagePadding">52,0,52,0</Thickness>
+                    <Thickness x:Key="MediaContentPageMinimalPadding">12,0,12,0</Thickness>
 
                     <Thickness x:Key="TopMediumMargin">0,12,0,0</Thickness>
                     <Thickness x:Key="TopLargeMargin">0,16,0,0</Thickness>
@@ -86,9 +96,9 @@
                     <!--  Lifts a header button off the bottom of the line box, to sit level with a page title's baseline.  -->
                     <Thickness x:Key="PageHeaderButtonMargin">0,0,0,10</Thickness>
 
-                    <Thickness x:Key="ContentPageScrollBarMargin">0,0,0,100</Thickness>
-                    <Thickness x:Key="ContentPageBottomMargin">0,0,0,106</Thickness>
-                    <x:Double x:Key="ContentPageBottomPaddingHeight">106</x:Double>
+                    <Thickness x:Key="ContentPageScrollBarMargin">0,0,0,142</Thickness>
+                    <Thickness x:Key="ContentPageBottomMargin">0,0,0,148</Thickness>
+                    <x:Double x:Key="ContentPageBottomPaddingHeight">148</x:Double>
 
                     <CornerRadius x:Key="CircularCornerRadius">99</CornerRadius>
 
@@ -182,8 +192,19 @@
                 <!--  Keep this last: merged dictionaries are searched last first, and Ember replaces control keys from the entries above.  -->
                 <ResourceDictionary Source="ms-appx:///Styles/Ember.xaml" />
 
-            </muxc:XamlControlsResources.MergedDictionaries>
-        </muxc:XamlControlsResources>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--  Workarounds for WinUI 2.8.7 / UWP fractional-DPI LayoutCycleException (microsoft-ui-xaml#6218, #7768, #6003)  -->
+            <Thickness x:Key="ScrollViewerScrollBarMargin">0</Thickness>
+
+            <Style BasedOn="{StaticResource DefaultScrollBarStyle}" TargetType="ScrollBar">
+                <Setter Property="UseLayoutRounding" Value="False" />
+            </Style>
+
+            <Style BasedOn="{StaticResource DefaultSliderStyle}" TargetType="Slider">
+                <Setter Property="UseLayoutRounding" Value="False" />
+            </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
 

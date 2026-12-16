@@ -87,8 +87,8 @@
             ExpandedModeThresholdWidth="1058"
             IsPaneOpen="{x:Bind ViewModel.IsPaneOpen, Mode=TwoWay}"
             IsSettingsVisible="False"
-            ItemInvoked="NavView_ItemInvoked"
             IsTitleBarAutoPaddingEnabled="False"
+            ItemInvoked="NavView_OnItemInvoked"
             OpenPaneLength="264"
             PaneClosing="NavView_OnPaneClosing"
             PaneOpening="NavView_OnPaneOpening"
@@ -486,14 +486,13 @@
                 </VisualStateGroup.Transitions>
             </VisualStateGroup>
 
-            <VisualStateGroup x:Name="ContentFrameMarginStates">
+            <VisualStateGroup x:Name="NotificationViewMarginStates">
                 <VisualState x:Name="HiddenMargin" />
                 <VisualState x:Name="NormalMargin">
                     <VisualState.StateTriggers>
                         <StateTrigger IsActive="{x:Bind ViewModel.ShouldUseMargin, Mode=OneWay}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="ContentFrame.Margin" Value="0,48,0,42" />
                         <Setter Target="NotificationView.Margin" Value="10,0,10,148" />
                     </VisualState.Setters>
                 </VisualState>

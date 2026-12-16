@@ -33,7 +33,9 @@ public class M3uPlaylistMediaSource : FileMediaSource, IExpandableMediaSource
         string content;
         try
         {
-            StorageFile? storageFile = StorageFile ?? await _filesService.ResolveFileAsync(this);
+            StorageFile? storageFile = TryGetStorageFile(out StorageFile? cachedFile)
+                ? cachedFile
+                : await _filesService.ResolveFileAsync(this);
             var isM3u8 = (!string.IsNullOrEmpty(Path) && Path.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)) ||
                          (storageFile != null && storageFile.FileType.Equals(".m3u8", StringComparison.OrdinalIgnoreCase));
             var encoding = isM3u8 ? System.Text.Encoding.UTF8 : System.Text.Encoding.Default;

@@ -44,9 +44,9 @@
             PlaceholderText="{x:Bind strings:Resources.EditFolderTitlePlaceholder}" />
         <Button
             x:Name="ChooseImageButton"
+            HorizontalAlignment="Stretch"
             Click="ChooseImageButton_OnClick"
-            Content="{x:Bind strings:Resources.ChooseImage}"
-            HorizontalAlignment="Stretch" />
+            Content="{x:Bind strings:Resources.ChooseImage}" />
         <StackPanel Spacing="4">
             <TextBox
                 x:Name="ImageLinkTextBox"
@@ -83,9 +83,9 @@
         </StackPanel>
         <Button
             x:Name="RemoveImageButton"
+            HorizontalAlignment="Stretch"
             Click="RemoveImageButton_OnClick"
             Content="{x:Bind strings:Resources.RemoveCustomImage}"
-            HorizontalAlignment="Stretch"
             Visibility="Collapsed" />
         <TextBlock
             x:Name="RemoveImageNote"
@@ -102,8 +102,8 @@
                 Visibility="Collapsed" />
             <TextBlock
                 x:Name="PreviewSourceNote"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Visibility="Collapsed" />
         </StackPanel>

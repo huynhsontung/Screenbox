@@ -76,7 +76,7 @@
                 <GridView
                     x:Name="ArtistGridView"
                     Margin="{StaticResource TopLargeMargin}"
-                    Padding="{StaticResource GridViewContentPagePadding}"
+                    Padding="{StaticResource MediaContentPagePadding}"
                     ui:ListViewExtensions.Command="{x:Bind Common.OpenArtistCommand}"
                     ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                     ContainerContentChanging="ArtistGridView_OnContainerContentChanging"
@@ -140,7 +140,7 @@
                     <VisualState.Setters>
                         <Setter Target="ShufflePlayButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                         <!--<Setter Target="SortByButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />-->
-                        <Setter Target="ArtistGridView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="ArtistGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="GroupOverview.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>

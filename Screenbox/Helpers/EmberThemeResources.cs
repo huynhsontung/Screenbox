@@ -29,6 +29,7 @@ internal static class EmberThemeResources
     private const string HighContrastThemeKey = "HighContrast";
     private const string TextFontKey = "ContentControlThemeFontFamily";
     private const string EmberMarkerKey = "EmberPageBrush";
+    private const string NativeMarkerKey = "AccentFillColorDefaultBrush";
     private const double BodyLineHeight = 20;
     private const double CaptionLineHeight = 16;
 
@@ -80,7 +81,7 @@ internal static class EmberThemeResources
     /// <summary>
     /// Writes the token colours into WinUI's brushes for the dark and light themes.
     /// </summary>
-    /// <param name="application">The application, whose resources are WinUI's <c>XamlControlsResources</c>.</param>
+    /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c> first and Ember last.</param>
     /// <param name="isUltraDark">Whether the app theme is Ultra dark, whose colours replace the dark theme's.</param>
     public static void Apply(Application application, bool isUltraDark)
     {
@@ -91,7 +92,7 @@ internal static class EmberThemeResources
         try
         {
             ResourceDictionary appResources = application.Resources;
-            if (FindEmberDictionary(appResources) is { } ember)
+            if (FindEmberDictionary(appResources) is { } ember && FindNativeDictionary(appResources) is { } native)
             {
                 // Before the dark tokens are copied into WinUI's brushes, which only take colours at start-up.
                 if (isUltraDark && GetThemeDictionary(ember, DarkThemeKey) is { } dark)
@@ -99,9 +100,9 @@ internal static class EmberThemeResources
                     ApplyUltraDark(dark);
                 }
 
-                ApplyToTheme(appResources, ember, DarkThemeKey);
-                ApplyToTheme(appResources, ember, LightThemeKey);
-                ApplyToTextStyles(appResources, ember);
+                ApplyToTheme(native, ember, DarkThemeKey);
+                ApplyToTheme(native, ember, LightThemeKey);
+                ApplyToTextStyles(native, ember);
             }
         }
         catch (Exception e)
@@ -117,7 +118,7 @@ internal static class EmberThemeResources
     /// hover colours, and the WinUI brushes mapped from them. Only colours change, never the brush objects, so open
     /// pages follow at once. High Contrast keeps its system colours.
     /// </summary>
-    /// <param name="application">The application, whose resources are WinUI's <c>XamlControlsResources</c>.</param>
+    /// <param name="application">The application, whose resources merge WinUI's <c>XamlControlsResources</c> first and Ember last.</param>
     /// <param name="dark">The palette made for the dark theme.</param>
     /// <param name="light">The palette made for the light theme.</param>
     public static void ApplyAccent(Application application, AccentPalette dark, AccentPalette light)
@@ -142,8 +143,9 @@ internal static class EmberThemeResources
         }
 
         // WinUI's brushes come last, so one that refuses a change cannot stop Ember's own tokens in the other theme.
-        ApplyToTheme(appResources, ember, DarkThemeKey);
-        ApplyToTheme(appResources, ember, LightThemeKey);
+        if (FindNativeDictionary(appResources) is not { } native) return;
+        ApplyToTheme(native, ember, DarkThemeKey);
+        ApplyToTheme(native, ember, LightThemeKey);
     }
 
     /// <summary>
@@ -245,19 +247,19 @@ internal static class EmberThemeResources
     /// <remarks>
     /// Overriding <c>ContentControlThemeFontFamily</c> only reaches controls. WinUI's <c>BaseTextBlockStyle</c>, which
     /// <c>BodyTextBlockStyle</c>, <c>CaptionTextBlockStyle</c> and the rest derive from, names
-    /// <c>XamlAutoFontFamily</c> outright, and its key cannot be replaced from a merged dictionary because
-    /// <c>XamlControlsResources</c> finds its own keys first. So its setter is rewritten before the style is sealed.
+    /// <c>XamlAutoFontFamily</c> outright, and those derived styles keep WinUI's own base style whatever replaces its key.
+    /// So its setter is rewritten before the style is sealed.
     /// A sealed setter cannot change, so this one follows High Contrast at launch rather than while running.
     /// </remarks>
     [DynamicWindowsRuntimeCast(typeof(FontFamily))]
     [DynamicWindowsRuntimeCast(typeof(Style))]
     [DynamicWindowsRuntimeCast(typeof(Setter))]
-    private static void ApplyToTextStyles(ResourceDictionary appResources, ResourceDictionary ember)
+    private static void ApplyToTextStyles(ResourceDictionary native, ResourceDictionary ember)
     {
         string themeKey = new AccessibilitySettings().HighContrast ? HighContrastThemeKey : DarkThemeKey;
         if (GetThemeDictionary(ember, themeKey) is { } theme &&
             theme.TryGetValue(TextFontKey, out object? fontValue) && fontValue is FontFamily textFont &&
-            appResources.TryGetValue("BaseTextBlockStyle", out object? baseValue) && baseValue is Style { IsSealed: false } baseStyle)
+            native.TryGetValue("BaseTextBlockStyle", out object? baseValue) && baseValue is Style { IsSealed: false } baseStyle)
         {
             foreach (SetterBase setterBase in baseStyle.Setters)
             {
@@ -269,24 +271,24 @@ internal static class EmberThemeResources
             }
         }
 
-        AddLineHeight(appResources, "BodyTextBlockStyle", BodyLineHeight);
-        AddLineHeight(appResources, "BodyStrongTextBlockStyle", BodyLineHeight);
-        AddLineHeight(appResources, "CaptionTextBlockStyle", CaptionLineHeight);
+        AddLineHeight(native, "BodyTextBlockStyle", BodyLineHeight);
+        AddLineHeight(native, "BodyStrongTextBlockStyle", BodyLineHeight);
+        AddLineHeight(native, "CaptionTextBlockStyle", CaptionLineHeight);
     }
 
     [DynamicWindowsRuntimeCast(typeof(Style))]
-    private static void AddLineHeight(ResourceDictionary appResources, string styleKey, double lineHeight)
+    private static void AddLineHeight(ResourceDictionary native, string styleKey, double lineHeight)
     {
-        if (appResources.TryGetValue(styleKey, out object? value) && value is Style { IsSealed: false } style)
+        if (native.TryGetValue(styleKey, out object? value) && value is Style { IsSealed: false } style)
         {
             style.Setters.Add(new Setter(TextBlock.LineHeightProperty, lineHeight));
         }
     }
 
     [DynamicWindowsRuntimeCast(typeof(SolidColorBrush))]
-    private static void ApplyToTheme(ResourceDictionary appResources, ResourceDictionary ember, string themeKey)
+    private static void ApplyToTheme(ResourceDictionary native, ResourceDictionary ember, string themeKey)
     {
-        if (GetThemeDictionary(appResources, themeKey) is not { } nativeTheme ||
+        if (GetThemeDictionary(native, themeKey) is not { } nativeTheme ||
             GetThemeDictionary(ember, themeKey) is not { } emberTheme)
         {
             return;
@@ -323,6 +325,20 @@ internal static class EmberThemeResources
     private static ResourceDictionary? GetThemeDictionary(ResourceDictionary owner, string themeKey)
     {
         return owner.ThemeDictionaries.TryGetValue(themeKey, out object? value) ? value as ResourceDictionary : null;
+    }
+
+    /// <summary>Finds WinUI's own dictionary. App.xaml merges it first, and Ember repeats some of its brush keys, so the search starts there.</summary>
+    private static ResourceDictionary? FindNativeDictionary(ResourceDictionary appResources)
+    {
+        foreach (ResourceDictionary dictionary in appResources.MergedDictionaries)
+        {
+            if (GetThemeDictionary(dictionary, DarkThemeKey)?.ContainsKey(NativeMarkerKey) is true)
+            {
+                return dictionary;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Finds the merged dictionary holding the tokens. App.xaml merges it last, so the search starts there.</summary>

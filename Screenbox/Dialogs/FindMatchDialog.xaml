@@ -43,7 +43,10 @@
     <StackPanel Width="440" Spacing="12">
         <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap">
             <Run Text="{x:Bind strings:Resources.FindMatchForFolder}" />
-            <Run FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Text="{x:Bind FolderName}" />
+            <Run
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                Text="{x:Bind FolderName}" />
         </TextBlock>
 
         <!--  Online metadata is off: nothing to search with.  -->
@@ -93,8 +96,8 @@
             </Grid>
             <TextBlock
                 Margin="0,-4,0,0"
-                Style="{StaticResource CaptionTextBlockStyle}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind SourcesText}"
                 TextWrapping="Wrap" />
 
@@ -150,8 +153,8 @@
                                             TextTrimming="CharacterEllipsis"
                                             ToolTipService.ToolTip="{x:Bind Match.Title}" />
                                         <TextBlock
-                                            Style="{StaticResource CaptionTextBlockStyle}"
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
                                             Text="{x:Bind dialogs:FindMatchDialog.Details(Match, Provider)}"
                                             TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
@@ -173,8 +176,8 @@
             </ScrollViewer>
 
             <TextBlock
-                Style="{StaticResource CaptionTextBlockStyle}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Text="{x:Bind strings:Resources.FindMatchKept}"
                 TextWrapping="Wrap" />
         </StackPanel>

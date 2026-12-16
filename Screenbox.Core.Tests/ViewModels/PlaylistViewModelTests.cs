@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
@@ -14,6 +15,7 @@ using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 using Windows.System;
+using Windows.UI.Xaml.Media.Imaging;
 
 namespace Screenbox.Core.Tests.ViewModels;
 
@@ -306,6 +308,71 @@ public class PlaylistViewModelTests
             await RunOnDispatcherAsync(controller.DispatcherQueue, () => playlist.Items.RemoveAt(31));
             await nextBuild.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await Assert.That(thumbnails.BuildCallCount).IsEqualTo(2);
+        }
+        finally
+        {
+            await controller.ShutdownQueueAsync();
+        }
+    }
+
+    [Test]
+    public async Task BulkAddAndInsert_BeyondScanWindowWithExistingThumbnail_DoesNotRebuildCover()
+    {
+        TaskCompletionSource? nextBuild = null;
+        var thumbnails = new FakePlaylistThumbnailService
+        {
+            OnBuild = (_, _, _) =>
+            {
+                nextBuild?.TrySetResult();
+                return Task.FromResult<byte[]?>(null);
+            }
+        };
+
+        var dto = new PlaylistRecordDto
+        {
+            Id = Guid.NewGuid().ToString(),
+            DisplayName = "Large Playlist",
+            LastUpdated = DateTimeOffset.UtcNow,
+            Items = Enumerable.Range(0, 35)
+                .Select(i => new RawMediaRecordDto
+                {
+                    Path = $"https://example.com/song{i}.mp3",
+                    Title = $"Song {i}"
+                })
+                .ToList()
+        };
+
+        var mediaFactory = new MediaViewModelFactory(
+            new MediaSourceFactory(new FilesService(NullLogger<FilesService>.Instance)),
+            new LibraryContext());
+        DispatcherQueueController controller = DispatcherQueueController.CreateOnDedicatedThread();
+        try
+        {
+            PlaylistViewModel playlist = null!;
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                playlist = new PlaylistViewModel(
+                    null!,
+                    thumbnails,
+                    mediaFactory,
+                    NullLogger<PlaylistViewModel>.Instance,
+                    new WeakReferenceMessenger());
+                playlist.Load(dto);
+                playlist.Thumbnail = Unsafe.As<BitmapImage>(RuntimeHelpers.GetUninitializedObject(typeof(BitmapImage)));
+                _ = playlist.AddItemsAsync(new[] { CreateDummyMedia("extra1"), CreateDummyMedia("extra2") });
+                _ = playlist.AddItemsAtIndexAsync(new[] { CreateDummyMedia("extra3"), CreateDummyMedia("extra4") }, insertIndex: 32);
+            });
+
+            await Task.Delay(150);
+            await Assert.That(thumbnails.BuildCallCount).IsEqualTo(0);
+
+            nextBuild = new TaskCompletionSource();
+            await RunOnDispatcherAsync(controller.DispatcherQueue, () =>
+            {
+                _ = playlist.AddItemsAtIndexAsync(new[] { CreateDummyMedia("early1"), CreateDummyMedia("early2") }, insertIndex: 5);
+            });
+            await nextBuild.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.That(thumbnails.BuildCallCount).IsEqualTo(1);
         }
         finally
         {

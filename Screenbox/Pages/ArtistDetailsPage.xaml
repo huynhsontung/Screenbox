@@ -35,9 +35,9 @@
             <CollectionViewSource
                 x:Name="AlbumSource"
                 IsSourceGrouped="True"
-                Source="{x:Bind ViewModel.GroupedAlbums}" />
+                Source="{x:Bind ViewModel.GroupedAlbums, Mode=OneWay}" />
 
-            <DataTemplate x:Key="AlbumTopGroupHeaderTemplate" x:DataType="coreHelpers:ObservableAlbumMediaGroup">
+            <DataTemplate x:Key="AlbumTopGroupHeaderTemplate" x:DataType="coreHelpers:AlbumMediaGroup">
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -48,7 +48,7 @@
                         Grid.Column="0"
                         Width="72"
                         Height="72"
-                        Margin="0,0,8,0"
+                        Margin="4,0,8,0"
                         BorderBrush="{ThemeResource ControlStrokeColorSecondaryBrush}"
                         BorderThickness="1"
                         CornerRadius="{StaticResource ControlCornerRadius}"
@@ -250,8 +250,7 @@
         <ListView
             x:Name="ItemList"
             Grid.Row="1"
-            Padding="{StaticResource ContentPagePadding}"
-            ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             IsItemClickEnabled="True"
             ItemsSource="{x:Bind AlbumSource.View}"
@@ -345,7 +344,7 @@
                         <Setter Target="TitleText.LineHeight" Value="{StaticResource TitleMediumTextBlockMinimalLineHeight}" />
                         <Setter Target="SubtitleText.FontSize" Value="{StaticResource BodyTextBlockFontSize}" />
                         <Setter Target="CaptionText.Margin" Value="0,2,0,0" />
-                        <Setter Target="ItemList.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="ItemList.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <!--<Setter Target="ItemsStackPanel.GroupHeaderPlacement" Value="Top" />-->
                         <Setter Target="ListHeaderPadding.Height" Value="82" />
                     </VisualState.Setters>

@@ -124,24 +124,24 @@ public sealed class MediaViewModelFactory
     /// </summary>
     public MediaViewModel GetOrCreate(string pathOrUri)
     {
-        var existing = FindByLocation(_libraryContext.Music.Songs, pathOrUri)
-                       ?? FindByLocation(_libraryContext.Videos.Videos, pathOrUri);
+        MediaViewModel? existing = FindInLibrary(pathOrUri);
         return existing ?? Create(pathOrUri);
     }
 
     public bool TryGetOrCreate(StorageFile file, out MediaViewModel mediaViewModel)
     {
         string location = file.Path;
-        var existing = FindByLocation(_libraryContext.Music.Songs, location)
-                       ?? FindByLocation(_libraryContext.Videos.Videos, location);
+        MediaViewModel? existing = FindInLibrary(location);
         if (existing is null)
         {
             mediaViewModel = Create(file);
             return false;
         }
 
-        if (existing.Source is IFileMediaSource fileSource && fileSource.StorageFile is null)
+        if (existing.Source is IFileMediaSource fileSource && !fileSource.TryGetStorageFile(out _))
+        {
             fileSource.UpdateStorageFile(file);
+        }
 
         mediaViewModel = existing;
         return true;
@@ -150,8 +150,7 @@ public sealed class MediaViewModelFactory
     public bool TryGetOrCreate(Uri uri, out MediaViewModel mediaViewModel)
     {
         string location = uri.IsFile ? uri.LocalPath : uri.OriginalString;
-        var existing = FindByLocation(_libraryContext.Music.Songs, location)
-                       ?? FindByLocation(_libraryContext.Videos.Videos, location);
+        MediaViewModel? existing = FindInLibrary(location);
         if (existing is null)
         {
             mediaViewModel = Create(uri);
@@ -183,9 +182,9 @@ public sealed class MediaViewModelFactory
         }
     }
 
-    private static MediaViewModel? FindByLocation(IReadOnlyList<MediaViewModel> items, string location)
+    private MediaViewModel? FindInLibrary(string location)
     {
-        return items.FirstOrDefault(vm =>
-            vm.Location.Equals(location, StringComparison.OrdinalIgnoreCase));
+        return _libraryContext.Music.FindSongByLocation(location)
+               ?? _libraryContext.Videos.FindVideoByLocation(location);
     }
 }

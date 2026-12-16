@@ -57,9 +57,6 @@ public sealed partial class CompositeTrackPicker : UserControl
         DataContext = Ioc.Default.GetRequiredService<CompositeTrackPickerViewModel>();
         PlaybackSession = Ioc.Default.GetRequiredService<PlaybackSessionViewModel>();
 
-        ViewModel.SubtitleTracks.CollectionChanged += (_, _) => RebuildSubtitleDisplayList();
-        ViewModel.AudioTracks.CollectionChanged += (_, _) => RebuildAudioDisplayList();
-        ViewModel.VideoTracks.CollectionChanged += (_, _) => RebuildVideoDisplayList();
         ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
 
         // A middle-click makes a track the show's default. ListView marks pointer presses handled, so this asks to see them anyway.
@@ -182,11 +179,22 @@ public sealed partial class CompositeTrackPicker : UserControl
 
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(CompositeTrackPickerViewModel.ShowName)
-            or nameof(CompositeTrackPickerViewModel.AudioDefaultIndex)
-            or nameof(CompositeTrackPickerViewModel.SubtitleDefaultIndex))
+        switch (e.PropertyName)
         {
-            UpdateDefaultNotes();
+            case nameof(CompositeTrackPickerViewModel.SubtitleTracks):
+                RebuildSubtitleDisplayList();
+                break;
+            case nameof(CompositeTrackPickerViewModel.AudioTracks):
+                RebuildAudioDisplayList();
+                break;
+            case nameof(CompositeTrackPickerViewModel.VideoTracks):
+                RebuildVideoDisplayList();
+                break;
+            case nameof(CompositeTrackPickerViewModel.ShowName):
+            case nameof(CompositeTrackPickerViewModel.AudioDefaultIndex):
+            case nameof(CompositeTrackPickerViewModel.SubtitleDefaultIndex):
+                UpdateDefaultNotes();
+                break;
         }
     }
 

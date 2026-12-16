@@ -18,11 +18,15 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
 
     public SearchResult? SearchResult { get; private set; }
 
-    public ObservableCollection<ArtistViewModel> Artists { get; }
-    public ObservableCollection<AlbumViewModel> Albums { get; }
-    public ObservableCollection<MediaViewModel> Songs { get; }
-    public ObservableCollection<MediaViewModel> Videos { get; }
-    public ObservableCollection<PlaylistViewModel> Playlists { get; }
+    private readonly BulkObservableCollection<ArtistViewModel> _artists = new();
+    private readonly BulkObservableCollection<AlbumViewModel> _albums = new();
+
+    public ObservableCollection<ArtistViewModel> Artists => _artists;
+    public ObservableCollection<AlbumViewModel> Albums => _albums;
+
+    [ObservableProperty] public partial IReadOnlyList<MediaViewModel> Songs { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<MediaViewModel> Videos { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<PlaylistViewModel> Playlists { get; set; } = [];
 
     [ObservableProperty] public partial ArtistViewModel? ContextArtist { get; set; }
     [ObservableProperty] public partial AlbumViewModel? ContextAlbum { get; set; }
@@ -48,11 +52,6 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
     {
         _navigationService = navigationService;
         SearchQuery = string.Empty;
-        Artists = new ObservableCollection<ArtistViewModel>();
-        Albums = new ObservableCollection<AlbumViewModel>();
-        Songs = new ObservableCollection<MediaViewModel>();
-        Videos = new ObservableCollection<MediaViewModel>();
-        Playlists = new ObservableCollection<PlaylistViewModel>();
     }
 
     public void Load(SearchResult searchResult)
@@ -72,28 +71,34 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
         if (searchResult.Songs.Count > 0)
         {
             ShowSongs = true;
-            foreach (MediaViewModel song in searchResult.Songs.Take(5))
-            {
-                Songs.Add(song);
-            }
+            Songs = searchResult.Songs.Take(5).ToArray();
+        }
+        else
+        {
+            ShowSongs = false;
+            Songs = [];
         }
 
         if (searchResult.Videos.Count > 0)
         {
             ShowVideos = true;
-            foreach (MediaViewModel video in searchResult.Videos.Take(6))
-            {
-                Videos.Add(video);
-            }
+            Videos = searchResult.Videos.Take(6).ToArray();
+        }
+        else
+        {
+            ShowVideos = false;
+            Videos = [];
         }
 
         if (searchResult.Playlists.Count > 0)
         {
             ShowPlaylists = true;
-            foreach (PlaylistViewModel playlist in searchResult.Playlists.Take(6))
-            {
-                Playlists.Add(playlist);
-            }
+            Playlists = searchResult.Playlists.Take(6).ToArray();
+        }
+        else
+        {
+            ShowPlaylists = false;
+            Playlists = [];
         }
 
         UpdateHasMoreProperties(searchResult);
@@ -102,8 +107,8 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
     public void UpdateGridItems(int requestedCount)
     {
         if (SearchResult == null) return;
-        SyncCollection(Artists, SearchResult.Artists, requestedCount);
-        SyncCollection(Albums, SearchResult.Albums, requestedCount);
+        SyncCollection(_artists, SearchResult.Artists, requestedCount);
+        SyncCollection(_albums, SearchResult.Albums, requestedCount);
         UpdateHasMoreProperties(SearchResult);
     }
 
@@ -159,7 +164,7 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
         _navigationService.Navigate(typeof(PlaylistSearchResultPageViewModel), this);
     }
 
-    private static void SyncCollection<T>(IList<T> target, IReadOnlyList<T> source, int desiredCount)
+    private static void SyncCollection<T>(BulkObservableCollection<T> target, IReadOnlyList<T> source, int desiredCount)
     {
         desiredCount = Math.Min(desiredCount, source.Count);
         if (desiredCount <= 0)
@@ -168,20 +173,26 @@ public sealed partial class SearchResultPageViewModel : ObservableRecipient
             return;
         }
 
+        if (target.Count == 0)
+        {
+            target.AddRange(source.Take(desiredCount));
+            return;
+        }
+
         if (target.Count > desiredCount)
         {
-            int countToRemove = target.Count - desiredCount;
-            for (int i = 0; i < countToRemove; i++)
+            using (target.DeferNotifications())
             {
-                target.RemoveAt(target.Count - 1);
+                int countToRemove = target.Count - desiredCount;
+                for (int i = 0; i < countToRemove; i++)
+                {
+                    target.RemoveAt(target.Count - 1);
+                }
             }
         }
-        else
+        else if (target.Count < desiredCount)
         {
-            for (int i = target.Count; i < desiredCount; i++)
-            {
-                target.Add(source[i]);
-            }
+            target.AddRange(source.Skip(target.Count).Take(desiredCount - target.Count));
         }
     }
 }

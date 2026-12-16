@@ -81,7 +81,28 @@ features.
 
 ## How it was checked
 
-- 1084 tests pass, upstream's own tests among them. Upstream's tree cannot be built here on its own because it needs
+- First merge: 1084 tests pass, upstream's own tests among them. Upstream's tree cannot be built here on its own because it needs
   the .NET 11 SDK, so its tests ran inside the merged tree.
 - Debug and Release builds succeed, and a Release package builds with Native AOT.
 - A QA copy ran the usability script's five tasks.
+- Second merge: 1164 tests pass, also from a folder outside the repository as CI runs them. A Release test copy was
+  checked by hand: theme colours and a live accent change, side menu, return to top, Back, mini player spacing, chapters,
+  track list and clip marking.
+
+## Second merge: upstream at e267e222 (15 December)
+
+The 11 commits after 872c85e1, merged in one go on `merge/upstream-2026-12-15`.
+
+| # | Commit | Upstream change | Verdict | Our feature touched | Reason |
+|---|--------|-----------------|---------|---------------------|--------|
+| 72 | dc61743e | Pages run behind the mini player | Take | Flag: Home hero, selection bar | Our 48 px top margin went with it, so pages no longer shift down when something plays. |
+| 73 | c9b479ae | Gamepad helper | Take | | |
+| 74 | d8cdf647 | Layout crash workarounds | Adapt | Flag: Ember theme | `App.xaml` now merges WinUI's resources instead of being them, so `EmberThemeResources` finds WinUI's brushes in the first merged dictionary. A test holds that order. The Sentry diagnostics are left out, as Sentry is. |
+| 75 | 84571613 | Custom speed check | Take | Flag: player controls | |
+| 76 | 4fd61e4c | Lists replaced whole | Adapt | Flag: show track defaults, Videos page | The track picker rebuilds when a list is replaced, and still marks the show's defaults. Videos keeps our header, which has no breadcrumbs. |
+| 77 | 013c3ec8 | Package updates | Adapt | | Took LibVLC 3.0.24 and Community Toolkit 8.3. Kept the .NET 10 packages and TUnit 1.75.0, as in row 46. |
+| 78 | 5e354543 | Side menu selection | Adapt | Flag: click Videos or Music for the top | A click navigates and a selection only sets the bold label. Our return to the top stays. |
+| 79 | b526d044 | List padding and header styles | Adapt | Flag: every list page | Our layouts with upstream's new padding names. |
+| 80 | aef7f77e | Library files released from memory | Take | | |
+| 81 | a19d8d46 | Faster library lookup and queues | Adapt | Flag: episode order, media names | Opened folders are still put in episode order, and the library folder list used for names stays. |
+| 82 | e267e222 | Faster list updates | Take | | |

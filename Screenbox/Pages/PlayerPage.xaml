@@ -79,9 +79,9 @@
 
     <Grid
         x:Name="LayoutRoot"
+        CharacterReceived="LayoutRoot_OnCharacterReceived"
         KeyboardAcceleratorPlacementMode="Hidden"
         PointerMoved="{x:Bind ViewModel.OnPointerMoved}"
-        CharacterReceived="LayoutRoot_OnCharacterReceived"
         PreviewKeyDown="LayoutRoot_OnPreviewKeyDown"
         PreviewKeyUp="LayoutRoot_OnPreviewKeyUp"
         Translation="0,0,32">
@@ -487,8 +487,10 @@
             VerticalAlignment="Bottom"
             Canvas.ZIndex="4" />
 
-        <!--  Skip opening: bottom right above the controls, during the first half of a chapter named as an opening.
-              Shown and moved from code, which fades it and drops it to the corner when the controls hide.  -->
+        <!--
+            Skip opening: bottom right above the controls, during the first half of a chapter named as an opening.
+            Shown and moved from code, which fades it and drops it to the corner when the controls hide.
+        -->
         <Grid
             x:Name="SkipOpeningHost"
             Grid.Row="1"
@@ -628,7 +630,8 @@
                                 Padding="12,0"
                                 x:Load="False"
                                 IsAccessKeyScope="True"
-                                IsFlyout="True" />
+                                IsFlyout="True"
+                                QueueItemsPadding="8,0" />
                         </Flyout>
                     </Button.Flyout>
                 </Button>

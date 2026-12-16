@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Services;
+using Windows.Storage;
 
 namespace Screenbox.Core.Tests.MediaSources;
 
@@ -26,7 +28,7 @@ public class MediaSourceTests
         await Assert.That(fileSource.Name).IsEqualTo("AwesomeSong.mp3");
         await Assert.That(fileSource.FileType).IsEqualTo(".mp3");
         await Assert.That(fileSource.MediaType).IsEqualTo(MediaPlaybackType.Music);
-        await Assert.That(fileSource.StorageFile).IsNull();
+        await Assert.That(fileSource.TryGetStorageFile(out _)).IsFalse();
     }
 
     [Test]
@@ -145,5 +147,172 @@ public class MediaSourceTests
                 File.Delete(tempFile);
             }
         }
+    }
+
+    [Test]
+    public async Task FileMediaSource_FromStorageFile_StaysPinnedAcrossGC()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            FileMediaSource source = CreateFromStorageFile(tempFile);
+
+            ForceFullGC();
+
+            await Assert.That(source.TryGetStorageFile(out _)).IsTrue();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_ReleaseStorageFile_AllowsGarbageCollection()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            FileMediaSource source = CreateAndReleaseFromStorageFile(tempFile);
+
+            WaitForWeakTargetCollection(source);
+
+            await Assert.That(source.TryGetStorageFile(out _)).IsFalse();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_FromPath_UpdateStorageFile_UsesWeakReference()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile);
+            UpdateWithStorageFile(source, tempFile);
+
+            WaitForWeakTargetCollection(source);
+
+            await Assert.That(source.TryGetStorageFile(out _)).IsFalse();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_WithToken_UpdateStorageFile_AndRelease_StaysPinned()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile, token: "mru-token");
+            UpdateWithStorageFile(source, tempFile);
+            source.ReleaseStorageFile();
+
+            ForceFullGC();
+
+            await Assert.That(source.TryGetStorageFile(out _)).IsTrue();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public async Task FileMediaSource_SettingTokenPromotesWeakStorageFileToPinned()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile);
+            UpdateWithStorageFileAndAssignToken(source, tempFile, "mru-token");
+
+            ForceFullGC();
+
+            await Assert.That(source.TryGetStorageFile(out _)).IsTrue();
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static FileMediaSource CreateFromStorageFile(string path)
+    {
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
+        return new FileMediaSource(file);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static FileMediaSource CreateAndReleaseFromStorageFile(string path)
+    {
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
+        var source = new FileMediaSource(file);
+        source.ReleaseStorageFile();
+        return source;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void UpdateWithStorageFile(FileMediaSource source, string path)
+    {
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
+        source.UpdateStorageFile(file);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void UpdateWithStorageFileAndAssignToken(FileMediaSource source, string path, string token)
+    {
+        StorageFile file = StorageFile.GetFileFromPathAsync(path).AsTask().GetAwaiter().GetResult();
+        source.UpdateStorageFile(file);
+        source.Token = token;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool HasCachedStorageFile(FileMediaSource source) => source.TryGetStorageFile(out _);
+
+    private static void WaitForWeakTargetCollection(FileMediaSource source)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            ForceFullGC();
+            if (!HasCachedStorageFile(source))
+            {
+                return;
+            }
+        }
+    }
+
+    private static void ForceFullGC()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 }

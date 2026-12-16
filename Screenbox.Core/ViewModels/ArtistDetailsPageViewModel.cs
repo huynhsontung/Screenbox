@@ -1,7 +1,6 @@
 using Screenbox.Core.Models;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,11 +18,13 @@ namespace Screenbox.Core.ViewModels;
 /// </summary>
 public sealed partial class ArtistDetailsPageViewModel : ObservableRecipient
 {
+    // Snapshot built once per navigation; revisit if progressive library updates (like SongsPageViewModel) are added.
     /// <summary>
     /// Gets the albums grouped with their related media items.
     /// </summary>
     /// <value>The grouped collection of albums and associated songs.</value>
-    public ObservableCollection<ObservableAlbumMediaGroup> GroupedAlbums { get; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<AlbumMediaGroup> GroupedAlbums { get; set; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TotalDuration))]
@@ -63,19 +64,19 @@ public sealed partial class ArtistDetailsPageViewModel : ObservableRecipient
         _itemList = null;
         if (value is null)
         {
-            GroupedAlbums.Clear();
+            GroupedAlbums = [];
             return;
         }
 
-        List<IGrouping<AlbumViewModel, MediaViewModel>> albumGroups = value.RelatedSongs
+        List<AlbumMediaGroup> albumGroups = value.RelatedSongs
             .OrderBy(m => m.MediaInfo.MusicProperties.TrackNumber)
             .ThenBy(m => m.Name, StringComparer.CurrentCulture)
             .GroupBy(m => m.Album ?? _libraryContext.Music.UnknownAlbum)
             .OrderByDescending(g => g.Key?.Year ?? 0)
+            .Select(static g => new AlbumMediaGroup(g))
             .ToList();
 
-        GroupedAlbums.SyncObservableGroups(albumGroups, (key, items)
-            => items as ObservableAlbumMediaGroup ?? new ObservableAlbumMediaGroup(key, items));
+        GroupedAlbums = albumGroups;
 
         IEnumerable<Task> loadingTasks = albumGroups
             .Where(g => g.Key is { AlbumArt: null })

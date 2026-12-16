@@ -778,19 +778,15 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                 _context.ActiveSessionId = playlist.IsEmpty ? Guid.Empty : playlist.SessionId;
                 _context.ShuffleMode = playlist.ShuffleMode;
 
-                // Use efficient synchronization for small lists; fall back to a full
-                // clear-and-refill for large lists to keep the UI thread responsive.
+                // Use efficient diff-based synchronization for small lists; fall back to a
+                // single-reset bulk replacement for large lists to keep the UI thread responsive.
                 if (_context.Items.Count < 200 && playlist.Items.Count < 200)
                 {
                     _context.Items.SyncItems(playlist.Items);
                 }
                 else if (!_context.Items.SequenceEqual(playlist.Items))
                 {
-                    _context.Items.Clear();
-                    foreach (var item in playlist.Items)
-                    {
-                        _context.Items.Add(item);
-                    }
+                    _context.ReplaceItems(playlist.Items);
                 }
 
                 bool currentItemUnchanged = ReferenceEquals(_context.CurrentItem, playlist.CurrentItem);

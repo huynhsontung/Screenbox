@@ -20,7 +20,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <ItemsControl ItemsSource="{x:Bind ProgressItems}">
+    <ItemsControl x:Name="ProgressItemsControl">
         <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="viewModels:ChapterViewModel">
                 <muxc:ProgressBar

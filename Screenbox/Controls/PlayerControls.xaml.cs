@@ -58,13 +58,6 @@ public sealed partial class PlayerControls : UserControl
 
     private string CancelClipHint => Strings.Resources.ClipKeyHint(Strings.Resources.ClipCancel, "Esc");
 
-    private static readonly double[] _playbackRates =
-    [
-        PlaybackSpeedControl.Speed025, PlaybackSpeedControl.Speed050, PlaybackSpeedControl.Speed075,
-        PlaybackSpeedControl.Speed100, PlaybackSpeedControl.Speed125, PlaybackSpeedControl.Speed150, PlaybackSpeedControl.Speed175,
-        PlaybackSpeedControl.Speed200, PlaybackSpeedControl.Speed400,
-    ];
-
     private Flyout? _castFlyout;
 
     public PlayerControls()
@@ -233,12 +226,15 @@ public sealed partial class PlayerControls : UserControl
         }
     }
 
-    private bool IsCustomPlaybackRateSelected(double currentRate)
+    private bool IsCustomPlaybackRate(double playbackRate)
     {
-        foreach (double rate in _playbackRates)
+        foreach (var item in PlaybackSpeedSubMenu.Items.OfType<RadioMenuFlyoutItem>())
         {
-            if (DoubleHelper.AreClose(currentRate, rate))
+            if (item.CommandParameter is double presetRate
+                && DoubleHelper.AreClose(playbackRate, presetRate))
+            {
                 return false;
+            }
         }
 
         return true;

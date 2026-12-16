@@ -14,18 +14,18 @@
     <PackageVersion Include="Microsoft.Xaml.Behaviors.Uwp.Managed" Version="3.0.1" />
 
     <!-- Windows Community Toolkit -->
-    <PackageVersion Include="CommunityToolkit.Uwp.Animations" Version="8.2.251219" />
-    <PackageVersion Include="CommunityToolkit.Uwp.Behaviors" Version="8.2.251219" />
-    <PackageVersion Include="CommunityToolkit.Uwp.Controls.Primitives" Version="8.2.251219" />
-    <PackageVersion Include="CommunityToolkit.Uwp.Controls.SettingsControls" Version="8.2.251219" />
-    <PackageVersion Include="CommunityToolkit.Uwp.Converters" Version="8.2.251219" />
-    <PackageVersion Include="CommunityToolkit.Uwp.Extensions" Version="8.2.251219" />
+    <PackageVersion Include="CommunityToolkit.Uwp.Animations" Version="8.3.261208" />
+    <PackageVersion Include="CommunityToolkit.Uwp.Behaviors" Version="8.3.261208" />
+    <PackageVersion Include="CommunityToolkit.Uwp.Controls.Primitives" Version="8.3.261208" />
+    <PackageVersion Include="CommunityToolkit.Uwp.Controls.SettingsControls" Version="8.3.261208" />
+    <PackageVersion Include="CommunityToolkit.Uwp.Converters" Version="8.3.261208" />
+    <PackageVersion Include="CommunityToolkit.Uwp.Extensions" Version="8.3.261208" />
 
     <!-- Globalization (ReswPlus) -->
     <PackageVersion Include="ReswPlus" Version="0.5.0" />
 
     <!-- Media playback (LibVLC, LibVLCSharp) -->
-    <PackageVersion Include="LibVLC.UWP" Version="3.0.23-2611240812" />
+    <PackageVersion Include="LibVLC.UWP" Version="3.0.24-2612090744" />
     <PackageVersion Include="LibVLCSharp.UWP" Version="3.10.2" />
 
     <!-- Direct3D 11 interop -->

@@ -280,9 +280,9 @@ public sealed class FilesService : IFilesService
 
     public async Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource)
     {
-        if (fileSource.StorageFile is not null)
+        if (fileSource.TryGetStorageFile(out StorageFile? cachedFile))
         {
-            return fileSource.StorageFile;
+            return cachedFile;
         }
 
         StorageFile? file = await TryGetFileFromTokenAsync(fileSource.Token);

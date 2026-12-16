@@ -9,6 +9,7 @@ using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Screenbox.UI.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using Windows.UI.Core;
@@ -46,6 +47,7 @@ public sealed partial class MainPage : Page, IContentFrame
     private readonly Dictionary<string, Type> _pages;
     private readonly Dictionary<string, TextBlock> _navItemTexts;
     private readonly ILogger<MainPage> _logger;
+    private readonly DispatcherQueue _dispatcherQueue;
 
     // Held in fields because their change events stop firing once these are collected.
     private readonly AccessibilitySettings _accessibilitySettings = new();
@@ -77,6 +79,7 @@ public sealed partial class MainPage : Page, IContentFrame
         };
 
         _logger = DefaultLogging.CreateLogger<MainPage>();
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         DataContext = Ioc.Default.GetRequiredService<MainPageViewModel>();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ContentFrame.Navigating += ContentFrame_Navigating;
@@ -99,7 +102,11 @@ public sealed partial class MainPage : Page, IContentFrame
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)
     {
-        ViewModel.ProcessGamepadKeyDown(e.Key);
+        if (XboxHelper.IsGamepadNavigationInput(e.Key))
+        {
+            ViewModel.HandleGamepadKey(e.Key);
+        }
+
         base.OnKeyDown(e);
     }
 
@@ -143,10 +150,11 @@ public sealed partial class MainPage : Page, IContentFrame
         SystemNavigationManager.GetForCurrentView().BackRequested += System_BackRequested;
         Window.Current.CoreWindow.PointerPressed += CoreWindow_PointerPressed;
         ViewModel.NavigationViewDisplayMode = (Windows.UI.Xaml.Controls.NavigationViewDisplayMode)NavView.DisplayMode;
+
         if (!ViewModel.PlayerVisible)
         {
             AppTitleBar.RefreshDragRegion();
-            NavView.SelectedItem = NavView.MenuItems[0];
+            NavView_Navigate("home");
             _ = ViewModel.FetchLibraries();
         }
     }
@@ -155,17 +163,27 @@ public sealed partial class MainPage : Page, IContentFrame
     {
         if (e.PropertyName == nameof(ViewModel.PlayerVisible))
         {
+            UpdateNavigationViewState(NavView.DisplayMode, NavView.IsPaneOpen);
+
             if (!ViewModel.PlayerVisible)
             {
                 AppTitleBar.RefreshDragRegion();
-                if (ContentFrame.Content == null)
+                if (ContentFrame.Content is null)
                 {
-                    NavView.SelectedItem = NavView.MenuItems[0];
                     _ = ViewModel.FetchLibraries();
+                    // Defer initial Home navigation until after the current PlayerVisible
+                    // transition settles so AnimateSelectionChanged doesn't run while
+                    // NavigationView is still leaving the Hidden visual state.
+                    _dispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (!ViewModel.PlayerVisible && ContentFrame.Content is null)
+                        {
+                            NavView_Navigate("home");
+                        }
+                    });
                 }
             }
 
-            UpdateNavigationViewState(NavView.DisplayMode, NavView.IsPaneOpen);
             AppTitleBar.RefreshCaptionButtonColors(); // We invoke it as late as possible to ensure the title bar is visible.
         }
         else if (e.PropertyName == nameof(ViewModel.IsBackgroundGlowEnabled))
@@ -188,26 +206,17 @@ public sealed partial class MainPage : Page, IContentFrame
         throw new Exception("Failed to load Page " + e.SourcePageType.FullName, e.Exception);
     }
 
+    // Only shows which item is selected. Clicks navigate in NavView_OnItemInvoked, so selecting an item from code never does.
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        string? selectedTag = args.IsSettingsSelected ? "settings" : args.SelectedItemContainer?.Tag as string;
+        string? selectedTag = args.SelectedItemContainer?.Tag as string;
         foreach ((string tag, TextBlock text) in _navItemTexts)
         {
             text.FontWeight = tag == selectedTag ? SelectedNavItemWeight : NavItemWeight;
         }
-
-        if (args.IsSettingsSelected)
-        {
-            NavView_Navigate("settings");
-        }
-        else if (args.SelectedItemContainer?.Tag is string navItemTag)
-        {
-            NavView_Navigate(navItemTag);
-        }
     }
 
-    // Clicking the item that is already selected raises no SelectionChanged, so without this it did nothing.
-    private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    private void NavView_OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         switch (ContentFrame.Content, args.InvokedItemContainer?.Tag)
         {
@@ -232,13 +241,13 @@ public sealed partial class MainPage : Page, IContentFrame
 
     private void NavView_Navigate(string navItemTag)
     {
-        Type? pageType = navItemTag == "settings" ? typeof(SettingsPage) : _pages.GetValueOrDefault(navItemTag);
+        Type? pageType = _pages.GetValueOrDefault(navItemTag);
         // Get the page type before navigation so you can prevent duplicate
         // entries in the backstack.
         Type? preNavPageType = ContentFrame.CurrentSourcePageType;
 
         // Only navigate if the selected page isn't currently loaded.
-        if (!(pageType is null) && !Type.Equals(preNavPageType, pageType))
+        if (pageType is not null && !Type.Equals(preNavPageType, pageType))
         {
             ContentFrame.Navigate(pageType, null, new SuppressNavigationTransitionInfo());
         }
@@ -306,17 +315,11 @@ public sealed partial class MainPage : Page, IContentFrame
         return true;
     }
 
-    [DynamicWindowsRuntimeCast(typeof(NavigationViewItem))]
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
     {
         NavView.IsBackEnabled = ContentFrame.CanGoBack;
 
-        if (ContentFrame.SourcePageType == typeof(SettingsPage))
-        {
-            // The Settings item is a footer item, which GetNavigationItemForPageType doesn't search.
-            NavView.SelectedItem = SettingsNavItem;
-        }
-        else if (ContentFrame.SourcePageType != null)
+        if (ContentFrame.SourcePageType != null)
         {
             NavigationViewItem? selectedItem = GetNavigationItemForPageType(e.SourcePageType);
 
@@ -332,10 +335,13 @@ public sealed partial class MainPage : Page, IContentFrame
     private NavigationViewItem? GetNavigationItemForPageType(Type pageType)
     {
         KeyValuePair<string, Type> item = _pages.FirstOrDefault(p => p.Value == pageType);
+        if (item.Key is null) return null;
 
+        // Settings lives in FooterMenuItems, so search both lists to find its selectable item.
         NavigationViewItem? selectedItem = NavView.MenuItems
+            .Concat(NavView.FooterMenuItems)
             .OfType<NavigationViewItem>()
-            .FirstOrDefault(n => n.Tag.Equals(item.Key));
+            .FirstOrDefault(n => n.Tag is string tag && tag == item.Key);
 
         return selectedItem;
     }

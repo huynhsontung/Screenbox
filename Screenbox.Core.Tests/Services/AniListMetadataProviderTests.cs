@@ -303,7 +303,7 @@ public sealed class AniListMetadataProviderTests
         // pre-cancelled-caller case.
         StubHttpMessageHandler handler = new(async (_, ct) =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("""{ "data": { "Page": { "media": [] } } }""")
@@ -311,7 +311,7 @@ public sealed class AniListMetadataProviderTests
         });
         AniListMetadataProvider provider = new(
             new HttpClient(handler),
-            requestTimeout: TimeSpan.FromMilliseconds(250));
+            requestTimeout: TimeSpan.FromSeconds(2));
 
         IReadOnlyList<MetadataMatch> matches = await provider.SearchAsync("query", CancellationToken.None);
 

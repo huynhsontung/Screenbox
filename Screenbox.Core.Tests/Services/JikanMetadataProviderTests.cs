@@ -170,7 +170,7 @@ public sealed class JikanMetadataProviderTests
         // actually starts (CallCount reaches 1), unlike the pre-cancelled-caller case.
         StubHttpMessageHandler handler = new(async (_, ct) =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("""{ "data": [] }""")
@@ -178,7 +178,7 @@ public sealed class JikanMetadataProviderTests
         });
         JikanMetadataProvider provider = new(
             new HttpClient(handler),
-            requestTimeout: TimeSpan.FromMilliseconds(250));
+            requestTimeout: TimeSpan.FromSeconds(2));
 
         IReadOnlyList<MetadataMatch> matches = await provider.SearchAsync("query", CancellationToken.None);
 

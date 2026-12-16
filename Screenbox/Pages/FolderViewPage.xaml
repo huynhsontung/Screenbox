@@ -187,21 +187,21 @@
             <GridView
                 x:Name="FolderView"
                 Grid.Column="1"
+                Margin="{StaticResource TopLargeMargin}"
+                Padding="{StaticResource MediaContentPagePadding}"
+                ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
+                ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                 AllowDrop="True"
                 DragItemsCompleted="FolderView_OnDragItemsCompleted"
                 DragItemsStarting="FolderView_OnDragItemsStarting"
                 DragLeave="FolderView_OnDragLeave"
                 DragOver="FolderView_OnDragOver"
                 Drop="FolderView_OnDrop"
-                SelectionChanged="FolderView_OnSelectionChanged"
-                Margin="{StaticResource TopLargeMargin}"
-                Padding="{StaticResource GridViewContentPagePadding}"
-                ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
-                ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                 IsItemClickEnabled="True"
                 ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
                 ItemsSource="{x:Bind ViewModel.Items}"
                 Loaded="FolderView_OnLoaded"
+                SelectionChanged="FolderView_OnSelectionChanged"
                 SelectionMode="None">
                 <GridView.Resources>
                     <commands:BindableCommand x:Key="MediaListViewItemPlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
@@ -410,7 +410,7 @@
                         <Setter Target="TitleText.FontSize" Value="{StaticResource TitleMediumTextBlockMinimalFontSize}" />
                         <Setter Target="TitleText.LineHeight" Value="{StaticResource TitleMediumTextBlockMinimalLineHeight}" />
                         <Setter Target="BreadcrumbBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="FolderView.Padding" Value="{StaticResource GridViewContentPageMinimalPadding}" />
+                        <Setter Target="FolderView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="NoContentPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>

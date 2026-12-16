@@ -24,4 +24,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Screenbox.Core\Screenbox.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Read by EmberContrastGuardTests -->
+    <None Include="..\Screenbox\App.xaml;..\Screenbox\Styles\Ember.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

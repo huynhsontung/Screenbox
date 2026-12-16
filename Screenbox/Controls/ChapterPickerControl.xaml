@@ -15,7 +15,7 @@
     d:DesignWidth="400"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <converters:ChapterTitleConverter x:Key="ChapterTitleConverter" Chapters="{x:Bind ChaptersSource}" />
+        <converters:ChapterTitleConverter x:Key="ChapterTitleConverter" Chapters="{x:Bind ChaptersSource, Mode=OneWay}" />
     </UserControl.Resources>
 
     <Grid Width="224">
@@ -45,7 +45,7 @@
             IsItemClickEnabled="True"
             ItemClick="ChapterList_OnItemClick"
             ItemContainerTransitions="{x:Null}"
-            ItemsSource="{x:Bind ChaptersSource}"
+            ItemsSource="{x:Bind ChaptersSource, Mode=OneWay}"
             Loaded="ChapterList_OnLoaded"
             SelectedItem="{x:Bind SelectedChapter, Mode=OneWay}"
             SelectionMode="Single"

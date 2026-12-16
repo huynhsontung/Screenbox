@@ -258,6 +258,41 @@ public partial class PropertyViewModelTests
         await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.Resolution).Value).IsEqualTo("1920×1080");
     }
 
+    [Test]
+    public async Task LoadPropertiesAsync_WhenDetailsLoadedAndStorageFileNotCached_ResolvesContentTypeOnDemand()
+    {
+        string tempFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{Guid.NewGuid()}.mp4");
+        try
+        {
+            await System.IO.File.WriteAllBytesAsync(tempFile, [0x00]);
+            var source = new FileMediaSource(tempFile);
+            var media = new MediaViewModel(source);
+            // Mark DetailsLoaded = true without caching a StorageFile (mirrors post-GC scanned library item)
+            await media.LoadDetailsAsync((ISourceMetadataService)new TestMetadataService(new MediaInfo(MediaPlaybackType.Video, new MusicInfo(), new VideoInfo())));
+            await Assert.That(source.TryGetStorageFile(out _)).IsFalse();
+
+            var filesService = new FilesService(Microsoft.Extensions.Logging.Abstractions.NullLogger<FilesService>.Instance);
+            var vm = new PropertyViewModel(
+                filesService,
+                CreateStorageMetadataService(),
+                new TestMetadataService(new MediaInfo(MediaPlaybackType.Video, new MusicInfo(), new VideoInfo())),
+                CreatePlayerContextWithPlayer(),
+                new FakePlayerService(),
+                new FakeBufferManager());
+
+            await vm.LoadPropertiesAsync(media);
+
+            await Assert.That(vm.FileProperties.Any(p => p.Key == MediaProperty.ContentType && !string.IsNullOrEmpty(p.Value))).IsTrue();
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempFile))
+            {
+                System.IO.File.Delete(tempFile);
+            }
+        }
+    }
+
     private sealed class DummyFilesService : IFilesService
     {
         public Task<StorageFileQueryResult?> GetNeighboringFilesQueryAsync(StorageFile file, QueryOptions? options = null) => throw new NotImplementedException();
@@ -280,6 +315,6 @@ public partial class PropertyViewModelTests
         public Task<StorageFolder?> TryGetFolderFromPathAsync(string path) => Task.FromResult<StorageFolder?>(null);
         public Task<StorageFile?> TryGetFileFromTokenAsync(string? token) => Task.FromResult<StorageFile?>(null);
         public Task<StorageFolder?> TryGetFolderFromTokenAsync(string? token) => Task.FromResult<StorageFolder?>(null);
-        public Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource) => Task.FromResult<StorageFile?>(fileSource.StorageFile);
+        public Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource) => Task.FromResult(fileSource.TryGetStorageFile(out StorageFile? file) ? file : null);
     }
 }

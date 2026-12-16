@@ -215,8 +215,7 @@
         <ListView
             x:Name="ItemList"
             Grid.Row="1"
-            Padding="{StaticResource ContentPagePadding}"
-            ui:ListViewExtensions.ItemContainerStretchDirection="Horizontal"
+            Padding="{StaticResource MediaContentPagePadding}"
             ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind GetScrollbarVerticalMargin(Common.ScrollBarMargin), Mode=OneWay}"
             AllowDrop="True"
             CanReorderItems="True"
@@ -278,7 +277,7 @@
                         <Setter Target="TitleText.FontSize" Value="{StaticResource TitleMediumTextBlockMinimalFontSize}" />
                         <Setter Target="TitleText.LineHeight" Value="{StaticResource TitleMediumTextBlockMinimalLineHeight}" />
                         <Setter Target="CoverArtIcon.FontSize" Value="52" />
-                        <Setter Target="ItemList.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="ItemList.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="ListHeaderPadding.Height" Value="82" />
                     </VisualState.Setters>
                 </VisualState>
