@@ -20,10 +20,6 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
     IRecipient<ResetPlaybackSessionMessage>
 {
-    public const int Rotation0 = 0;
-    public const int Rotation90 = 90;
-    public const int Rotation180 = 180;
-    public const int Rotation270 = 270;
     public const string DefaultAspectRatio = "Fit";
 
     [ObservableProperty]
@@ -36,49 +32,16 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     public partial double SubtitleTimingOffset { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform), nameof(HasVideoSettingsChanges))]
     [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
-    public partial int VideoRotation { get; set; }
+    public partial VideoTransform VideoTransform { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform), nameof(HasVideoSettingsChanges))]
-    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
-    public partial bool IsVideoFlippedHorizontally { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(VideoTransform), nameof(HasVideoTransform), nameof(HasVideoSettingsChanges))]
-    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
-    public partial bool IsVideoFlippedVertically { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCustomAspectRatio), nameof(HasVideoSettingsChanges))]
     [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
     public partial string AspectRatio { get; set; }
 
-    /// <summary>
-    /// Gets the composed <see cref="Enums.VideoTransform"/> representing the current
-    /// rotation and flip settings.
-    /// </summary>
-    public VideoTransform VideoTransform =>
-        VideoTransformHelper.Compose(VideoRotation, IsVideoFlippedHorizontally, IsVideoFlippedVertically);
-
-    /// <summary>
-    /// Gets a value indicating whether any video rotation or flip transform is active.
-    /// </summary>
-    public bool HasVideoTransform =>
-        VideoRotation != 0 || IsVideoFlippedHorizontally || IsVideoFlippedVertically;
-
-    /// <summary>
-    /// Gets a value indicating whether a non-default aspect ratio is active.
-    /// </summary>
-    public bool HasCustomAspectRatio =>
-        !string.Equals(AspectRatio, DefaultAspectRatio, StringComparison.Ordinal);
-
-    /// <summary>
-    /// Gets a value indicating whether any video setting (rotation, flip, or aspect ratio) differs from its default.
-    /// </summary>
-    public bool HasVideoSettingsChanges =>
-        HasVideoTransform || HasCustomAspectRatio;
+    private bool CanResetVideoSettings =>
+        VideoTransform != VideoTransform.Normal
+        || !string.Equals(AspectRatio, DefaultAspectRatio, StringComparison.Ordinal);
 
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
@@ -168,28 +131,28 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     [RelayCommand]
     private void RotateVideoBy(int degrees)
     {
-        int normalized = VideoTransformHelper.NormalizeRotation(VideoRotation + degrees);
-        if (VideoRotation == normalized)
+        VideoTransform next = VideoTransformHelper.RotateBy(VideoTransform, degrees);
+        if (VideoTransform == next)
         {
             return;
         }
 
-        VideoRotation = normalized;
-        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, VideoRotation);
+        VideoTransform = next;
+        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, degrees);
     }
 
     [RelayCommand]
-    private void ToggleFlipVideoHorizontal()
+    private void FlipVideoHorizontal()
     {
-        IsVideoFlippedHorizontally = !IsVideoFlippedHorizontally;
-        ApplyVideoTransform(PlaybackCommandKind.VideoFlip, (IsVideoFlippedHorizontally, IsVideoFlippedVertically));
+        VideoTransform = VideoTransformHelper.FlipHorizontal(VideoTransform);
+        ApplyVideoTransform(PlaybackCommandKind.VideoFlipHorizontal);
     }
 
     [RelayCommand]
-    private void ToggleFlipVideoVertical()
+    private void FlipVideoVertical()
     {
-        IsVideoFlippedVertically = !IsVideoFlippedVertically;
-        ApplyVideoTransform(PlaybackCommandKind.VideoFlip, (IsVideoFlippedHorizontally, IsVideoFlippedVertically));
+        VideoTransform = VideoTransformHelper.FlipVertical(VideoTransform);
+        ApplyVideoTransform(PlaybackCommandKind.VideoFlipVertical);
     }
 
     [RelayCommand]
@@ -218,11 +181,11 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.AspectRatio, value: AspectRatio).ShowMessage());
     }
 
-    [RelayCommand(CanExecute = nameof(HasVideoSettingsChanges))]
+    [RelayCommand(CanExecute = nameof(CanResetVideoSettings))]
     private void ResetVideoSettings()
     {
-        bool aspectRatioChanged = HasCustomAspectRatio;
-        bool transformChanged = HasVideoTransform;
+        bool aspectRatioChanged = !string.Equals(AspectRatio, DefaultAspectRatio, StringComparison.Ordinal);
+        bool transformChanged = VideoTransform != VideoTransform.Normal;
         if (!aspectRatioChanged && !transformChanged)
         {
             return;
@@ -236,9 +199,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
 
         if (transformChanged)
         {
-            VideoRotation = Rotation0;
-            IsVideoFlippedHorizontally = false;
-            IsVideoFlippedVertically = false;
+            VideoTransform = VideoTransform.Normal;
             Messenger.Send(new ChangeVideoTransformMessage(VideoTransform));
         }
 
@@ -247,14 +208,12 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
 
     private void ResetVideoTransform()
     {
-        if (!HasVideoTransform)
+        if (VideoTransform == VideoTransform.Normal)
         {
             return;
         }
 
-        VideoRotation = Rotation0;
-        IsVideoFlippedHorizontally = false;
-        IsVideoFlippedVertically = false;
+        VideoTransform = VideoTransform.Normal;
         ApplyVideoTransform(osdKind: null);
     }
 

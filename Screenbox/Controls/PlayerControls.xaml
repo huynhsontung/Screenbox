@@ -227,7 +227,7 @@
                                 Modifiers="Control,Shift,Menu" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
-                    <MenuFlyoutItem Command="{x:Bind PlaybackSession.ToggleFlipVideoHorizontalCommand}" Text="{x:Bind strings:Resources.FlipHorizontal}">
+                    <MenuFlyoutItem Command="{x:Bind PlaybackSession.FlipVideoHorizontalCommand}" Text="{x:Bind strings:Resources.FlipHorizontal}">
                         <MenuFlyoutItem.Icon>
                             <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource FlipHorizontalGlyph}" />
                         </MenuFlyoutItem.Icon>
@@ -235,7 +235,7 @@
                             <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
-                    <MenuFlyoutItem Command="{x:Bind PlaybackSession.ToggleFlipVideoVerticalCommand}" Text="{x:Bind strings:Resources.FlipVertical}">
+                    <MenuFlyoutItem Command="{x:Bind PlaybackSession.FlipVideoVerticalCommand}" Text="{x:Bind strings:Resources.FlipVertical}">
                         <MenuFlyoutItem.Icon>
                             <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource FlipVerticalGlyph}" />
                         </MenuFlyoutItem.Icon>
