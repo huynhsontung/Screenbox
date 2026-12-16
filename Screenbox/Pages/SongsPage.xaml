@@ -166,7 +166,16 @@
             Margin="{StaticResource TopMediumMargin}"
             VerticalAlignment="Top"
             IsIndeterminate="True"
-            Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+            Visibility="{x:Bind controls:LoadingSkeleton.ShowWhileGrowing(ViewModel.IsLoading, ViewModel.Songs.Count), Mode=OneWay}" />
+
+        <controls:LoadingSkeleton
+            x:Name="Skeleton"
+            Grid.Row="1"
+            Margin="{StaticResource TopLargeMargin}"
+            Padding="{StaticResource MediaContentPagePadding}"
+            Heading="Group"
+            IsActive="{x:Bind controls:LoadingSkeleton.IsWaiting(ViewModel.IsLoading, ViewModel.Songs.Count), Mode=OneWay}"
+            TileKind="Row" />
 
         <SemanticZoom Grid.Row="1" Margin="{StaticResource TopLargeMargin}">
             <SemanticZoom.ZoomedInView>
@@ -249,6 +258,7 @@
                         <Setter Target="SortByText.Visibility" Value="Collapsed" />
                         <Setter Target="GenreText.Visibility" Value="Collapsed" />
                         <Setter Target="SongListView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
+                        <Setter Target="Skeleton.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="GroupOverview.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>

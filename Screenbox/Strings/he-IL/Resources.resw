@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>הגדרות</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>ברוך הבא אל Screenbox</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>בוא נתחיל לנגן חלק מתוכן המדיה שלך כדי להפעיל דברים.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>תכונות</value>
   </data>

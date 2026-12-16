@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Ayarlar</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Screenbox'a hoş geldiniz</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>İşleri yoluna koymak için medya içeriğinizden bazılarını oynatmaya başlayalım.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Özellikler</value>
   </data>

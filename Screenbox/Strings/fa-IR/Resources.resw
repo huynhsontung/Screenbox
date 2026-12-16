@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>تنظیمات</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>به اسکرین باکس خوش آمدید</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>شروع پخش فایل های شما</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>تنظیمات</value>
   </data>

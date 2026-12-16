@@ -42,7 +42,7 @@ public sealed class FolderViewPageCategoryTests
         {
             DispatcherQueueTestHelper.EnsureDispatcherQueue();
             var vm = new FolderViewPageViewModel(null!, null!, null!, null!, Database, null!, null!,
-                store ?? Database, Settings, NullLogger<FolderViewPageViewModel>.Instance)
+                store ?? Database, Settings, new LibraryContext(), NullLogger<FolderViewPageViewModel>.Instance)
             {
                 IsCategoryRoot = true,
                 Library = library

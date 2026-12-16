@@ -66,6 +66,12 @@ public sealed partial class HomePage : Page
         return isInProgress ? Strings.Resources.Resume : Strings.Resources.Play;
     }
 
+    private Visibility GetHeroSpaceVisibility(bool hasHero, bool isPending) =>
+        isPending && !hasHero ? Visibility.Visible : Visibility.Collapsed;
+
+    private string GetEmptyMessage(bool hasLibraryItems) =>
+        hasLibraryItems ? Strings.Resources.HomeEmptyMessage : Strings.Resources.HomeEmptyLibraryMessage;
+
     private void HeroPanel_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         // Height changes come from the text this sets, so only a new width needs it worked out again.

@@ -1,0 +1,23 @@
+<UserControl
+    x:Class="Screenbox.Controls.LoadingSkeleton"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AccessibilityView="Raw"
+    IsHitTestVisible="False"
+    IsTabStop="False"
+    Visibility="Collapsed">
+
+    <!--  A canvas, so sections that run past the bottom never make the page any taller.  -->
+    <Canvas>
+        <!--  Never seen. They hold the theme's two colours for the blocks, which are drawn in code.  -->
+        <Border
+            x:Name="BlockColour"
+            Background="{ThemeResource EmberSurfaceHoverBrush}"
+            Visibility="Collapsed" />
+        <Border
+            x:Name="BandColour"
+            Background="{ThemeResource EmberStrokeSubtleBrush}"
+            Visibility="Collapsed" />
+        <StackPanel x:Name="Sections" />
+    </Canvas>
+</UserControl>

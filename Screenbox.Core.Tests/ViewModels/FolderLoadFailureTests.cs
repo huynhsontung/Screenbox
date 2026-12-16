@@ -62,7 +62,7 @@ public sealed class FolderLoadFailureTests
         StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(fixture.DirectoryPath);
         DispatcherQueueTestHelper.EnsureDispatcherQueue();
         var vm = new FolderViewPageViewModel(FakeFilesService.Create(() => throw new IOException("offline")), null!, null!, null!,
-            null!, null!, null!, null!, null!, NullLogger<FolderViewPageViewModel>.Instance)
+            null!, null!, null!, null!, null!, null!, NullLogger<FolderViewPageViewModel>.Instance)
         {
             IsLoading = true,
             IsEmpty = true

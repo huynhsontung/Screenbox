@@ -8,11 +8,13 @@ using CommunityToolkit.WinUI;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Screenbox.Behaviors;
+using Screenbox.Controls;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Screenbox.Core.Enums;
 using Screenbox.Dialogs;
+using Screenbox.Helpers;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.Storage;
@@ -21,6 +23,8 @@ using Windows.UI.Text;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Media.Animation;
+using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Navigation;
 
 // The Blank Page item template is documented at https://go.microsoft.com/fwlink/?LinkId=234238
@@ -48,6 +52,13 @@ public sealed partial class FolderViewPage : Page
     private const string FolderDragKey = "ScreenboxFolderCategoryDrag";
     private List<StorageItemViewModel> _draggedFolders = [];
     private List<GridViewItem> _draggedContainers = [];
+
+    // A folder's artwork travels between its tile and its page. The two are different pages, so what is on its way is
+    // shared. Only the last folder opened is remembered: from any other, Back shows the tile as it loads.
+    private const string OpenArtKey = "ScreenboxOpenFolderArt";
+    private const string CloseArtKey = "ScreenboxCloseFolderArt";
+    private static BitmapImage? _travellingArt;
+    private static string _travellingPath = string.Empty;
 
     private bool IsSelecting => FolderSelectionBar.Visibility == Visibility.Visible;
 
@@ -88,11 +99,22 @@ public sealed partial class FolderViewPage : Page
         {
             await ViewModel.OnNavigatedTo(e.Parameter);
             RestoreScrollVerticalOffset();
+
+            // The folder has gone, or is further down than the grid has drawn.
+            ConnectedAnimationService.GetForCurrentView().GetAnimation(CloseArtKey)?.Cancel();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load the folder view.");
         }
+    }
+
+    protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)
+    {
+        base.OnNavigatingFrom(e);
+        if (e.NavigationMode != NavigationMode.Back || !MotionHelper.IsMotionAllowed) return;
+        if (GetLandedArt() is not { } art || ViewModel.BreadcrumbLocations.LastOrDefault()?.Path != _travellingPath) return;
+        PrepareArt(CloseArtKey, art);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -108,7 +130,84 @@ public sealed partial class FolderViewPage : Page
         if (_contentVerticalOffset > 0 && _scrollViewer.VerticalOffset == 0)
         {
             _scrollViewer.ChangeView(null, _contentVerticalOffset, null, true);
+
+            // Done once, or the end of a slow read would move a page that has since been scrolled back to its top.
+            if (_scrollViewer.ScrollableHeight >= _contentVerticalOffset) _contentVerticalOffset = 0;
         }
+    }
+
+    private void FolderView_OnItemClick(object sender, ItemClickEventArgs e)
+    {
+        // Before the command, which leaves this page at once.
+        if (e.ClickedItem is StorageItemViewModel { IsFolder: true, Thumbnail: { } thumbnail } folder
+            && MotionHelper.IsMotionAllowed && FindTileArt(folder) is { } art)
+        {
+            _travellingArt = thumbnail;
+            _travellingPath = folder.Path;
+            PrepareArt(OpenArtKey, art);
+        }
+
+        ViewModel.ClickCommand.Execute(e.ClickedItem);
+    }
+
+    private UIElement? FindTileArt(StorageItemViewModel item) =>
+        RealisedTiles().FirstOrDefault(tile => tile.Content == item)?.FindDescendant<CommonGridViewItem>()?.Art;
+
+    /// <summary>Gets the artwork at the top of this page, or null when neither place for it is showing.</summary>
+    private UIElement? GetLandedArt()
+    {
+        if (ViewModel.HasPoster && PosterColumnHost.Visibility == Visibility.Visible) return PosterArt;
+        return HeaderArt.Visibility == Visibility.Visible ? HeaderArt : null;
+    }
+
+    /// <summary>
+    /// Takes a picture of the artwork where it is, to fly to its place on the next page: a quarter of a second that shows
+    /// where the page came from, and where Back leads. It must never stop the page from opening.
+    /// </summary>
+    private void PrepareArt(string key, UIElement art)
+    {
+        try
+        {
+            ConnectedAnimationService service = ConnectedAnimationService.GetForCurrentView();
+            service.DefaultDuration = TimeSpan.FromMilliseconds(250);
+            service.DefaultEasingFunction = Window.Current.Compositor.CreateCubicBezierEasingFunction(new(0.2f, 0), new(0, 1));
+            service.PrepareToAnimate(key, art).Configuration = new BasicConnectedAnimationConfiguration();
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Could not prepare the folder artwork's animation.");
+        }
+    }
+
+    /// <summary>Lands the pressed tile's artwork on the poster, or beside the title when the poster column is not showing.</summary>
+    private void LandOpenedArt()
+    {
+        if (ConnectedAnimationService.GetForCurrentView().GetAnimation(OpenArtKey) is not { } animation) return;
+        if (GetLandedArt() is null)
+        {
+            HeaderArtBrush.ImageSource = _travellingArt;
+            HeaderArt.Visibility = Visibility.Visible;
+        }
+
+        UpdateLayout();
+        if (GetLandedArt() is not { } art || !animation.TryStart(art)) animation.Cancel();
+    }
+
+    /// <summary>Puts the page back where it was as soon as its tiles are there, and lands the artwork of the folder just left.</summary>
+    private void ShowReturn()
+    {
+        if (_scrollViewer is null || ViewModel.IsWaiting) return;
+        FolderView.UpdateLayout();
+        RestoreScrollVerticalOffset();
+        if (ConnectedAnimationService.GetForCurrentView().GetAnimation(CloseArtKey) is not { } animation) return;
+        if (ViewModel.Items.FirstOrDefault(item => item.IsFolder && item.Path == _travellingPath) is not { } folder) return;
+
+        FolderView.UpdateLayout();
+        if (FindTileArt(folder) is not { } art) return;
+
+        // The tile has only just been made. Its own artwork takes over when it has been read.
+        folder.Thumbnail ??= _travellingArt;
+        animation.TryStart(art);
     }
 
     // The file menu comes out of Resources as object and is cast to a WinRT runtime class. Under
@@ -177,6 +276,15 @@ public sealed partial class FolderViewPage : Page
             // A new items source drops the grid's selection, so the bar would count folders it no longer holds.
             ExitSelection();
             UpdateItemsSource();
+        }
+        else if (e.PropertyName == nameof(FolderViewPageViewModel.IsPosterKnown) && ViewModel.IsPosterKnown)
+        {
+            LandOpenedArt();
+        }
+        else if (e.PropertyName == nameof(FolderViewPageViewModel.IsWaiting) && !ViewModel.IsWaiting)
+        {
+            // Not now: the view model is part way through filling the list.
+            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, ShowReturn);
         }
     }
 
@@ -628,6 +736,7 @@ public sealed partial class FolderViewPage : Page
         _scrollViewer = FolderView.FindDescendant<ScrollViewer>();
         if (_scrollViewer == null) return;
         _scrollViewer.ViewChanging += ScrollViewerOnViewChanging;
+        ShowReturn();
     }
 
     private void ScrollViewerOnViewChanging(object? sender, ScrollViewerViewChangingEventArgs e)
