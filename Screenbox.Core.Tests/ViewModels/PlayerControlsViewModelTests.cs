@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
@@ -65,8 +66,54 @@ public sealed class PlayerControlsViewModelTests
 
     // The window and files services are only stored by the constructor, and these tests never reach
     // a command that would use them.
-    private static PlayerControlsViewModel CreateViewModel(PlayerSettingsContext settings) =>
-        new(new PlayQueueContext(), null!, new IdlePlayQueueCoordinator(), settings, null!, new PlayerContext());
+    private static PlayerControlsViewModel CreateViewModel(PlayerSettingsContext settings, GeneralSettingsContext? general = null) =>
+        new(new PlayQueueContext(), null!, new IdlePlayQueueCoordinator(), settings,
+            general ?? new GeneralSettingsContext(new MemorySettingsStorage()), null!, new PlayerContext());
+
+    [Test]
+    public async Task BarLayout_FollowsThePlayBarSettingAndTheWidth()
+    {
+        GeneralSettingsContext general = new(new MemorySettingsStorage());
+        PlayerControlsViewModel viewModel = CreateViewModel(Settings(), general);
+        viewModel.IsMinimal = false;
+        viewModel.BarWidth = 1600;
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Standard);
+
+        general.PlayBarStyle = PlayBarStyle.Expressive;
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Wide);
+
+        viewModel.BarWidth = 500;
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Tiny);
+
+        general.PlayBarStyle = PlayBarStyle.Standard;
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Standard);
+    }
+
+    [Test]
+    [Arguments(nameof(PlayerControlsViewModel.IsCompact))]
+    [Arguments(nameof(PlayerControlsViewModel.IsMinimal))]
+    public async Task BarLayout_IsStandardBeforeASmallPlayerStartsAndUntilItEnds(string mode)
+    {
+        GeneralSettingsContext general = new(new MemorySettingsStorage());
+        general.PlayBarStyle = PlayBarStyle.Expressive;
+        PlayerControlsViewModel viewModel = CreateViewModel(Settings(), general);
+        viewModel.IsMinimal = false;
+        viewModel.BarWidth = 1600;
+        List<PlayBarLayout> seen = [];
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == mode) seen.Add(viewModel.BarLayout);
+        };
+
+        foreach (bool isOn in new[] { true, false })
+        {
+            if (mode == nameof(PlayerControlsViewModel.IsCompact)) viewModel.IsCompact = isOn;
+            else viewModel.IsMinimal = isOn;
+        }
+
+        await Assert.That(seen.SequenceEqual([PlayBarLayout.Standard, PlayBarLayout.Standard])).IsTrue();
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Wide);
+    }
 
     [Test]
     public async Task SubtitleScale_StartsFromTheSetting()

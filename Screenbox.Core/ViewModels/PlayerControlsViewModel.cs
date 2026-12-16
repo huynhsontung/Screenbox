@@ -23,6 +23,7 @@ namespace Screenbox.Core.ViewModels;
 public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     IRecipient<SettingChangedMessage<PlayerSettingsContext, bool>>,
     IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>,
+    IRecipient<SettingChangedMessage<GeneralSettingsContext, PlayBarStyle>>,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
     IRecipient<TogglePlayPauseMessage>,
     IRecipient<TrackNavigationMessage>,
@@ -57,6 +58,20 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool PlayerShowChapters { get; set; }
     [ObservableProperty] public partial bool IsDisplayingRemainingTime { get; set; }
 
+    /// <summary>Gets how the controls are laid out, from the Play bar setting, the window mode and <see cref="BarWidth"/>.</summary>
+    [ObservableProperty] public partial PlayBarLayout BarLayout { get; private set; }
+
+    /// <summary>Gets or sets the width the controls have. The view sets it.</summary>
+    public double BarWidth
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateBarLayout();
+        }
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShouldBeAdaptive))]
     public partial bool IsCompact { get; set; }
@@ -74,6 +89,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly IWindowService _windowService;
     private readonly PlayerSettingsContext _playerSettings;
+    private readonly GeneralSettingsContext _generalSettings;
     private readonly PlayerContext _playerContext;
     private readonly IFilesService _filesService;
     private readonly IPlayQueueCoordinator _coordinator;
@@ -85,12 +101,14 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         IFilesService filesService,
         IPlayQueueCoordinator coordinator,
         PlayerSettingsContext playerSettings,
+        GeneralSettingsContext generalSettings,
         IWindowService windowService,
         PlayerContext playerContext)
     {
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _windowService = windowService;
         _playerSettings = playerSettings;
+        _generalSettings = generalSettings;
         _playerContext = playerContext;
         _filesService = filesService;
         _coordinator = coordinator;
@@ -110,6 +128,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
         Messenger.Register<SettingChangedMessage<PlayerSettingsContext, bool>>(this);
         Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
+        Messenger.Register<SettingChangedMessage<GeneralSettingsContext, PlayBarStyle>>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
         Messenger.Register<TogglePlayPauseMessage>(this);
         Messenger.Register<TrackNavigationMessage>(this);
@@ -137,6 +156,11 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         {
             SubtitleScale = message.NewValue;
         }
+    }
+
+    public void Receive(SettingChangedMessage<GeneralSettingsContext, PlayBarStyle> message)
+    {
+        if (ReferenceEquals(message.Context, _generalSettings)) UpdateBarLayout();
     }
 
     public void Receive(PropertyChangedMessage<IMediaPlayer?> message)
@@ -280,6 +304,20 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
                 value: label)
             .ShowMessage());
     }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        bool isSizeMode = e.PropertyName is nameof(IsCompact) or nameof(IsMinimal);
+
+        // The small players' visual states restyle the same buttons. So the Standard bar is back before one of them
+        // starts, and the Expressive bar waits until it has ended.
+        if (isSizeMode && (IsCompact || IsMinimal)) UpdateBarLayout();
+        base.OnPropertyChanged(e);
+        if (isSizeMode) UpdateBarLayout();
+    }
+
+    private void UpdateBarLayout() =>
+        BarLayout = PlayBarLayouts.Get(_generalSettings.PlayBarStyle, IsCompact || IsMinimal, BarWidth);
 
     partial void OnIsDisplayingRemainingTimeChanged(bool value)
     {
