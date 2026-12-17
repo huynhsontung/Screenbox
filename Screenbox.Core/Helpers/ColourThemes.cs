@@ -78,6 +78,8 @@ public static class ColourThemes
             "ContentDialogBackground",
             "ToolTipBackground",
             "CommandBarFlyoutBackground",
+            "AcrylicInAppFillColorBaseBrush",
+            "AcrylicInAppFillColorDefaultBrush",
         ]),
         ("EmberMenuHoverBrush",
         [
