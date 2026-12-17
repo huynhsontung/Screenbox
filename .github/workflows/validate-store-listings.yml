@@ -1,0 +1,30 @@
+name: Validate Store Listings
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Screenbox/Strings/*/STORE.md'
+      - 'assets/store/**'
+      - 'scripts/Export-StoreListings.ps1'
+      - '.github/workflows/validate-store-listings.yml'
+  pull_request:
+    paths:
+      - 'Screenbox/Strings/*/STORE.md'
+      - 'assets/store/**'
+      - 'scripts/Export-StoreListings.ps1'
+      - '.github/workflows/validate-store-listings.yml'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate localized STORE.md files and Store assets
+        shell: pwsh
+        run: ./scripts/Export-StoreListings.ps1 -ValidateOnly
