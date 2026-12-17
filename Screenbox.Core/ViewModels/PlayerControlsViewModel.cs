@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -71,8 +70,6 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     private readonly PlayerContext _playerContext;
     private readonly IFilesService _filesService;
     private readonly IPlayQueueCoordinator _coordinator;
-
-    private Size _aspectRatio;
 
     public PlayerControlsViewModel(
         PlayQueueContext playQueue,
@@ -342,30 +339,6 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
             MediaPlayer.Play();
             MediaPlayer.Position = pos;
         });
-    }
-
-    [RelayCommand]
-    private void SetAspectRatio(string aspect)
-    {
-        switch (aspect)
-        {
-            case "Fit":
-                _aspectRatio = new Size(0, 0);
-                break;
-            case "Fill":
-                _aspectRatio = new Size(double.NaN, double.NaN);
-                break;
-            default:
-                string[] values = aspect.Split(':', StringSplitOptions.RemoveEmptyEntries);
-                if (values.Length != 2) return;
-                if (!double.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double width)) return;
-                if (!double.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double height)) return;
-                _aspectRatio = new Size(width, height);
-                break;
-        }
-
-        Messenger.Send(new ChangeAspectRatioMessage(_aspectRatio));
-        Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.AspectRatio, value: aspect).ShowMessage());
     }
 
     [RelayCommand]

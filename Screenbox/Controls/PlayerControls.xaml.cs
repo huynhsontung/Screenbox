@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
@@ -95,13 +96,11 @@ public sealed partial class PlayerControls : UserControl
         if (AspectRatioSubMenu.Items?.FirstOrDefault(x => (string)x.Tag == aspectRatio) is RadioMenuFlyoutItem
             matchItem)
         {
-            matchItem.IsChecked = true;
             matchItem.Command?.Execute(matchItem.CommandParameter);
         }
         else
         {
-            CustomAspectRatioMenuItem.IsChecked = true;
-            ViewModel.SetAspectRatioCommand.Execute(aspectRatio);
+            PlaybackSession.SetAspectRatioCommand.Execute(aspectRatio);
         }
     }
 
@@ -151,6 +150,25 @@ public sealed partial class PlayerControls : UserControl
         {
             if (item.CommandParameter is double presetRate
                 && DoubleHelper.AreClose(playbackRate, presetRate))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsAspectRatioSelected(string currentAspectRatio, string targetAspectRatio)
+    {
+        return string.Equals(currentAspectRatio, targetAspectRatio, StringComparison.Ordinal);
+    }
+
+    private bool IsCustomAspectRatio(string aspectRatio)
+    {
+        foreach (var item in AspectRatioSubMenu.Items.OfType<RadioMenuFlyoutItem>())
+        {
+            if (item.CommandParameter is string presetAspectRatio
+                && string.Equals(aspectRatio, presetAspectRatio, StringComparison.Ordinal))
             {
                 return false;
             }
