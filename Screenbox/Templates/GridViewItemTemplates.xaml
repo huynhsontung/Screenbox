@@ -17,7 +17,7 @@
             AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, ArtistName), Mode=OneWay}"
             Caption="{x:Bind helpers:ItemLabelHelper.GetValueOrFallback(ArtistName, strings:Resources.UnknownArtist), Mode=OneWay}"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
-            PlayCommand="{x:Bind PlayAlbumCommand}"
+            PlayCommand="{x:Bind PlayCommand}"
             PlayCommandParameter="{x:Bind}"
             ThumbnailHeight="{StaticResource CommonGridViewItemThumbnailHeight}"
             ThumbnailSource="{x:Bind AlbumArt, Mode=OneWay}">
@@ -35,7 +35,7 @@
             CornerRadius="{StaticResource CircularCornerRadius}"
             HorizontalTextAlignment="Center"
             IsPlaying="{x:Bind IsPlaying, Mode=OneWay}"
-            PlayCommand="{x:Bind PlayArtistCommand}"
+            PlayCommand="{x:Bind PlayCommand}"
             PlayCommandParameter="{x:Bind}"
             ThumbnailHeight="{StaticResource CommonGridViewItemThumbnailHeight}">
             <controls:CommonGridViewItem.PlaceholderIconSource>

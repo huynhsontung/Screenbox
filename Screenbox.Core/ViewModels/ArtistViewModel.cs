@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -67,7 +66,7 @@ public sealed partial class ArtistViewModel : ObservableRecipient,
     }
 
     [RelayCommand(CanExecute = nameof(HasSongs))]
-    private void PlayArtist()
+    private void Play()
     {
         if (RelatedSongs.Count == 0)
             return;
@@ -84,7 +83,7 @@ public sealed partial class ArtistViewModel : ObservableRecipient,
     }
 
     [RelayCommand(CanExecute = nameof(HasSongs))]
-    private void PlayArtistNext()
+    private void PlayNext()
     {
         if (RelatedSongs.Count == 0)
             return;
@@ -93,7 +92,7 @@ public sealed partial class ArtistViewModel : ObservableRecipient,
     }
 
     [RelayCommand(CanExecute = nameof(HasSongs))]
-    private void AddArtistToQueue()
+    private void AddToQueue()
     {
         if (RelatedSongs.Count == 0)
             return;
@@ -104,9 +103,9 @@ public sealed partial class ArtistViewModel : ObservableRecipient,
     private void RelatedSongsOnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         OnPropertyChanged(nameof(HasSongs));
-        PlayArtistCommand.NotifyCanExecuteChanged();
-        PlayArtistNextCommand.NotifyCanExecuteChanged();
-        AddArtistToQueueCommand.NotifyCanExecuteChanged();
+        PlayCommand.NotifyCanExecuteChanged();
+        PlayNextCommand.NotifyCanExecuteChanged();
+        AddToQueueCommand.NotifyCanExecuteChanged();
     }
 
     private static List<MediaViewModel> GetAlbumSortedSongs(IEnumerable<MediaViewModel> songs)

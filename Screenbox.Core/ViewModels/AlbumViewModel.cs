@@ -108,9 +108,9 @@ public sealed partial class AlbumViewModel : ObservableRecipient,
     {
         UpdateProperties();
         OnPropertyChanged(nameof(HasSongs));
-        PlayAlbumCommand.NotifyCanExecuteChanged();
-        PlayAlbumNextCommand.NotifyCanExecuteChanged();
-        AddAlbumToQueueCommand.NotifyCanExecuteChanged();
+        PlayCommand.NotifyCanExecuteChanged();
+        PlayNextCommand.NotifyCanExecuteChanged();
+        AddToQueueCommand.NotifyCanExecuteChanged();
     }
 
     public void UpdateProperties()
@@ -130,7 +130,7 @@ public sealed partial class AlbumViewModel : ObservableRecipient,
     }
 
     [RelayCommand(CanExecute = nameof(HasSongs))]
-    private void PlayAlbum()
+    private void Play()
     {
         if (RelatedSongs.Count == 0)
             return;
@@ -147,7 +147,7 @@ public sealed partial class AlbumViewModel : ObservableRecipient,
     }
 
     [RelayCommand(CanExecute = nameof(HasSongs))]
-    private void PlayAlbumNext()
+    private void PlayNext()
     {
         if (RelatedSongs.Count == 0)
             return;
@@ -156,7 +156,7 @@ public sealed partial class AlbumViewModel : ObservableRecipient,
     }
 
     [RelayCommand(CanExecute = nameof(HasSongs))]
-    private void AddAlbumToQueue()
+    private void AddToQueue()
     {
         if (RelatedSongs.Count == 0)
             return;
