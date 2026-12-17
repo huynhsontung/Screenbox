@@ -12,6 +12,7 @@
     xmlns:strings="using:Screenbox.Strings"
     Width="280"
     AutomationProperties.Name="{x:Bind strings:Resources.CastToDevice}"
+    FocusVisualMargin="-8"
     IsTabStop="True"
     UseSystemFocusVisuals="True"
     d:DesignHeight="300"

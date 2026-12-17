@@ -250,7 +250,9 @@ public sealed partial class PlayerControls : UserControl
         if (IsExpressive) return;
         double width = ViewModel.IsMinimal ? ViewModel.BarWidth : double.PositiveInfinity;
         TimeDisplay.SetFigure(null, width >= 420);
-        ShuffleButton.Visibility = ShowWhen(width >= 340 && !Clip.IsClipping);
+
+        // Picture in picture hides Shuffle with a visual state, which a value set here would undo.
+        if (!ViewModel.IsCompact) ShuffleButton.Visibility = ShowWhen(width >= 340 && !Clip.IsClipping);
     }
 
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -261,7 +263,11 @@ public sealed partial class PlayerControls : UserControl
             UpdateBar();
         }
 
-        if (e.PropertyName is nameof(PlayerControlsViewModel.BarLayout) or nameof(PlayerControlsViewModel.IsMinimal)) UpdateMiniPlayer();
+        if (e.PropertyName is nameof(PlayerControlsViewModel.BarLayout) or nameof(PlayerControlsViewModel.IsMinimal)
+            or nameof(PlayerControlsViewModel.IsCompact))
+        {
+            UpdateMiniPlayer();
+        }
     }
 
     private void SeekBarViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
