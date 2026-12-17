@@ -110,7 +110,16 @@ internal static class EmberThemeResources
             if (FindEmberDictionary(appResources) is { } ember && FindNativeDictionary(appResources) is { } native)
             {
                 // Before the tokens are copied into WinUI's brushes, which only take colours at start-up.
-                ApplyColourTheme(ember, colourTheme);
+                try
+                {
+                    ApplyColourTheme(ember, colourTheme);
+                }
+                catch (Exception e)
+                {
+                    // What was written stays, and the rest keeps Ember's colours.
+                    Debug.WriteLine($"Could not apply the colour theme: {e}");
+                }
+
                 ApplyToControls(ember, DarkThemeKey);
                 ApplyToControls(ember, LightThemeKey);
                 ApplyToTheme(native, ember, DarkThemeKey);

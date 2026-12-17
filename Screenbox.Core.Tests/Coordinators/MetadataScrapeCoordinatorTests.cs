@@ -621,7 +621,11 @@ public sealed class MetadataScrapeCoordinatorTests
         await Assert.That(scan.Percentage).IsEqualTo(0);
 
         scan.Progress = new MetadataScanProgress(14, 62);
-        await Assert.That(scan.Percentage).IsEqualTo(22);
+        await Assert.That(scan.Percentage).IsEqualTo(20);
+
+        // The last folder is still being checked.
+        scan.Progress = new MetadataScanProgress(62, 62);
+        await Assert.That(scan.Percentage).IsLessThan(100);
 
         scan.Stop();
         await Assert.That(token.IsCancellationRequested).IsTrue();

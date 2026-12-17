@@ -31,7 +31,7 @@
             Padding="4,0"
             HorizontalAlignment="Left"
             VerticalAlignment="Stretch"
-            AutomationProperties.HelpText="{x:Bind GetShownTimeLabel(IsRemainingTimeVisible), Mode=OneWay}"
+            AutomationProperties.HelpText="{x:Bind GetShownTimeLabel(IsRemainingTimeVisible, Time), Mode=OneWay}"
             AutomationProperties.Name="{x:Bind GetToggleLabel(IsRemainingTimeVisible), Mode=OneWay}"
             BorderThickness="0"
             Click="TimeButton_OnClick"

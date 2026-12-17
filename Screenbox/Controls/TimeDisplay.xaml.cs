@@ -142,8 +142,9 @@ public sealed partial class TimeDisplay : UserControl
     private string GetToggleLabel(bool isRemainingTimeVisible) =>
         isRemainingTimeVisible ? Strings.Resources.ShowElapsedTime : Strings.Resources.ShowRemainingTime;
 
-    private string GetShownTimeLabel(bool isRemainingTimeVisible) =>
-        isRemainingTimeVisible ? Strings.Resources.TimeRemaining : Strings.Resources.TimeElapsed;
+    private string GetShownTimeLabel(bool isRemainingTimeVisible, double time) => isRemainingTimeVisible
+        ? $"{Strings.Resources.TimeRemaining}, {Humanizer.ToDuration(Length - time)}"
+        : $"{Strings.Resources.TimeElapsed}, {Humanizer.ToDuration(time)}";
 
     private string GetRemainingTime(double currentTime) => Humanizer.ToDuration(currentTime - Length);
 

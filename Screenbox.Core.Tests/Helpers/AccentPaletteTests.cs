@@ -62,7 +62,7 @@ public sealed class AccentPaletteTests
         await Assert.That(palette.IsAdjusted).IsTrue();
         await Assert.That(Luminance(palette.Accent)).IsLessThan(Luminance(yellow));
         await Assert.That(palette.PageContrast).IsGreaterThanOrEqualTo(3);
-        await Assert.That(AccentPalette.ContrastRatio(palette.Accent, Hex(0xEFE6DA))).IsBetween(3, 3.3);
+        await Assert.That(AccentPalette.ContrastRatio(palette.Accent, Hex(0xE5DACB))).IsBetween(3, 3.6);
         await Assert.That(palette.LabelContrast).IsGreaterThanOrEqualTo(4.5);
     }
 

@@ -672,7 +672,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         bool whenOnAndChanged = AdvancedMode && argsChanged;
 
         // WinUI's controls keep the accent they started with, so only a restart finishes an accent change
-        bool accentChanged = _initialValues.AccentMode != AccentMode ||
+        bool accentChanged = GetAccentSource(_initialValues.AccentMode, _initialValues.ColourTheme) != GetAccentSource(AccentMode, ColourTheme) ||
                              (AccentMode == (int)AccentOption.Custom && _initialValues.CustomAccent != CustomAccent);
 
         // Ultra dark's colours are written at start-up, so only a restart moves into or out of it
@@ -684,4 +684,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         // Combine everything
         IsRelaunchRequired = upscalingChanged || languageChanged || whenOn || whenOff || whenOnAndChanged || accentChanged || ultraDarkChanged || lookChanged;
     }
+
+    /// <summary>On the Ember theme, On theme and Ember are the same accent.</summary>
+    private static int GetAccentSource(int accentMode, int colourTheme) =>
+        accentMode == (int)AccentOption.Ember && colourTheme == (int)ColourThemeOption.Ember ? (int)AccentOption.Theme : accentMode;
 }

@@ -210,7 +210,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         IsCategoryRoot = false;
         HasLoadError = false;
         IsEmpty = false;
-        IsWaiting = true;
+        IsWaiting = Items.Count == 0;
         IsPosterKnown = false;
         Task? posterTask = null;
         Library = parameter is "MusicLibrary" || NavData?.RootViewModelType == typeof(MusicPageViewModel)
@@ -255,8 +255,9 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
             _logger.LogError("Failed to read a folder ({ExceptionType}, 0x{HResult:X8}).", e.GetType().Name, e.HResult);
             IsEmpty = false;
 
-            // The last listing is worth more than the error, unless the page has none to show.
-            HasLoadError = Items.Count == 0;
+            // A library's last listing is worth more than the error. A folder read only part-way would pass for a whole one.
+            HasLoadError = !IsCategoryRoot || Items.Count == 0;
+            if (HasLoadError) ClearItems();
         }
         finally
         {
@@ -668,9 +669,17 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         bool isUnchanged = known is { Count: > 0 } && known.Select(item => item.Path).SequenceEqual(found.Select(item => item.Path));
 
         // A category may have been edited while the disk was being read; those sections stay.
-        if (!isUnchanged) ShowRoot(found, IsCategoryRoot ? _categories : categories);
+        if (!isUnchanged)
+        {
+            if (known is { Count: > 0 }) Relisting?.Invoke();
+            ShowRoot(found, IsCategoryRoot ? _categories : categories);
+        }
+
         FinishItems();
     }
+
+    /// <summary>Raised just before tiles already on screen are replaced, so the page can keep its place.</summary>
+    public event Action? Relisting;
 
     private void ShowRoot(IReadOnlyList<IStorageItem> items, List<FolderCategoryDto> categories)
     {
@@ -693,6 +702,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     private async Task FetchFolderContentAsync(StorageFolder folder)
     {
         Items.Clear();
+        IsWaiting = true;
         _playableItems.Clear();
 
         ShowLoadingLineLater();

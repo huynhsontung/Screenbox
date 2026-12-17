@@ -57,6 +57,8 @@ public sealed class ColourThemesTests
                 Check(failures, $"{name}: pressed on {surfaceName}", colours.SurfacePressed, surface, PageRow);
             }
 
+            // A light page needs as clear a step as a dark one.
+            Check(failures, $"{name}: hover on the page itself", colours.SurfaceHover, colours.Page, 1.15);
             Check(failures, $"{name}: pressed against hover", colours.SurfacePressed, colours.SurfaceHover, PageRow);
         }
 

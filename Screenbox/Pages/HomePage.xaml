@@ -575,12 +575,20 @@
                             Command="{x:Bind ViewModel.BrowseVideosCommand}"
                             Content="{x:Bind strings:Resources.BrowseVideos}"
                             Style="{StaticResource AccentButtonStyle}"
-                            Visibility="{x:Bind controls:PlayerControls.HideWhen(ViewModel.IsLibraryEmpty), Mode=OneWay}" />
+                            Visibility="{x:Bind controls:PlayerControls.HideWhen(ViewModel.IsLibraryEmpty), Mode=OneWay}">
+                            <interactivity:Interaction.Behaviors>
+                                <behaviors:AutoFocusBehavior />
+                            </interactivity:Interaction.Behaviors>
+                        </Button>
                         <Button
                             Command="{x:Bind ViewModel.AddFolderCommand}"
                             Content="{x:Bind strings:Resources.AddFolder}"
                             Style="{StaticResource AccentButtonStyle}"
-                            Visibility="{x:Bind ViewModel.IsLibraryEmpty, Mode=OneWay}" />
+                            Visibility="{x:Bind ViewModel.IsLibraryEmpty, Mode=OneWay}">
+                            <interactivity:Interaction.Behaviors>
+                                <behaviors:AutoFocusBehavior />
+                            </interactivity:Interaction.Behaviors>
+                        </Button>
                     </Grid>
                 </sbuc:ContentUnavailableView.ActionContent>
             </sbuc:ContentUnavailableView>

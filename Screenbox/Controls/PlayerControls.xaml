@@ -220,6 +220,13 @@
                     KeyTipPlacementMode="Left"
                     Text="{x:Bind strings:Resources.AudioAndCaption}"
                     Visibility="Collapsed" />
+                <MenuFlyoutItem
+                    x:Name="ChaptersMenuItem"
+                    Click="ChaptersMenuItem_OnClick"
+                    Icon="{ui:FontIcon Glyph=&#xE8FD;,
+                                       MirroredWhenRightToLeft=True}"
+                    Text="{x:Bind strings:Resources.Chapters}"
+                    Visibility="Collapsed" />
                 <MenuFlyoutSubItem
                     x:Name="AspectRatioSubMenu"
                     AccessKey="{x:Bind strings:KeyboardResources.MenuItemAspectRatioKey}"

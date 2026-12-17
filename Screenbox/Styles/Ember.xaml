@@ -151,8 +151,8 @@
             <SolidColorBrush x:Key="EmberPageBrush" Color="#F6EFE6" />
             <SolidColorBrush x:Key="EmberPageTopBrush" Color="#FBF5EC" />
             <SolidColorBrush x:Key="EmberSurfaceBrush" Color="#FFFAF4" />
-            <SolidColorBrush x:Key="EmberSurfaceHoverBrush" Color="#EFE6DA" />
-            <SolidColorBrush x:Key="EmberSurfacePressedBrush" Color="#E5DACB" />
+            <SolidColorBrush x:Key="EmberSurfaceHoverBrush" Color="#E5DACB" />
+            <SolidColorBrush x:Key="EmberSurfacePressedBrush" Color="#DFD3C2" />
             <SolidColorBrush x:Key="EmberOverlayBrush" Color="#FFFAF4" />
             <SolidColorBrush x:Key="EmberStrokeSubtleBrush" Color="#DCCFBF" />
             <SolidColorBrush x:Key="EmberStrokeControlBrush" Color="#7E6C5D" />

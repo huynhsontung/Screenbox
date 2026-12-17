@@ -70,6 +70,7 @@ public sealed partial class FolderViewPage : Page
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         FolderView.ChoosingItemContainer += FolderViewOnChoosingItemContainer;
         ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
+        ViewModel.Relisting += ViewModel_OnRelisting;
         // Ctrl+click starts choosing folders. Handled events too, because the grid handles its own presses.
         FolderView.AddHandler(PointerPressedEvent, new PointerEventHandler(FolderView_OnPointerPressed), true);
     }
@@ -134,6 +135,20 @@ public sealed partial class FolderViewPage : Page
             // Done once, or the end of a slow read would move a page that has since been scrolled back to its top.
             if (_scrollViewer.ScrollableHeight >= _contentVerticalOffset) _contentVerticalOffset = 0;
         }
+    }
+
+    /// <summary>Keeps the page where it is when the disk turns out to hold something new.</summary>
+    private void ViewModel_OnRelisting()
+    {
+        if (_scrollViewer is not { VerticalOffset: > 0 }) return;
+        _contentVerticalOffset = _scrollViewer.VerticalOffset;
+
+        // Once the new tiles are in, which happens before anything queued here.
+        Windows.System.DispatcherQueue.GetForCurrentThread().TryEnqueue(() =>
+        {
+            FolderView.UpdateLayout();
+            RestoreScrollVerticalOffset();
+        });
     }
 
     private void FolderView_OnItemClick(object sender, ItemClickEventArgs e)

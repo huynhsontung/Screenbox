@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Screenbox.Core.Models;
@@ -19,8 +20,8 @@ public sealed partial class MetadataScanContext : ObservableObject
     [NotifyPropertyChangedFor(nameof(Percentage))]
     public partial MetadataScanProgress Progress { get; internal set; }
 
-    /// <summary>Gets the scan's progress from 0 to 100.</summary>
-    public int Percentage => Progress.FolderCount == 0 ? 0 : Progress.Folder * 100 / Progress.FolderCount;
+    /// <summary>Gets the scan's progress from 0 to 100. The folder being checked now does not count as done.</summary>
+    public int Percentage => Progress.FolderCount == 0 ? 0 : Math.Max(Progress.Folder - 1, 0) * 100 / Progress.FolderCount;
 
     private CancellationTokenSource? _cancellation;
 

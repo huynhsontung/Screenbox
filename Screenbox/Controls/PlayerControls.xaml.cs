@@ -105,6 +105,11 @@ public sealed partial class PlayerControls : UserControl
         AudioSubtitlePickerFlyout.ShowAt(MoreButton, new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
     }
 
+    private void ChaptersMenuItem_OnClick(object sender, RoutedEventArgs e)
+    {
+        ChapterButton.Flyout.ShowAt(MoreButton, new FlyoutShowOptions { Placement = GlobalizationHelper.MirrorWhenRightToLeft(FlyoutPlacementMode.TopEdgeAlignedRight) });
+    }
+
     private void SeparateSubtitlesNote_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         SeparateSubtitlesNote.Margin = new Thickness(8, -e.NewSize.Height - 12, 8, 0);
@@ -249,7 +254,7 @@ public sealed partial class PlayerControls : UserControl
 
     private void SeekBarViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SeekBarViewModel.Chapters)) UpdateBar();
+        if (e.PropertyName is nameof(SeekBarViewModel.Chapters) or nameof(SeekBarViewModel.Length)) UpdateBar();
     }
 
     /// <summary>
@@ -362,9 +367,13 @@ public sealed partial class PlayerControls : UserControl
         bool hasChapter = GetChapterVisibility(
             ViewModel.PlayerShowChapters, SeekBar.ViewModel.Chapters.Count, isClipping, layout) == Visibility.Visible;
         bool hasLength = !isClipping && layout != PlayBarLayout.Tiny && !(layout == PlayBarLayout.Small && hasChapter);
-        TimeDisplay.SetFigure(layout switch { PlayBarLayout.Tiny => 28, PlayBarLayout.Small => 32, _ => 40 }, hasLength);
+        // An hour or more takes two more figures, which the narrowest bar only has room for at a smaller size.
+        bool isLong = SeekBar.ViewModel.Length >= TimeSpan.FromHours(1).TotalMilliseconds;
+        TimeDisplay.SetFigure(layout switch { PlayBarLayout.Tiny => isLong ? 22 : 28, PlayBarLayout.Small => 32, _ => 40 }, hasLength);
         Set(TimeDisplay, MarginProperty, new Thickness(isTight ? 8 : 10, 0, 0, 0));
         Set(TimeDisplay, VisibilityProperty, ShowWhen(!isClipping || layout != PlayBarLayout.Tiny));
+        Set(ChaptersMenuItem, VisibilityProperty, ShowWhen(layout == PlayBarLayout.Tiny && !isClipping
+            && ViewModel.PlayerShowChapters && SeekBar.ViewModel.Chapters.Count > 0));
         Set(ChapterButton, StyleProperty, buttonStyle);
         Set(ChapterButton, PaddingProperty, new Thickness(12, 0, 12, 1));
 

@@ -1192,6 +1192,9 @@
   <data name="PreviousTrack" xml:space="preserve">
     <value>Previous track</value>
   </data>
+  <data name="Chapters" xml:space="preserve">
+    <value>Chapters</value>
+  </data>
   <data name="NextChapter" xml:space="preserve">
     <value>Next chapter</value>
   </data>

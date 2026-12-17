@@ -43,10 +43,19 @@ public sealed class FolderRootListingTests
         yield return items;
     }
 
-    private FolderViewPageViewModel CreateViewModel(string categoryPath, Task gate, params IStorageItem[] onDisk)
+    private static async IAsyncEnumerable<IReadOnlyList<IStorageItem>> ReadThenFailAsync(IStorageItem item)
+    {
+        yield return [item];
+        await Task.FromException(new IOException("offline"));
+    }
+
+    private FolderViewPageViewModel CreateViewModel(string categoryPath, Task gate, params IStorageItem[] onDisk) =>
+        CreateViewModel(categoryPath, () => ReadAsync(gate, onDisk));
+
+    private FolderViewPageViewModel CreateViewModel(string categoryPath, Func<object?> read)
     {
         DispatcherQueueTestHelper.EnsureDispatcherQueue();
-        IFilesService files = FolderLoadFailureTests.FakeFilesService.Create(() => ReadAsync(gate, onDisk));
+        IFilesService files = FolderLoadFailureTests.FakeFilesService.Create(read);
         var factory = new StorageItemViewModelFactory(files, null!, null!, NullLogger<StorageItemViewModel>.Instance, null!, null!, null!);
         return new FolderViewPageViewModel(files, null!, factory, null!, null!, null!, null!, new OneCategory(categoryPath), _settings,
             _library, NullLogger<FolderViewPageViewModel>.Instance);
@@ -68,15 +77,34 @@ public sealed class FolderRootListingTests
 
         // Nothing pumps the dispatcher queue in a test, so an await that came back to it would never finish.
         SynchronizationContext.SetSynchronizationContext(null);
+        string beforeRelisting = string.Empty;
+        vm.Relisting += () => beforeRelisting = Describe(vm);
         Task loading = vm.FetchRootContentAsync(first);
         await Assert.That(Describe(vm)).IsEqualTo("Anime: Lantern Hours");
+        await Assert.That(beforeRelisting).IsEmpty();
         await Assert.That(vm.IsWaiting).IsFalse();
 
         gate.SetResult();
         await loading;
         await Assert.That(Describe(vm)).IsEqualTo("Anime: Lantern Hours | Other: Northline");
+        await Assert.That(beforeRelisting).IsEqualTo("Anime: Lantern Hours");
         await Assert.That(vm.FolderCount).IsEqualTo(2);
         await Assert.That(_library.RootListings[MediaPlaybackType.Video].Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Folder_ReadOnlyPartWay_ShowsTheErrorInsteadOfAShortList()
+    {
+        StorageFolder folder = await CreateFolderAsync("Lantern Hours");
+        FolderViewPageViewModel vm = CreateViewModel(folder.Path, () => ReadThenFailAsync(folder));
+        int mostShown = 0;
+        vm.Items.CollectionChanged += (_, _) => mostShown = Math.Max(mostShown, vm.Items.Count);
+        SynchronizationContext.SetSynchronizationContext(null);
+        await vm.OnNavigatedTo(new[] { folder });
+
+        await Assert.That(mostShown).IsEqualTo(1);
+        await Assert.That(vm.HasLoadError).IsTrue();
+        await Assert.That(vm.Items.Count).IsEqualTo(0);
     }
 
     [Test]

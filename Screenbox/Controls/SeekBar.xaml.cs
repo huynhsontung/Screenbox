@@ -43,6 +43,7 @@ public sealed partial class SeekBar : UserControl
     private readonly ToolTip _previewToolTip;
     private readonly ValueTween _ripple;
     private bool _isExpressive;
+    private double _drawnHandle;
 
     public SeekBar()
     {
@@ -55,7 +56,11 @@ public sealed partial class SeekBar : UserControl
 
         _ripple = new ValueTween(_ => DrawTrack());
         ViewModel.PropertyChanged += ViewModelOnPropertyChanged;
-        SeekBarSlider.ValueChanged += (_, _) => DrawTrack();
+        SeekBarSlider.ValueChanged += (_, _) =>
+        {
+            // The position changes several times a second, which is rarely far enough to see.
+            if (Math.Abs(GetHandlePosition() - _drawnHandle) >= 0.5) DrawTrack();
+        };
     }
 
     private void ViewModelOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -107,6 +112,9 @@ public sealed partial class SeekBar : UserControl
 
     private void ExpressiveTrack_OnSizeChanged(object sender, SizeChangedEventArgs e) => DrawTrack();
 
+    private double GetHandlePosition() =>
+        ViewModel.Length > 0 ? Math.Clamp(SeekBarSlider.Value / ViewModel.Length, 0, 1) * ExpressiveTrack.ActualWidth : 0;
+
     private void DrawTrack()
     {
         double width = ExpressiveTrack.ActualWidth;
@@ -115,7 +123,7 @@ public sealed partial class SeekBar : UserControl
         double middle = ExpressiveTrack.Height / 2;
         double length = ViewModel.Length;
         bool hasLength = length > 0;
-        double handle = hasLength ? Math.Clamp(SeekBarSlider.Value / length, 0, 1) * width : 0;
+        double handle = _drawnHandle = GetHandlePosition();
         double playedEnd = hasLength ? handle - SeekTrackGeometry.HandleGap : 0;
         double restStart = hasLength ? handle + SeekTrackGeometry.HandleGap : 0;
 
