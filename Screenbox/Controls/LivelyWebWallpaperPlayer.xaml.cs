@@ -77,6 +77,9 @@ public sealed partial class LivelyWebWallpaperPlayer : UserControl
             case nameof(ViewModel.Source):
                 await UpdatePage();
                 break;
+            case nameof(ViewModel.IsPlaying):
+                await UpdatePauseState();
+                break;
         }
     }
 
@@ -138,6 +141,7 @@ public sealed partial class LivelyWebWallpaperPlayer : UserControl
 
         await ViewModel.UpdateLivelyProperties(sender);
         await UpdateCurrentTrack();
+        await UpdatePauseState();
         ViewModel.IsLoading = false;
     }
 
@@ -202,6 +206,6 @@ public sealed partial class LivelyWebWallpaperPlayer : UserControl
     private async Task UpdatePauseState()
     {
         if (_webView is null) return;
-        await ViewModel.UpdatePauseState(_webView, Visibility == Visibility.Collapsed);
+        await ViewModel.UpdatePauseState(_webView, Visibility == Visibility.Collapsed || !ViewModel.IsPlaying);
     }
 }
