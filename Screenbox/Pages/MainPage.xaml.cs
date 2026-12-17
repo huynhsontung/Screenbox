@@ -86,6 +86,10 @@ public sealed partial class MainPage : Page, IContentFrame
 
         _accessibilitySettings.HighContrastChanged += AccessibilitySettings_HighContrastChanged;
         UpdateWindowBackground();
+
+        MotionHelper.GateImplicitAnimations(AppTitleBar);
+        NavView.AreAnimationsEnabled = MotionHelper.IsMotionAllowed;
+        MotionHelper.FollowMotion(this, () => NavView.AreAnimationsEnabled = MotionHelper.IsMotionAllowed);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -356,24 +360,24 @@ public sealed partial class MainPage : Page, IContentFrame
     {
         if (ViewModel.PlayerVisible)
         {
-            VisualStateManager.GoToState(this, "Hidden", true);
+            VisualStateManager.GoToState(this, "Hidden", MotionHelper.IsMotionAllowed);
             return;
         }
 
         switch (displayMode)
         {
             case NavigationViewDisplayMode.Minimal:
-                VisualStateManager.GoToState(this, "Minimal", true);
+                VisualStateManager.GoToState(this, "Minimal", MotionHelper.IsMotionAllowed);
                 break;
             case NavigationViewDisplayMode.Compact when paneOpen:
-                VisualStateManager.GoToState(this, "CompactPaneOverlay", true);
+                VisualStateManager.GoToState(this, "CompactPaneOverlay", MotionHelper.IsMotionAllowed);
                 break;
             case NavigationViewDisplayMode.Expanded when paneOpen:
-                VisualStateManager.GoToState(this, "Expanded", true);
+                VisualStateManager.GoToState(this, "Expanded", MotionHelper.IsMotionAllowed);
                 break;
             case NavigationViewDisplayMode.Expanded:
             case NavigationViewDisplayMode.Compact:
-                VisualStateManager.GoToState(this, "Compact", true);
+                VisualStateManager.GoToState(this, "Compact", MotionHelper.IsMotionAllowed);
                 break;
         }
     }

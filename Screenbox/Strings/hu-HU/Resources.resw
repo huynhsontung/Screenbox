@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Beállítások</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Udvözöl a Screenbox</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>Kezdésként játszuk le a médiatartalmaid valamelyikét.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Tulajdonságok</value>
   </data>

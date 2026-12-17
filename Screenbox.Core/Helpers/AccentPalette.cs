@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using Screenbox.Core.Enums;
 using Windows.UI;
 
@@ -9,10 +10,10 @@ namespace Screenbox.Core.Helpers;
 /// An accent colour made readable on one theme, with its hover, pressed and label colours. Pure logic, so every
 /// colour a user can pick is checked by the tests rather than by eye.
 /// </summary>
-/// <param name="Accent">The accent itself, at least 3:1 on <paramref name="Page"/>.</param>
+/// <param name="Accent">The accent itself, at least 3:1 on the page, on a menu and on a row under the pointer.</param>
 /// <param name="Hover">The accent under the pointer, held to the same two thresholds.</param>
 /// <param name="Pressed">The accent while pressed, held to the same two thresholds.</param>
-/// <param name="Label">Ink or paper, whichever measures higher on the accent, at least 4.5:1 on all three.</param>
+/// <param name="Label">The text on the accent, at least 4.5:1 on all three.</param>
 /// <param name="Page">The page colour of the theme the palette was made for.</param>
 /// <param name="IsAdjusted">Whether the requested colour had to be lightened or darkened to pass.</param>
 public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Color Label, Color Page, bool IsAdjusted)
@@ -27,22 +28,19 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
     private const double HoverShift = 0.05;
     private const double PressedShift = 0.1;
     private const double MenuHoverShare = 0.2;
-    private const double MenuPressedShare = 0.28;
+    private const double MenuPressedExtraShare = 0.08;
+
+    // The light menus and Ultra dark's greys sit under this, and have no colour to lose.
+    private const int MenuColourThreshold = 16;
+
+    /// <summary>The least a menu item under the pointer needs to stand out from its menu.</summary>
+    public const double MenuHoverThreshold = 1.25;
 
     private static readonly Color Ink = Rgb(0x1A, 0x0B, 0x05);
     private static readonly Color Paper = Rgb(0xFF, 0xF8, 0xF1);
-    private static readonly Color DarkPage = Rgb(0x15, 0x10, 0x0D);
-    private static readonly Color LightPage = Rgb(0xF6, 0xEF, 0xE6);
 
-    // These must match Styles/Ember.xaml, which Screenbox.Core.Tests checks.
-    private static readonly AccentPalette EmberDark = new(
-        Rgb(0xFF, 0x6D, 0x45), Rgb(0xFF, 0x85, 0x60), Rgb(0xE8, 0x54, 0x2C), Ink, DarkPage, false);
-
-    private static readonly AccentPalette EmberLight = new(
-        Rgb(0xBF, 0x35, 0x17), Rgb(0xA9, 0x2C, 0x11), Rgb(0x8F, 0x24, 0x0C), Paper, LightPage, false);
-
-    /// <summary>The Ember accent, the default. Each theme gets its own tokens for it.</summary>
-    public static Color Ember { get; } = EmberDark.Accent;
+    /// <summary>The Ember accent. A dark and a light page each get their own drawn colours for it.</summary>
+    public static Color Ember { get; } = ColourThemes.Get(ColourThemeOption.Ember).Dark.Accent;
 
     /// <summary>How far the label stands out from the accent.</summary>
     public double LabelContrast => ContrastRatio(Label, Accent);
@@ -51,28 +49,40 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
     public double PageContrast => ContrastRatio(Accent, Page);
 
     /// <summary>
+    /// Makes the palette the Appearance settings ask for. On theme and Ember take the colours drawn for them exactly;
+    /// any other colour is adjusted to read on this theme.
+    /// </summary>
+    /// <param name="mode">The accent mode setting.</param>
+    /// <param name="requested">The colour from <see cref="Resolve"/>. Not read in <see cref="AccentOption.Theme"/> mode.</param>
+    /// <param name="colours">The colours of the theme it will be used on.</param>
+    /// <param name="isDarkTheme">Whether the palette is for the dark theme.</param>
+    public static AccentPalette Create(AccentOption mode, Color requested, ThemeColours colours, bool isDarkTheme) =>
+        mode == AccentOption.Theme ? FromTheme(colours, colours.Page) : Create(requested, colours, isDarkTheme);
+
+    /// <summary>
     /// Makes a palette from a requested colour. Ember returns its tokens exactly. Any other colour is lightened on
-    /// the dark theme or darkened on the light one, in small steps, until it is at least 3:1 on the page and ink or
-    /// paper is at least 4.5:1 on it. Both tests are needed: a mid tone can stand out from the page while neither
-    /// label reaches 4.5:1 on it.
+    /// the dark theme or darkened on the light one, in small steps, until it is at least 3:1 on the page, on a menu and
+    /// on a row under the pointer, and ink or paper is at least 4.5:1 on it. Both tests are needed: a mid tone can stand
+    /// out from the page while neither label reaches 4.5:1 on it.
     /// </summary>
     /// <param name="requested">The colour asked for. Its alpha is ignored.</param>
+    /// <param name="colours">The colours of the theme it will be used on.</param>
     /// <param name="isDarkTheme">Whether the palette is for the dark theme.</param>
-    public static AccentPalette Create(Color requested, bool isDarkTheme)
+    public static AccentPalette Create(Color requested, ThemeColours colours, bool isDarkTheme)
     {
         requested.A = 255;
         if (requested == Ember)
         {
-            return isDarkTheme ? EmberDark : EmberLight;
+            return FromTheme(ColourThemes.GetColours(ColourThemeOption.Ember, isDarkTheme, isUltraDark: false), colours.Page);
         }
 
-        Color page = isDarkTheme ? DarkPage : LightPage;
+        Color[] surfaces = [colours.Page, colours.SurfaceHover, colours.Overlay];
         double direction = isDarkTheme ? 1 : -1;
         (double hue, double saturation, double lightness) = ToHsl(requested);
 
         // Stops at white or black at the latest, which pass on the dark and light page respectively.
         Color accent = requested;
-        while (!IsReadable(accent, page) && (isDarkTheme ? lightness < 1 : lightness > 0))
+        while (!IsReadable(accent, surfaces) && (isDarkTheme ? lightness < 1 : lightness > 0))
         {
             lightness = Math.Clamp(lightness + (direction * Step), 0, 1);
             accent = FromHsl(hue, saturation, lightness);
@@ -81,9 +91,9 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
         Color label = ContrastRatio(Ink, accent) >= ContrastRatio(Paper, accent) ? Ink : Paper;
 
         // As with Ember: lighter under the pointer on dark, darker on light, and darker again when pressed.
-        Color hover = Shift(accent, hue, saturation, lightness, direction * HoverShift, label, page);
-        Color pressed = Shift(accent, hue, saturation, lightness, -PressedShift, label, page);
-        return new AccentPalette(accent, hover, pressed, label, page, accent != requested);
+        Color hover = Shift(accent, hue, saturation, lightness, direction * HoverShift, label, surfaces);
+        Color pressed = Shift(accent, hue, saturation, lightness, -PressedShift, label, surfaces);
+        return new AccentPalette(accent, hover, pressed, label, colours.Page, accent != requested);
     }
 
     /// <summary>
@@ -104,18 +114,22 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
         };
     }
 
+    private static AccentPalette FromTheme(ThemeColours colours, Color page) =>
+        new(colours.Accent, colours.AccentHover, colours.AccentPressed, colours.OnAccent, page, IsAdjusted: false);
+
     /// <summary>
-    /// The background of a menu item under the pointer: the accent mixed 20% into the menu's surface, so it shows on
-    /// the surface whatever the accent.
+    /// The background of a menu item under the pointer: the accent mixed into the menu's surface, 20% or as much more as
+    /// it takes to reach <see cref="MenuHoverThreshold"/>. A grey accent on a grey surface needs the extra. An accent
+    /// opposite the surface's own colour, such as Tidepool's coral on teal, would only mix to grey, so white stands in.
     /// </summary>
     /// <param name="accent">The accent, as made for the menu's theme.</param>
     /// <param name="surface">The menu's own surface colour.</param>
-    public static Color MenuHover(Color accent, Color surface) => Mix(accent, surface, MenuHoverShare);
+    public static Color MenuHover(Color accent, Color surface) => MixIntoMenu(accent, surface, 0);
 
-    /// <summary>The background of a pressed menu item: the accent mixed 28% into the menu's surface.</summary>
+    /// <summary>The background of a pressed menu item: more of the accent again than <see cref="MenuHover"/>.</summary>
     /// <param name="accent">The accent, as made for the menu's theme.</param>
     /// <param name="surface">The menu's own surface colour.</param>
-    public static Color MenuPressed(Color accent, Color surface) => Mix(accent, surface, MenuPressedShare);
+    public static Color MenuPressed(Color accent, Color surface) => MixIntoMenu(accent, surface, MenuPressedExtraShare);
 
     /// <summary>Formats an opaque colour for storage, as <c>#RRGGBB</c>.</summary>
     public static string ToHex(Color colour) => $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}";
@@ -184,16 +198,16 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
 
     /// <summary>
     /// Moves the accent's lightness by <paramref name="shift"/>, then back towards the accent a step at a time until
-    /// the label still reads on it and it still stands out from the page. The accent itself always passes.
+    /// the label still reads on it and it still stands out from every surface. The accent itself always passes.
     /// </summary>
-    private static Color Shift(Color accent, double hue, double saturation, double lightness, double shift, Color label, Color page)
+    private static Color Shift(Color accent, double hue, double saturation, double lightness, double shift, Color label, Color[] surfaces)
     {
         double start = Math.Clamp(lightness + shift, 0, 1);
         int steps = (int)Math.Round(Math.Abs(start - lightness) / Step);
         for (int i = 0; i < steps; i++)
         {
             Color colour = FromHsl(hue, saturation, start + ((lightness - start) * i / steps));
-            if (ContrastRatio(label, colour) >= LabelThreshold && ContrastRatio(colour, page) >= PageThreshold)
+            if (ContrastRatio(label, colour) >= LabelThreshold && StandsOut(colour, surfaces))
             {
                 return colour;
             }
@@ -202,9 +216,33 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
         return accent;
     }
 
-    private static bool IsReadable(Color accent, Color page)
+    private static bool StandsOut(Color accent, Color[] surfaces) => surfaces.All(surface => ContrastRatio(accent, surface) >= PageThreshold);
+
+    private static Color MixIntoMenu(Color accent, Color surface, double extraShare)
     {
-        return ContrastRatio(accent, page) >= PageThreshold &&
+        bool isMuddy = Colourfulness(surface) >= MenuColourThreshold &&
+                       Colourfulness(Mix(accent, surface, MenuHoverShare)) < Colourfulness(surface) / 2;
+        Color tint = isMuddy ? Rgb(0xFF, 0xFF, 0xFF) : accent;
+        return Mix(tint, surface, GetMenuHoverShare(tint, surface) + extraShare);
+    }
+
+    private static int Colourfulness(Color colour) =>
+        Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B));
+
+    private static double GetMenuHoverShare(Color accent, Color surface)
+    {
+        double share = MenuHoverShare;
+        while (ContrastRatio(Mix(accent, surface, share), surface) < MenuHoverThreshold && share < 1 - MenuPressedExtraShare)
+        {
+            share += Step;
+        }
+
+        return share;
+    }
+
+    private static bool IsReadable(Color accent, Color[] surfaces)
+    {
+        return StandsOut(accent, surfaces) &&
                Math.Max(ContrastRatio(Ink, accent), ContrastRatio(Paper, accent)) >= LabelThreshold;
     }
 
@@ -222,7 +260,7 @@ public sealed record AccentPalette(Color Accent, Color Hover, Color Pressed, Col
     private static byte ToByte(double value) => (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
 
     /// <summary>Mixes <paramref name="share"/> of the accent into the surface, channel by channel.</summary>
-    private static Color Mix(Color accent, Color surface, double share)
+    internal static Color Mix(Color accent, Color surface, double share)
     {
         return Rgb(Channel(accent.R, surface.R), Channel(accent.G, surface.G), Channel(accent.B, surface.B));
 

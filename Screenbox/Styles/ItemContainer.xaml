@@ -67,8 +67,6 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <CornerRadius x:Key="MediaItemCornerRadius">8,8,8,8</CornerRadius>
-
     <!--  GridViewItem with a custom PointerOver foreground brush. The tile inside draws hover, pressed and keyboard focus itself, so the container's own are clear.  -->
     <!--  https://github.com/microsoft/microsoft-ui-xaml/blob/v2.8.6/dev/CommonStyles/GridViewItem_themeresources.xaml  -->
     <contract13NotPresent:Style
@@ -218,7 +216,7 @@
 
     <!--  ListView with items that use an increased corner radius and a custom container style.  -->
     <Style x:Key="MediaListViewStyle" TargetType="ListView">
-        <Setter Property="extensions:ListViewExtensions.ItemCornerRadius" Value="{StaticResource MediaItemCornerRadius}" />
+        <Setter Property="extensions:ListViewExtensions.ItemCornerRadius" Value="{ThemeResource MediaItemCornerRadius}" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource MediaListViewItemStyle}" />
     </Style>
 

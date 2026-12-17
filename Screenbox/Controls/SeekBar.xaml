@@ -13,6 +13,18 @@
 
     <UserControl.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <x:Double x:Key="SeekTrackRestOpacity">0.46</x:Double>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <x:Double x:Key="SeekTrackRestOpacity">0.46</x:Double>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <x:Double x:Key="SeekTrackRestOpacity">1</x:Double>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
             <StaticResource x:Key="SliderTrackFillPointerOver" ResourceKey="SystemControlTransparentBrush" />
             <StaticResource x:Key="SliderTrackFillPressed" ResourceKey="SystemControlTransparentBrush" />
             <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="SystemControlTransparentBrush" />
@@ -30,6 +42,48 @@
             Chapters="{x:Bind ViewModel.Chapters, Mode=OneWay}"
             Maximum="{x:Bind SeekBarSlider.Maximum, Mode=OneWay}"
             Value="{x:Bind SeekBarSlider.Value, Mode=OneWay}" />
+        <!--  The Expressive bar's track, drawn in DrawTrack. The slider over it has the same range, with its own thumb hidden.  -->
+        <Canvas
+            x:Name="ExpressiveTrack"
+            Height="40"
+            VerticalAlignment="Center"
+            AutomationProperties.AccessibilityView="Raw"
+            SizeChanged="ExpressiveTrack_OnSizeChanged"
+            Visibility="Collapsed">
+            <Path
+                x:Name="RestPath"
+                Opacity="{ThemeResource SeekTrackRestOpacity}"
+                Stroke="{ThemeResource EmberOnArtBrush}"
+                StrokeEndLineCap="Round"
+                StrokeLineJoin="Round"
+                StrokeStartLineCap="Round"
+                StrokeThickness="8" />
+            <Path
+                x:Name="PlayedPath"
+                Stroke="{ThemeResource EmberProgressOnArtBrush}"
+                StrokeEndLineCap="Round"
+                StrokeLineJoin="Round"
+                StrokeStartLineCap="Round"
+                StrokeThickness="6" />
+            <Rectangle
+                x:Name="TrackHandle"
+                Canvas.Top="3"
+                Width="5"
+                Height="34"
+                Fill="{ThemeResource EmberProgressOnArtBrush}"
+                RadiusX="2.5"
+                RadiusY="2.5" />
+            <!--  While clipping the handle is light, so it never disappears into the band.  -->
+            <Rectangle
+                x:Name="ClippingTrackHandle"
+                Canvas.Top="3"
+                Width="5"
+                Height="34"
+                Fill="{ThemeResource EmberOnArtBrush}"
+                RadiusX="2.5"
+                RadiusY="2.5"
+                Visibility="Collapsed" />
+        </Canvas>
         <muxc:ProgressBar
             x:Name="BufferingProgressBar"
             HorizontalAlignment="Stretch"

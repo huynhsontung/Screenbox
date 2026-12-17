@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>설정</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Screenbox에 오신 것을 환영합니다</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>시작을 위해 미디어 콘텐츠를 재생해 보세요.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>속성</value>
   </data>

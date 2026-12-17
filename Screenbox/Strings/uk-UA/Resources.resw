@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Налаштування</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Вітаємо у Screenbox</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>Давайте для початку відтворимо щось із ваших медіа.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Властивості</value>
   </data>

@@ -86,6 +86,8 @@ public sealed partial class NavigationViewEx : NavigationView
     private ImplicitAnimationSet? _contentShowAnimationSet;
     private ImplicitAnimationSet? _contentHideAnimationSet;
 
+    private bool _areAnimationsEnabled = true;
+
     private Grid? _overlayRoot;
     private Border? _overlayChildBorder;
     private Rectangle? _overlayChildRectangle;
@@ -96,6 +98,21 @@ public sealed partial class NavigationViewEx : NavigationView
     private Button? _paneSearchButton;
     private Button? _backButton;
     private Button? _closeButton;
+
+    /// <summary>
+    /// Gets or sets a value that indicates whether the pane, its toggle button and the content animate as they show and hide.
+    /// </summary>
+    /// <value>The default is <see langword="true"/>.</value>
+    public bool AreAnimationsEnabled
+    {
+        get => _areAnimationsEnabled;
+        set
+        {
+            if (_areAnimationsEnabled == value) return;
+            _areAnimationsEnabled = value;
+            ApplyImplicitAnimations();
+        }
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationViewEx"/> class.
@@ -127,19 +144,11 @@ public sealed partial class NavigationViewEx : NavigationView
         if (GetTemplateChild(PaneContentGridName) is Grid paneContentGrid)
         {
             _paneContentGrid = paneContentGrid;
-
-            // Set implicit animation to play when the SplitView pane visibility changes.
-            Implicit.SetShowAnimations(paneContentGrid, _paneShowAnimationSet);
-            // Do not use HideAnimations, it causes the AutoSuggestBox to flicker for a few frames.
         }
 
         if (GetTemplateChild(PaneToggleButtonGridName) is Grid paneToggleButtonGrid)
         {
             _paneToggleButtonGrid = paneToggleButtonGrid;
-
-            // Set implicit animations to play when ContentVisibility changes.
-            Implicit.SetShowAnimations(paneToggleButtonGrid, _slowFadeInAnimationSet);
-            Implicit.SetHideAnimations(paneToggleButtonGrid, _slowFadeOutAnimationSet);
         }
 
         if (GetTemplateChild(ShadowCaster) is Grid shadowCaster)
@@ -147,6 +156,7 @@ public sealed partial class NavigationViewEx : NavigationView
             shadowCaster.Translation = new Vector3(0, 0, 32);
         }
 
+        ApplyImplicitAnimations();
         LoadOverlay();
         UpdateOverlayLayout();
         UpdateContentVisibility();
@@ -571,10 +581,32 @@ public sealed partial class NavigationViewEx : NavigationView
         _contentShowAnimationSet = showAnimationSet;
         _contentHideAnimationSet = hideAnimationSet;
 
-        if (_contentGrid is not null)
+        ApplyImplicitAnimations();
+    }
+
+    /// <summary>Gives the template's parts their animations, or an empty set each while <see cref="AreAnimationsEnabled"/> is off.</summary>
+    private void ApplyImplicitAnimations()
+    {
+        if (_paneContentGrid is not null)
         {
-            Implicit.SetShowAnimations(_contentGrid, _contentShowAnimationSet);
-            Implicit.SetHideAnimations(_contentGrid, _contentHideAnimationSet);
+            // Plays when the SplitView pane visibility changes.
+            // Do not use HideAnimations, it causes the AutoSuggestBox to flicker for a few frames.
+            Implicit.SetShowAnimations(_paneContentGrid, Gate(_paneShowAnimationSet));
+        }
+
+        if (_paneToggleButtonGrid is not null)
+        {
+            // Play when ContentVisibility changes.
+            Implicit.SetShowAnimations(_paneToggleButtonGrid, Gate(_slowFadeInAnimationSet));
+            Implicit.SetHideAnimations(_paneToggleButtonGrid, Gate(_slowFadeOutAnimationSet));
+        }
+
+        if (_contentGrid is not null && _contentShowAnimationSet is not null && _contentHideAnimationSet is not null)
+        {
+            Implicit.SetShowAnimations(_contentGrid, Gate(_contentShowAnimationSet));
+            Implicit.SetHideAnimations(_contentGrid, Gate(_contentHideAnimationSet));
         }
     }
+
+    private ImplicitAnimationSet Gate(ImplicitAnimationSet animations) => AreAnimationsEnabled ? animations : new ImplicitAnimationSet();
 }

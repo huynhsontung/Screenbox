@@ -5,6 +5,7 @@
     xmlns:behaviors="using:Screenbox.Behaviors"
     xmlns:commands="using:Screenbox.Commands"
     xmlns:contract13NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,13)"
+    xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:flyouts="using:Screenbox.Flyouts"
@@ -12,6 +13,7 @@
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:sbuc="using:Screenbox.UI.Controls"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:ui="using:CommunityToolkit.WinUI"
     xmlns:viewModels="using:Screenbox.Core.ViewModels"
@@ -65,6 +67,12 @@
             VerticalAlignment="Top"
             IsIndeterminate="True"
             Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+
+        <controls:LoadingSkeleton
+            x:Name="Skeleton"
+            Padding="{StaticResource MediaContentPagePadding}"
+            IsActive="{x:Bind ViewModel.IsWaiting, Mode=OneWay}"
+            TileKind="Row" />
         <ListView
             x:Name="ListView"
             Padding="{StaticResource MediaContentPagePadding}"
@@ -104,6 +112,26 @@
             Text="{x:Bind strings:Resources.EmptyFolder}"
             Visibility="{x:Bind ViewModel.IsEmpty, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" />
 
+        <!--  A folder that could not be read  -->
+        <sbuc:ContentUnavailableView
+            x:Name="LoadErrorPanel"
+            Title="{x:Bind strings:Resources.FolderLoadErrorTitle}"
+            Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
+            Padding="{StaticResource ContentPagePadding}"
+            IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
+            Message="{x:Bind strings:Resources.FolderLoadErrorMessage}">
+            <FontIcon
+                FontSize="40"
+                Foreground="{ThemeResource EmberTextMutedBrush}"
+                Glyph="&#xE8B7;" />
+            <sbuc:ContentUnavailableView.ActionContent>
+                <Button
+                    Command="{x:Bind ViewModel.TryAgainCommand}"
+                    Content="{x:Bind strings:Resources.TryAgain}"
+                    Style="{StaticResource OutlineButtonStyle}" />
+            </sbuc:ContentUnavailableView.ActionContent>
+        </sbuc:ContentUnavailableView>
+
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="NavigationViewStates">
                 <VisualState x:Name="Expanded" />
@@ -115,6 +143,8 @@
                     <VisualState.Setters>
                         <Setter Target="ListView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="NoContentText.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="Skeleton.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
+                        <Setter Target="LoadErrorPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

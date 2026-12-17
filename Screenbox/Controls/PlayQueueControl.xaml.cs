@@ -7,6 +7,7 @@ using Screenbox.Commands;
 using Screenbox.Core;
 using Screenbox.Core.ViewModels;
 using Screenbox.Extensions;
+using Screenbox.Helpers;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.UI.Xaml;
@@ -63,6 +64,7 @@ public sealed partial class PlayQueueControl : UserControl
     public PlayQueueControl()
     {
         this.InitializeComponent();
+        MotionHelper.GateImplicitAnimations(SelectionBar);
         DataContext = Ioc.Default.GetRequiredService<PlayQueuePanelViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         _selectionCommand = new SelectDeselectAllCommand();

@@ -6,6 +6,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
+using Windows.Foundation.Metadata;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -41,6 +42,30 @@ public static class AppearanceResources
     /// <summary>Raised on the UI thread after the accent has been applied.</summary>
     public static event Action? AccentChanged;
 
+    /// <summary>Raised on the UI thread after the motion settings, or Windows' Animation effects, changed.</summary>
+    public static event Action? MotionChanged;
+
+    /// <summary>
+    /// The corner radius of tiles and posters, from the colour theme the app started with. Tiles are templated and
+    /// recycled, so like WinUI's own corners it changes at the restart Settings asks for.
+    /// </summary>
+    public static double TileRadius { get; private set; } = ColourThemes.Get(ColourThemeOption.Ember).TileRadius;
+
+    /// <summary>Gets <see cref="TileRadius"/> for a compiled binding to a corner radius.</summary>
+    public static CornerRadius TileCornerRadius => new(TileRadius);
+
+    /// <summary>The corner radius of buttons and fields up to 36 px tall, from the button shape the app started with.</summary>
+    public static double ControlRadius { get; private set; } = ButtonShapes.GetControlRadius(ButtonShapeOption.Standard);
+
+    /// <summary>The corner radius of buttons taller than 36 px, from the button shape the app started with.</summary>
+    public static double TallControlRadius { get; private set; } = ButtonShapes.GetTallControlRadius(ButtonShapeOption.Standard);
+
+    /// <summary>Whether Windows' own Animation effects setting is on.</summary>
+    public static bool WindowsAllowsMotion => UISettings.AnimationsEnabled;
+
+    /// <summary>Whether the app may animate now. Read <see cref="MotionHelper.IsMotionAllowed"/> instead.</summary>
+    internal static bool IsMotionAllowed => _settings?.IsMotionAllowed(WindowsAllowsMotion) ?? WindowsAllowsMotion;
+
     /// <summary>The colour the settings asked for when the accent was last applied, before any adjustment.</summary>
     public static Color RequestedAccent { get; private set; } = AccentPalette.Ember;
 
@@ -58,9 +83,18 @@ public static class AppearanceResources
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         ApplyAccent();
+        ApplyCorners(settings);
         ReadMediumTileSizes();
         UISettings.ColorValuesChanged += UISettings_ColorValuesChanged;
+        if (ApiInformation.IsEventPresent("Windows.UI.ViewManagement.UISettings", "AnimationsEnabledChanged"))
+        {
+            // Raised off the UI thread.
+            UISettings.AnimationsEnabledChanged += (_, _) => _dispatcherQueue?.TryEnqueue(() => MotionChanged?.Invoke());
+        }
+
         WeakReferenceMessenger.Default.Register<object, SettingChangedMessage<GeneralSettingsContext, AccentOption>>(Recipient, static (_, message) => OnSettingChanged(message.PropertyName));
+        WeakReferenceMessenger.Default.Register<object, SettingChangedMessage<GeneralSettingsContext, ColourThemeOption>>(Recipient, static (_, message) => OnSettingChanged(message.PropertyName));
+        WeakReferenceMessenger.Default.Register<object, SettingChangedMessage<GeneralSettingsContext, bool>>(Recipient, static (_, message) => OnSettingChanged(message.PropertyName));
         WeakReferenceMessenger.Default.Register<object, SettingChangedMessage<GeneralSettingsContext, string>>(Recipient, static (_, message) => OnSettingChanged(message.PropertyName));
     }
 
@@ -90,6 +124,58 @@ public static class AppearanceResources
             // asks for a restart to finish the change.
             ApplyAccent();
         }
+        else if (propertyName == nameof(GeneralSettingsContext.ColourTheme))
+        {
+            ApplyColourTheme();
+        }
+        else if (propertyName is nameof(GeneralSettingsContext.FollowWindowsMotion) or nameof(GeneralSettingsContext.ReduceMotion))
+        {
+            MotionChanged?.Invoke();
+        }
+    }
+
+    private static void ApplyColourTheme()
+    {
+        if (_settings is null) return;
+
+        try
+        {
+            EmberThemeResources.ApplyColourTheme(Application.Current, _settings.ColourTheme);
+        }
+        catch (Exception e)
+        {
+            DefaultLogging.CreateLogger(nameof(AppearanceResources)).LogError(e, "Could not apply the colour theme.");
+        }
+
+        ApplyAccent();
+    }
+
+    /// <summary>
+    /// Writes the corner radii for the button shape and the theme's tiles over App.xaml's and WinUI's. A dictionary
+    /// merged last wins, as replacing App.xaml's own values does not reach what is already parsed.
+    /// </summary>
+    private static void ApplyCorners(GeneralSettingsContext settings)
+    {
+        try
+        {
+            TileRadius = ColourThemes.Get(settings.ColourTheme).TileRadius;
+            ControlRadius = ButtonShapes.GetControlRadius(settings.ButtonShape);
+            TallControlRadius = ButtonShapes.GetTallControlRadius(settings.ButtonShape);
+            if (settings.ColourTheme == ColourThemeOption.Ember && settings.ButtonShape == ButtonShapeOption.Standard) return;
+
+            EmberThemeResources.Merge(Application.Current, new ResourceDictionary
+            {
+                ["MediaItemCornerRadius"] = new CornerRadius(ColourThemes.GetTileContainerRadius(TileRadius)),
+                ["ControlCornerRadius"] = new CornerRadius(ControlRadius),
+                ["TallControlCornerRadius"] = new CornerRadius(TallControlRadius),
+                ["CheckBoxCornerRadius"] = new CornerRadius(ButtonShapes.GetCheckBoxRadius(settings.ButtonShape)),
+            });
+        }
+        catch (Exception e)
+        {
+            // Standard corners are a better outcome than a crash.
+            DefaultLogging.CreateLogger(nameof(AppearanceResources)).LogError(e, "Could not apply the corner radii.");
+        }
     }
 
     /// <summary>Reads App.xaml's tile sizes, which are the Medium size the setting scales from.</summary>
@@ -116,6 +202,17 @@ public static class AppearanceResources
         _dispatcherQueue?.TryEnqueue(ApplyAccent);
     }
 
+    /// <summary>Makes the accent palette for the current settings on a dark or a light page.</summary>
+    public static AccentPalette CreatePalette(bool isDarkTheme)
+    {
+        ColourThemeOption theme = _settings?.ColourTheme ?? ColourThemeOption.Ember;
+        return AccentPalette.Create(
+            _settings?.AccentMode ?? AccentOption.Theme,
+            RequestedAccent,
+            ColourThemes.GetColours(theme, isDarkTheme, EmberThemeResources.IsUltraDark),
+            isDarkTheme);
+    }
+
     private static void ApplyAccent()
     {
         if (_settings is null) return;
@@ -126,8 +223,10 @@ public static class AppearanceResources
             RequestedAccent = AccentPalette.Resolve(_settings.AccentMode, _settings.CustomAccent, windowsAccent);
             EmberThemeResources.ApplyAccent(
                 Application.Current,
-                AccentPalette.Create(RequestedAccent, isDarkTheme: true),
-                AccentPalette.Create(RequestedAccent, isDarkTheme: false));
+                CreatePalette(isDarkTheme: true),
+                CreatePalette(isDarkTheme: false),
+                _settings.ColourTheme,
+                _settings.AccentMode);
         }
         catch (Exception e)
         {

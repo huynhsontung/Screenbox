@@ -31,6 +31,9 @@ namespace Screenbox.Core.ViewModels;
 
 public sealed partial class HomePageViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<IReadOnlyList<IRecentItem>>>,
+    IRecipient<PropertyChangedMessage<VideosLibrary>>,
+    IRecipient<PropertyChangedMessage<MusicLibrary>>,
+    IRecipient<PropertyChangedMessage<bool>>,
     IRecipient<QueueCurrentItemChangedMessage>
 {
     /// <summary>Twice the hero's height, so the poster stays sharp at 200% display scaling.</summary>
@@ -89,11 +92,25 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
     [ObservableProperty]
     public partial int ContinueWatchingCount { get; set; }
 
-    /// <summary>
-    /// Gets a value indicating whether the library is known to be empty, so the page should show its welcome screen.
-    /// </summary>
+    /// <summary>Gets whether the hero may still arrive, so the page keeps its space and the shelves never jump.</summary>
     [ObservableProperty]
-    public partial bool IsWelcomeVisible { get; set; }
+    public partial bool IsHeroPending { get; set; }
+
+    /// <summary>Gets whether the shelves have not been read yet and there is nothing to show from before.</summary>
+    [ObservableProperty]
+    public partial bool IsLoadingShelves { get; set; }
+
+    /// <summary>Gets whether both shelves have been read and there is nothing on them.</summary>
+    [ObservableProperty]
+    public partial bool IsEmpty { get; set; }
+
+    /// <summary>Gets whether anything has been found in the Videos or Music library.</summary>
+    [ObservableProperty]
+    public partial bool HasLibraryItems { get; set; }
+
+    /// <summary>Gets whether both libraries have been read and hold nothing, so the page offers to add a folder.</summary>
+    [ObservableProperty]
+    public partial bool IsLibraryEmpty { get; set; }
 
     private readonly RecentContext _recentContext;
     private readonly IRecentMediaCoordinator _recentMediaCoordinator;
@@ -161,6 +178,9 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         }
 
         Messenger.Register<PropertyChangedMessage<IReadOnlyList<IRecentItem>>>(this);
+        Messenger.Register<PropertyChangedMessage<VideosLibrary>>(this);
+        Messenger.Register<PropertyChangedMessage<MusicLibrary>>(this);
+        Messenger.Register<PropertyChangedMessage<bool>>(this);
         Messenger.Register<QueueCurrentItemChangedMessage>(this);
     }
 
@@ -170,6 +190,16 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         {
             _dispatcherQueue.TryExecuteOrEnqueue(() => Recent.SyncItems(message.NewValue));
         }
+    }
+
+    public void Receive(PropertyChangedMessage<VideosLibrary> message) => _dispatcherQueue.TryEnqueue(UpdateLibraryState);
+
+    public void Receive(PropertyChangedMessage<MusicLibrary> message) => _dispatcherQueue.TryEnqueue(UpdateLibraryState);
+
+    public void Receive(PropertyChangedMessage<bool> message)
+    {
+        // A scan that finds nothing ends without a new library to announce.
+        if (ReferenceEquals(message.Sender, _libraryContext)) _dispatcherQueue.TryEnqueue(UpdateLibraryState);
     }
 
     public void Receive(QueueCurrentItemChangedMessage message)
@@ -193,6 +223,8 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             ContinueWatching.CollectionChanged += Shelves_OnCollectionChanged;
 
             // On a return visit the lists are already filled, so the hero need not wait for them to be checked again.
+            IsHeroPending = true;
+            UpdateLibraryState();
             UpdatePageState();
             Task heroTask = RefreshHeroAsync();
             try
@@ -212,6 +244,10 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         catch (Exception e)
         {
             _logger.LogError(e, "Failed to load home page content.");
+        }
+        finally
+        {
+            IsHeroPending = false;
         }
     }
 
@@ -291,7 +327,34 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         ContinueWatchingCount = ContinueWatching.Count;
 
         // Not before the first load has finished: an empty list until then only means it has not been read yet.
-        IsWelcomeVisible = _isContentLoaded && Recent.Count == 0 && ContinueWatching.Count == 0;
+        bool hasItems = Recent.Count > 0 || ContinueWatching.Count > 0;
+        IsEmpty = _isContentLoaded && !hasItems;
+        IsLoadingShelves = !_isContentLoaded && !hasItems;
+    }
+
+    private void UpdateLibraryState()
+    {
+        HasLibraryItems = _libraryContext.Videos.Videos.Count > 0 || _libraryContext.Music.Songs.Count > 0;
+        IsLibraryEmpty = !HasLibraryItems && _libraryContext.VideosStorageLibrary is not null
+            && !_libraryContext.IsLoadingVideos && !_libraryContext.IsLoadingMusic;
+    }
+
+    [RelayCommand]
+    private void BrowseVideos() => _navigationService.Navigate(typeof(VideosPageViewModel));
+
+    /// <summary>Asks for a folder to add to the Videos library.</summary>
+    [RelayCommand]
+    private async Task AddFolderAsync()
+    {
+        if (_libraryContext.VideosStorageLibrary is not { } library) return;
+        try
+        {
+            await library.RequestAddFolderAsync();
+        }
+        catch (Exception e)
+        {
+            Messenger.Send(new NotificationMessage(NotificationLevel.Error, NotificationKind.FolderAddFailed, message: e.Message));
+        }
     }
 
     /// <summary>
@@ -305,6 +368,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         if (HomeHeroChooser.Choose<MediaViewModel>(ContinueWatching, recentMedia) is not { } choice)
         {
             Hero = null;
+            IsHeroPending = !_isContentLoaded;
             return;
         }
 
@@ -317,6 +381,7 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
         if (generation == _heroGeneration)
         {
             Hero = hero;
+            IsHeroPending = false;
         }
     }
 

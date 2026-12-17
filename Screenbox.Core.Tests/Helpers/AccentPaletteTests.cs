@@ -1,3 +1,4 @@
+using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Windows.UI;
 
@@ -13,7 +14,7 @@ public sealed class AccentPaletteTests
     [Test]
     public async Task Create_EmberOnDark_ReturnsTheDarkTokens()
     {
-        AccentPalette palette = AccentPalette.Create(AccentPalette.Ember, isDarkTheme: true);
+        AccentPalette palette = Create(AccentPalette.Ember, isDarkTheme: true);
 
         await Assert.That(palette.Accent).IsEqualTo(Hex(0xFF6D45));
         await Assert.That(palette.Hover).IsEqualTo(Hex(0xFF8560));
@@ -26,7 +27,7 @@ public sealed class AccentPaletteTests
     [Test]
     public async Task Create_EmberOnLight_ReturnsTheLightTokens()
     {
-        AccentPalette palette = AccentPalette.Create(AccentPalette.Ember, isDarkTheme: false);
+        AccentPalette palette = Create(AccentPalette.Ember, isDarkTheme: false);
 
         await Assert.That(palette.Accent).IsEqualTo(Hex(0xBF3517));
         await Assert.That(palette.Hover).IsEqualTo(Hex(0xA92C11));
@@ -40,15 +41,15 @@ public sealed class AccentPaletteTests
     public async Task Create_VeryDarkNavyOnDark_IsLiftedJustEnough()
     {
         Color navy = Hex(0x2B1E8F);
-        AccentPalette palette = AccentPalette.Create(navy, isDarkTheme: true);
+        AccentPalette palette = Create(navy, isDarkTheme: true);
 
         await Assert.That(palette.IsAdjusted).IsTrue();
         await Assert.That(Luminance(palette.Accent)).IsGreaterThan(Luminance(navy));
         await Assert.That(palette.PageContrast).IsGreaterThanOrEqualTo(3);
         await Assert.That(palette.LabelContrast).IsGreaterThanOrEqualTo(4.5);
 
-        // Lifted just past the page threshold, not all the way to a pale colour.
-        await Assert.That(palette.PageContrast).IsLessThan(3.3);
+        // Lifted just past 3:1 on a row under the pointer, the hardest surface, not all the way to a pale colour.
+        await Assert.That(AccentPalette.ContrastRatio(palette.Accent, Hex(0x2B221D))).IsBetween(3, 3.3);
         await Assert.That(AccentPalette.ToHsl(palette.Accent).H).IsEqualTo(AccentPalette.ToHsl(navy).H).Within(3);
     }
 
@@ -56,12 +57,12 @@ public sealed class AccentPaletteTests
     public async Task Create_YellowOnLight_IsDarkenedJustEnough()
     {
         Color yellow = Hex(0xFFE23D);
-        AccentPalette palette = AccentPalette.Create(yellow, isDarkTheme: false);
+        AccentPalette palette = Create(yellow, isDarkTheme: false);
 
         await Assert.That(palette.IsAdjusted).IsTrue();
         await Assert.That(Luminance(palette.Accent)).IsLessThan(Luminance(yellow));
         await Assert.That(palette.PageContrast).IsGreaterThanOrEqualTo(3);
-        await Assert.That(palette.PageContrast).IsLessThan(3.3);
+        await Assert.That(AccentPalette.ContrastRatio(palette.Accent, Hex(0xE5DACB))).IsBetween(3, 3.6);
         await Assert.That(palette.LabelContrast).IsGreaterThanOrEqualTo(4.5);
     }
 
@@ -69,7 +70,7 @@ public sealed class AccentPaletteTests
     public async Task Create_YellowOnDark_IsLeftAlone()
     {
         Color yellow = Hex(0xFFE23D);
-        AccentPalette palette = AccentPalette.Create(yellow, isDarkTheme: true);
+        AccentPalette palette = Create(yellow, isDarkTheme: true);
 
         await Assert.That(palette.IsAdjusted).IsFalse();
         await Assert.That(palette.Accent).IsEqualTo(yellow);
@@ -87,7 +88,7 @@ public sealed class AccentPaletteTests
         await Assert.That(AccentPalette.ContrastRatio(Paper, grey)).IsLessThan(4.5);
         await Assert.That(AccentPalette.ContrastRatio(grey, isDarkTheme ? DarkPage : LightPage)).IsGreaterThanOrEqualTo(3);
 
-        AccentPalette palette = AccentPalette.Create(grey, isDarkTheme);
+        AccentPalette palette = Create(grey, isDarkTheme);
 
         await Assert.That(palette.IsAdjusted).IsTrue();
         await Assert.That(palette.LabelContrast).IsGreaterThanOrEqualTo(4.5);
@@ -96,7 +97,7 @@ public sealed class AccentPaletteTests
     [Test]
     public async Task Create_ReadableColourOnDark_HoversLighterAndPressesDarker()
     {
-        AccentPalette palette = AccentPalette.Create(Hex(0x2FC47E), isDarkTheme: true);
+        AccentPalette palette = Create(Hex(0x2FC47E), isDarkTheme: true);
 
         await Assert.That(palette.IsAdjusted).IsFalse();
         await Assert.That(Luminance(palette.Hover)).IsGreaterThan(Luminance(palette.Accent));
@@ -106,7 +107,7 @@ public sealed class AccentPaletteTests
     [Test]
     public async Task Create_ReadableColourOnLight_HoversAndPressesDarker()
     {
-        AccentPalette palette = AccentPalette.Create(Hex(0x1F5FAF), isDarkTheme: false);
+        AccentPalette palette = Create(Hex(0x1F5FAF), isDarkTheme: false);
 
         await Assert.That(palette.IsAdjusted).IsFalse();
         await Assert.That(Luminance(palette.Hover)).IsLessThan(Luminance(palette.Accent));
@@ -120,7 +121,7 @@ public sealed class AccentPaletteTests
     [Arguments(0xFFFFFF, false)]
     public async Task Create_BlackOrWhite_FinishesAndPasses(int rgb, bool isDarkTheme)
     {
-        AccentPalette palette = await Task.Run(() => AccentPalette.Create(Hex((uint)rgb), isDarkTheme))
+        AccentPalette palette = await Task.Run(() => Create(Hex((uint)rgb), isDarkTheme))
             .WaitAsync(TimeSpan.FromSeconds(5));
 
         await Assert.That(Failures(Hex((uint)rgb), palette)).IsEmpty();
@@ -140,7 +141,7 @@ public sealed class AccentPaletteTests
                 for (int step = 0; step <= 20; step++)
                 {
                     Color requested = AccentPalette.FromHsl(hue, saturation, step / 20d);
-                    failures.AddRange(Failures(requested, AccentPalette.Create(requested, isDarkTheme)));
+                    failures.AddRange(Failures(requested, Create(requested, isDarkTheme)));
                     checkedCount++;
                 }
             }
@@ -156,7 +157,7 @@ public sealed class AccentPaletteTests
         Color translucent = Hex(0x2FC47E);
         translucent.A = 0x40;
 
-        AccentPalette palette = AccentPalette.Create(translucent, isDarkTheme: true);
+        AccentPalette palette = Create(translucent, isDarkTheme: true);
 
         await Assert.That(palette.Accent).IsEqualTo(Hex(0x2FC47E));
     }
@@ -179,6 +180,16 @@ public sealed class AccentPaletteTests
 
         await Assert.That(hover).IsEqualTo(Hex((uint)expected));
         await Assert.That(AccentPalette.ContrastRatio(Hex((uint)text), hover)).IsEqualTo(textContrast).Within(0.005);
+    }
+
+    [Test]
+    public async Task MenuHover_AccentOppositeTheSurface_LightensTheSurfaceInstead()
+    {
+        // Tidepool's coral on its teal menu would mix to a flat grey.
+        Color hover = AccentPalette.MenuHover(Hex(0xFF8F73), Hex(0x16323A));
+
+        await Assert.That(hover).IsEqualTo(Hex(0x455B61));
+        await Assert.That(AccentPalette.ContrastRatio(Hex(0xE6F5F3), hover)).IsGreaterThan(4.5);
     }
 
     [Test]
@@ -219,6 +230,10 @@ public sealed class AccentPaletteTests
             }
         }
     }
+
+    /// <summary>On the Ember theme's own page, which is the app's default.</summary>
+    private static AccentPalette Create(Color requested, bool isDarkTheme) =>
+        AccentPalette.Create(requested, ColourThemes.GetColours(ColourThemeOption.Ember, isDarkTheme, isUltraDark: false), isDarkTheme);
 
     /// <summary>Contrast against black rises with luminance, so it orders colours by lightness.</summary>
     private static double Luminance(Color colour) => AccentPalette.ContrastRatio(colour, Hex(0x000000));

@@ -26,7 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Read by EmberContrastGuardTests -->
-    <None Include="..\Screenbox\App.xaml;..\Screenbox\Styles\Ember.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Screenbox\App.xaml;..\Screenbox\Styles\Ember.xaml;..\Screenbox\Styles\OverlayListItem.xaml" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

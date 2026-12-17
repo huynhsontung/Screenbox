@@ -149,7 +149,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!--  Only the welcome screen has a page title: everywhere else the hero is the page's heading.  -->
+        <!--  Only the empty page has a title: everywhere else the hero is the page's heading.  -->
         <Grid
             x:Name="HeaderGrid"
             Grid.Row="0"
@@ -213,7 +213,7 @@
                                 AutomationProperties.AccessibilityView="Raw"
                                 BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6">
+                                CornerRadius="{x:Bind helpers:AppearanceResources.TileCornerRadius}">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{x:Bind ViewModel.Hero.Poster, Mode=OneWay, FallbackValue={x:Null}}" Stretch="UniformToFill" />
                                 </Border.Background>
@@ -270,6 +270,7 @@
                                 AutomationProperties.Name="{x:Bind GetHeroActionLabel(ViewModel.Hero.IsInProgress, ViewModel.Hero.Media.IsPlaying), Mode=OneWay}"
                                 Command="{x:Bind ViewModel.ResumeCommand}"
                                 CommandParameter="{x:Bind ViewModel.Hero.Media, Mode=OneWay}"
+                                CornerRadius="{ThemeResource TallControlCornerRadius}"
                                 Style="{StaticResource AccentButtonStyle}">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <FontIcon
@@ -363,6 +364,20 @@
                         </sbuc:SplitButtonEx>
                     </Border>
                 </Grid>
+
+                <!--  Holds the hero's space while it loads, so the shelves never jump.  -->
+                <Border
+                    Height="{x:Bind HeroPanel.MinHeight}"
+                    Margin="{x:Bind HeroPanel.Margin}"
+                    Visibility="{x:Bind GetHeroSpaceVisibility(ViewModel.HasHero, ViewModel.IsHeroPending), Mode=OneWay}" />
+
+                <controls:LoadingSkeleton
+                    x:Name="ShelvesSkeleton"
+                    Margin="0,16,0,0"
+                    Padding="{StaticResource MediaContentPagePadding}"
+                    Heading="Title"
+                    IsActive="{x:Bind ViewModel.IsLoadingShelves, Mode=OneWay}"
+                    IsShelf="True" />
 
                 <Grid
                     x:Name="ContinueWatchingSubHeaderGrid"
@@ -534,9 +549,9 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!--  Empty library  -->
+        <!--  Nothing played lately  -->
         <ScrollViewer
-            x:Name="WelcomeViewer"
+            x:Name="EmptyViewer"
             Grid.Row="1"
             Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
             Padding="{StaticResource ContentPagePadding}"
@@ -545,39 +560,36 @@
             VerticalScrollBarVisibility="Auto"
             Visibility="Collapsed">
             <sbuc:ContentUnavailableView
-                x:Name="WelcomePanel"
-                Title="{x:Bind strings:Resources.WelcomePanelHeader}"
+                x:Name="EmptyPanel"
+                Title="{x:Bind strings:Resources.HomeEmptyTitle}"
                 IsOpen="False"
-                Message="{x:Bind strings:Resources.WelcomePanelSubtext}">
+                Message="{x:Bind GetEmptyMessage(ViewModel.HasLibraryItems), Mode=OneWay}">
                 <FontIcon
-                    x:Name="WelcomePanelIcon"
-                    Margin="0,-16,-8,0"
-                    FontFamily="Segoe UI Emoji"
-                    FontSize="{StaticResource NoContentPanelIconFontSize}"
-                    Glyph="&#x1F44B;" />
+                    Margin="0,0,16,0"
+                    FontSize="40"
+                    Foreground="{ThemeResource EmberTextMutedBrush}"
+                    Glyph="&#xE80F;" />
                 <sbuc:ContentUnavailableView.ActionContent>
-                    <sbuc:SplitButtonEx
-                        AutomationProperties.HelpText="{x:Bind strings:Resources.OpenFilesToolTip}"
-                        AutomationProperties.Name="{x:Bind strings:Resources.OpenFiles}"
-                        Command="{x:Bind Common.OpenFilesCommand}"
-                        Flyout="{StaticResource OpenFlyout}"
-                        IsSecondaryButtonTabStop="True"
-                        PrimaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandAddOpenFilesKey}"
-                        PrimaryButtonToolTip="{x:Bind strings:Resources.OpenFilesToolTip}"
-                        SecondaryButtonAccessKey="{x:Bind strings:KeyboardResources.CommandMoreOptionsKey}"
-                        SecondaryButtonToolTip="{x:Bind strings:Resources.OpenFilesSecondaryToolTip}"
-                        Style="{StaticResource AccentSplitButtonStyle}">
-                        <StackPanel Orientation="Horizontal">
-                            <FontIcon
-                                Margin="{StaticResource IconButtonStandardIconMargin}"
-                                FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}"
-                                Glyph="{StaticResource FolderOpenGlyph}" />
-                            <TextBlock Margin="8,0,0,0" Text="{x:Bind strings:Resources.OpenFiles}" />
-                        </StackPanel>
-                        <interactivity:Interaction.Behaviors>
-                            <behaviors:AutoFocusBehavior />
-                        </interactivity:Interaction.Behaviors>
-                    </sbuc:SplitButtonEx>
+                    <Grid>
+                        <Button
+                            Command="{x:Bind ViewModel.BrowseVideosCommand}"
+                            Content="{x:Bind strings:Resources.BrowseVideos}"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Visibility="{x:Bind controls:PlayerControls.HideWhen(ViewModel.IsLibraryEmpty), Mode=OneWay}">
+                            <interactivity:Interaction.Behaviors>
+                                <behaviors:AutoFocusBehavior />
+                            </interactivity:Interaction.Behaviors>
+                        </Button>
+                        <Button
+                            Command="{x:Bind ViewModel.AddFolderCommand}"
+                            Content="{x:Bind strings:Resources.AddFolder}"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Visibility="{x:Bind ViewModel.IsLibraryEmpty, Mode=OneWay}">
+                            <interactivity:Interaction.Behaviors>
+                                <behaviors:AutoFocusBehavior />
+                            </interactivity:Interaction.Behaviors>
+                        </Button>
+                    </Grid>
                 </sbuc:ContentUnavailableView.ActionContent>
             </sbuc:ContentUnavailableView>
         </ScrollViewer>
@@ -607,9 +619,8 @@
                         <Setter Target="ContinueWatchingGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="RecentSubHeaderGrid.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="RecentFilesGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
-                        <Setter Target="WelcomeViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
-                        <Setter Target="WelcomePanelIcon.Margin" Value="0,0,-16,0" />
-                        <Setter Target="WelcomePanelIcon.FontSize" Value="{StaticResource NoContentPanelMinimalIconFontSize}" />
+                        <Setter Target="ShelvesSkeleton.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
+                        <Setter Target="EmptyViewer.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -631,15 +642,15 @@
             </VisualStateGroup>
 
             <VisualStateGroup x:Name="ContentStates">
-                <VisualState x:Name="Welcome">
+                <VisualState x:Name="Empty">
                     <VisualState.StateTriggers>
-                        <StateTrigger IsActive="{x:Bind ViewModel.IsWelcomeVisible, Mode=OneWay}" />
+                        <StateTrigger IsActive="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
                         <Setter Target="HeaderGrid.Visibility" Value="Visible" />
                         <Setter Target="ContentViewer.Visibility" Value="Collapsed" />
-                        <Setter Target="WelcomeViewer.Visibility" Value="Visible" />
-                        <Setter Target="WelcomePanel.IsOpen" Value="True" />
+                        <Setter Target="EmptyViewer.Visibility" Value="Visible" />
+                        <Setter Target="EmptyPanel.IsOpen" Value="True" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

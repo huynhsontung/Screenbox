@@ -48,6 +48,7 @@ public sealed partial class HomePage : Page
     public HomePage()
     {
         this.InitializeComponent();
+        MotionHelper.GateImplicitAnimations(SelectionBar);
         DataContext = Ioc.Default.GetRequiredService<HomePageViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         _selectionCommand = new SelectDeselectAllCommand();
@@ -64,6 +65,12 @@ public sealed partial class HomePage : Page
         if (isPlaying) return Strings.Resources.Pause;
         return isInProgress ? Strings.Resources.Resume : Strings.Resources.Play;
     }
+
+    private Visibility GetHeroSpaceVisibility(bool hasHero, bool isPending) =>
+        isPending && !hasHero ? Visibility.Visible : Visibility.Collapsed;
+
+    private string GetEmptyMessage(bool hasLibraryItems) =>
+        hasLibraryItems ? Strings.Resources.HomeEmptyMessage : Strings.Resources.HomeEmptyLibraryMessage;
 
     private void HeroPanel_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {

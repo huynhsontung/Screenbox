@@ -1,0 +1,236 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls">
+
+    <!--
+        The Expressive play bar. Its hover and pressed fills are the bar's own text colour at 12% and 20%, because
+        WinUI's hover brush is nearly the same colour as the groups the buttons sit in. High Contrast swaps the text and
+        background colours instead.
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <x:Double x:Key="PlayBarSurfaceOpacity">0.94</x:Double>
+            <x:Double x:Key="PlayBarStrokeOpacity">0.14</x:Double>
+            <x:Double x:Key="PlayBarGroupOpacity">0.09</x:Double>
+            <x:Double x:Key="PlayBarHoverOpacity">0.12</x:Double>
+            <x:Double x:Key="PlayBarPressedOpacity">0.2</x:Double>
+            <StaticResource x:Key="PlayBarHoverForeground" ResourceKey="EmberOnArtBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <x:Double x:Key="PlayBarSurfaceOpacity">0.94</x:Double>
+            <x:Double x:Key="PlayBarStrokeOpacity">0.14</x:Double>
+            <x:Double x:Key="PlayBarGroupOpacity">0.09</x:Double>
+            <x:Double x:Key="PlayBarHoverOpacity">0.12</x:Double>
+            <x:Double x:Key="PlayBarPressedOpacity">0.2</x:Double>
+            <StaticResource x:Key="PlayBarHoverForeground" ResourceKey="EmberOnArtBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <x:Double x:Key="PlayBarSurfaceOpacity">1</x:Double>
+            <x:Double x:Key="PlayBarStrokeOpacity">1</x:Double>
+            <x:Double x:Key="PlayBarGroupOpacity">0</x:Double>
+            <x:Double x:Key="PlayBarHoverOpacity">1</x:Double>
+            <x:Double x:Key="PlayBarPressedOpacity">1</x:Double>
+            <StaticResource x:Key="PlayBarHoverForeground" ResourceKey="SystemColorWindowColorBrush" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!--  The tonal pill behind a group of buttons  -->
+    <Style x:Key="PlayBarGroupStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource EmberOnArtBrush}" />
+        <Setter Property="CornerRadius" Value="28" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Opacity" Value="{ThemeResource PlayBarGroupOpacity}" />
+    </Style>
+
+    <Style
+        x:Key="PlayBarButtonStyle"
+        BasedOn="{StaticResource PlayerButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid
+                        x:Name="Root"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border
+                            x:Name="Fill"
+                            Background="{ThemeResource EmberOnArtBrush}"
+                            Opacity="0" />
+                        <ContentPresenter
+                            x:Name="ContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            muxc:AnimatedIcon.State="Normal"
+                            AutomationProperties.AccessibilityView="Raw"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            ContentTransitions="{TemplateBinding ContentTransitions}"
+                            Foreground="{TemplateBinding Foreground}" />
+
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarHoverOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                        <Setter Target="ContentPresenter.(muxc:AnimatedIcon.State)" Value="PointerOver" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.CornerRadius" Value="12" />
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarPressedOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                        <Setter Target="ContentPresenter.(muxc:AnimatedIcon.State)" Value="Pressed" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource SubtleButtonForegroundDisabled}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style
+        x:Key="PlayBarToggleButtonStyle"
+        BasedOn="{StaticResource PlayerToggleButtonStyle}"
+        TargetType="ToggleButton">
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <!--  On and off look alike here, as in the Standard bar: each button's icon says which it is.  -->
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid
+                        x:Name="Root"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border
+                            x:Name="Fill"
+                            Background="{ThemeResource EmberOnArtBrush}"
+                            Opacity="0" />
+                        <ContentPresenter
+                            x:Name="ContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            AutomationProperties.AccessibilityView="Raw"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            ContentTransitions="{TemplateBinding ContentTransitions}"
+                            Foreground="{TemplateBinding Foreground}" />
+
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarHoverOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.CornerRadius" Value="12" />
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarPressedOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource SubtleButtonForegroundDisabled}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked" />
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarHoverOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.CornerRadius" Value="12" />
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarPressedOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource SubtleButtonForegroundDisabled}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Indeterminate" />
+                                <VisualState x:Name="IndeterminatePointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarHoverOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminatePressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.CornerRadius" Value="12" />
+                                        <Setter Target="Fill.Opacity" Value="{ThemeResource PlayBarPressedOpacity}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource PlayBarHoverForeground}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminateDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource SubtleButtonForegroundDisabled}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  The clipping pills. The one that saves is filled.  -->
+    <Style
+        x:Key="PlayBarOutlineButtonStyle"
+        BasedOn="{StaticResource PlayBarButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="MinWidth" Value="48" />
+        <Setter Property="BorderBrush" Value="{ThemeResource EmberStrokeControlBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style
+        x:Key="PlayBarOutlineToggleButtonStyle"
+        BasedOn="{StaticResource PlayBarToggleButtonStyle}"
+        TargetType="ToggleButton">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="MinWidth" Value="48" />
+        <Setter Property="BorderBrush" Value="{ThemeResource EmberStrokeControlBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style
+        x:Key="PlayBarAccentButtonStyle"
+        BasedOn="{StaticResource AccentButtonStyle}"
+        TargetType="Button">
+        <Setter Property="MinWidth" Value="48" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
+    </Style>
+</ResourceDictionary>

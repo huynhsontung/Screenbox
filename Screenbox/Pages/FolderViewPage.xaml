@@ -66,19 +66,47 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock
-            x:Name="TitleText"
-            Grid.Row="0"
-            MinHeight="{StaticResource PageHeaderMinHeight}"
-            Margin="{StaticResource BottomMediumMargin}"
-            Padding="{StaticResource ContentPagePadding}"
-            MaxLines="2"
-            Style="{StaticResource TitleMediumTextBlockStyle}"
-            Text="{x:Bind ViewModel.TitleText}">
-            <interactivity:Interaction.Behaviors>
-                <behaviors:OverflowTextToolTipBehavior />
-            </interactivity:Interaction.Behaviors>
-        </TextBlock>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!--
+                Where the pressed tile's artwork lands when there is no poster column for it. The title keeps its own padding, so
+                this reaches 32 px into it to leave 24 px between them.
+            -->
+            <Border
+                x:Name="HeaderArt"
+                Width="{x:Bind helpers:AppearanceResources.TileSize('WideGridViewItemWidth')}"
+                Height="{x:Bind helpers:AppearanceResources.TileSize('WideGridViewItemThumbnailHeight')}"
+                Margin="56,8,-32,16"
+                VerticalAlignment="Top"
+                AutomationProperties.AccessibilityView="Raw"
+                BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="{x:Bind helpers:AppearanceResources.TileCornerRadius}"
+                FlowDirection="LeftToRight"
+                Visibility="Collapsed">
+                <Border.Background>
+                    <ImageBrush x:Name="HeaderArtBrush" Stretch="UniformToFill" />
+                </Border.Background>
+            </Border>
+
+            <TextBlock
+                x:Name="TitleText"
+                Grid.Column="1"
+                MinHeight="{StaticResource PageHeaderMinHeight}"
+                Margin="{StaticResource BottomMediumMargin}"
+                Padding="{StaticResource ContentPagePadding}"
+                MaxLines="2"
+                Style="{StaticResource TitleMediumTextBlockStyle}"
+                Text="{x:Bind ViewModel.TitleText}">
+                <interactivity:Interaction.Behaviors>
+                    <behaviors:OverflowTextToolTipBehavior />
+                </interactivity:Interaction.Behaviors>
+            </TextBlock>
+        </Grid>
 
         <muxc:BreadcrumbBar
             x:Name="BreadcrumbBar"
@@ -127,10 +155,11 @@
                             FlowDirection="LeftToRight">
                             <Border extensions:ShadowExtensions.IsPosterShadow="True" />
                             <Border
+                                x:Name="PosterArt"
                                 AutomationProperties.AccessibilityView="Raw"
                                 BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6">
+                                CornerRadius="{x:Bind helpers:AppearanceResources.TileCornerRadius}">
                                 <Border.Background>
                                     <ImageBrush ImageSource="{x:Bind ViewModel.Poster, Mode=OneWay, FallbackValue={x:Null}}" Stretch="UniformToFill" />
                                 </Border.Background>
@@ -143,6 +172,7 @@
                             AutomationProperties.Name="{x:Bind GetResumeLabel(ViewModel.ResumeItem.EpisodeNumberText), Mode=OneWay}"
                             Command="{x:Bind ViewModel.ResumeCommand}"
                             CommandParameter="{x:Bind ViewModel.ResumeItem, Mode=OneWay}"
+                            CornerRadius="{ThemeResource TallControlCornerRadius}"
                             Style="{StaticResource AccentButtonStyle}"
                             Visibility="{x:Bind GetResumeVisibility(ViewModel.ResumeItem.Media.ShouldShowProgress), Mode=OneWay, FallbackValue=Collapsed}">
                             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -173,7 +203,7 @@
                     x:Name="DropHighlight"
                     BorderBrush="{ThemeResource EmberAccentBrush}"
                     BorderThickness="2"
-                    CornerRadius="8"
+                    CornerRadius="{ThemeResource MediaItemCornerRadius}"
                     Visibility="Collapsed">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -189,7 +219,6 @@
                 Grid.Column="1"
                 Margin="{StaticResource TopLargeMargin}"
                 Padding="{StaticResource MediaContentPagePadding}"
-                ui:ListViewExtensions.Command="{x:Bind ViewModel.ClickCommand}"
                 ui:ScrollViewerExtensions.VerticalScrollBarMargin="{x:Bind Common.ScrollBarMargin, Mode=OneWay}"
                 AllowDrop="True"
                 DragItemsCompleted="FolderView_OnDragItemsCompleted"
@@ -198,8 +227,8 @@
                 DragOver="FolderView_OnDragOver"
                 Drop="FolderView_OnDrop"
                 IsItemClickEnabled="True"
+                ItemClick="FolderView_OnItemClick"
                 ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
-                ItemsSource="{x:Bind ViewModel.Items}"
                 Loaded="FolderView_OnLoaded"
                 SelectionChanged="FolderView_OnSelectionChanged"
                 SelectionMode="None">
@@ -319,6 +348,14 @@
                 </interactivity:Interaction.Behaviors>
             </GridView>
 
+            <controls:LoadingSkeleton
+                x:Name="Skeleton"
+                Grid.Column="1"
+                Margin="{StaticResource TopLargeMargin}"
+                Padding="{StaticResource MediaContentPagePadding}"
+                Categories="{x:Bind ViewModel.WaitingCategories, Mode=OneWay}"
+                IsActive="{x:Bind ViewModel.IsWaiting, Mode=OneWay}" />
+
             <!--  Empty content  -->
             <sbuc:ContentUnavailableView
                 x:Name="NoContentPanel"
@@ -328,6 +365,27 @@
                 VerticalAlignment="Top"
                 IsOpen="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                 Message="{x:Bind strings:Resources.EmptyFolder}" />
+
+            <!--  A folder that could not be read  -->
+            <sbuc:ContentUnavailableView
+                x:Name="LoadErrorPanel"
+                Title="{x:Bind strings:Resources.FolderLoadErrorTitle}"
+                Grid.Column="1"
+                Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
+                Padding="{StaticResource ContentPagePadding}"
+                IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
+                Message="{x:Bind strings:Resources.FolderLoadErrorMessage}">
+                <FontIcon
+                    FontSize="40"
+                    Foreground="{ThemeResource EmberTextMutedBrush}"
+                    Glyph="&#xE8B7;" />
+                <sbuc:ContentUnavailableView.ActionContent>
+                    <Button
+                        Command="{x:Bind ViewModel.TryAgainCommand}"
+                        Content="{x:Bind strings:Resources.TryAgain}"
+                        Style="{StaticResource OutlineButtonStyle}" />
+                </sbuc:ContentUnavailableView.ActionContent>
+            </sbuc:ContentUnavailableView>
         </Grid>
 
         <!--
@@ -412,6 +470,9 @@
                         <Setter Target="BreadcrumbBar.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                         <Setter Target="FolderView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="NoContentPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
+                        <Setter Target="HeaderArt.Margin" Value="16,8,0,16" />
+                        <Setter Target="Skeleton.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
+                        <Setter Target="LoadErrorPanel.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

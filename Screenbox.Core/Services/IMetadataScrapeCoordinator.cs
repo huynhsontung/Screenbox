@@ -46,8 +46,8 @@ public interface IMetadataScrapeCoordinator
     Task<MetadataMatch?> ScrapeFolderAsync(string folderPath, string folderName, CancellationToken ct);
 
     /// <summary>
-    /// Scrapes every known library folder, reporting completion percentage (0-100) as it goes. A
-    /// no-op that immediately reports completion when the feature is disabled. A failure scraping
+    /// Scrapes every known library folder, reporting each one as it is reached. A
+    /// no-op when the feature is disabled. A failure scraping
     /// one folder is logged and does not abort the scan of the rest.
     /// <para>
     /// This is the scan the user starts explicitly, and it REFRESHES: every eligible folder is
@@ -68,7 +68,7 @@ public interface IMetadataScrapeCoordinator
     /// cancelled scan stops promptly rather than waiting it out.
     /// </para>
     /// </summary>
-    Task ScrapeLibraryAsync(IProgress<int>? progress, CancellationToken ct);
+    Task ScrapeLibraryAsync(IProgress<MetadataScanProgress>? progress, CancellationToken ct);
 
     /// <summary>
     /// Searches every enabled provider for <paramref name="query"/>, in their order, for the user to choose from: at most

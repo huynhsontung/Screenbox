@@ -22,176 +22,173 @@
         -->
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <muxc:XamlControlsResources />
-                <ResourceDictionary>
-                    <!--  Brushes  -->
-                    <ResourceDictionary.ThemeDictionaries>
-                        <ResourceDictionary x:Key="Default">
-                            <StaticResource x:Key="AccentFillColorCustomBrush" ResourceKey="SystemAccentColorLight2" />
+                <!--
+                    Everything else goes inside WinUI's dictionary, not beside it. WinUI's own styles look through their
+                    dictionary before any neighbour, so beside it Ember's menu, drop-down and tooltip colours are ignored.
+                -->
+                <muxc:XamlControlsResources>
+                    <muxc:XamlControlsResources.MergedDictionaries>
+                        <ResourceDictionary>
+                            <!--  Commands  -->
+                            <commands:SelectDeselectAllCommand x:Key="SelectDeselectAllCommand" />
+                            <commands:ShowPropertiesCommand x:Key="ShowPropertiesCommand" />
+                            <commands:OpenInFileExplorerCommand x:Key="OpenInFileExplorerCommand" />
+                            <commands:OpenWithCommand x:Key="OpenWithCommand" />
+
+                            <!--  Converters  -->
+                            <converters:FirstOrDefaultConverter x:Key="FirstOrDefaultConverter" />
+                            <converters:HumanizedDurationConverter x:Key="HumanizedDurationConverter" />
+                            <converters:NullableBooleanToSelectionToolTipConverter x:Key="CheckBoxToSelectionToolTipConverter" />
+                            <ctConverters:BoolNegationConverter x:Key="BoolNegationConverter" />
+                            <ctConverters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+                            <ctConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
+                            <ctConverters:EmptyObjectToObjectConverter
+                                x:Key="EmptyObjectToVisibilityConverter"
+                                EmptyValue="Collapsed"
+                                NotEmptyValue="Visible" />
+                            <ctConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
+
+                            <!--  Font sizes  -->
+                            <x:Double x:Key="TopNavigationViewItemFontSize">18</x:Double>
+                            <x:Double x:Key="VideosTabFontSize">16</x:Double>
+                            <x:Double x:Key="HeroTitleTextBlockFontSize">104</x:Double>
+                            <x:Double x:Key="HeroTitleTextBlockLineHeight">92</x:Double>
+                            <x:Double x:Key="TitleMediumTextBlockFontSize">88</x:Double>
+                            <x:Double x:Key="TitleMediumTextBlockLineHeight">84</x:Double>
+                            <x:Double x:Key="TitleMediumTextBlockMinimalFontSize">64</x:Double>
+                            <x:Double x:Key="TitleMediumTextBlockMinimalLineHeight">62</x:Double>
+                            <x:Double x:Key="SectionHeaderTextBlockFontSize">42</x:Double>
+                            <x:Double x:Key="SectionHeaderTextBlockLineHeight">44</x:Double>
+                            <x:Double x:Key="FigureTextBlockFontSize">42</x:Double>
+                            <x:Double x:Key="FigureTextBlockLineHeight">44</x:Double>
+                            <x:Double x:Key="FigureSmallTextBlockFontSize">32</x:Double>
+                            <x:Double x:Key="FigureSmallTextBlockLineHeight">36</x:Double>
+
+                            <!--  Standardize header height with or without top nav  -->
+                            <x:Double x:Key="PageHeaderMinHeight">48</x:Double>
+
+                            <!--  Grid item sizes  -->
+                            <x:Double x:Key="CommonGridViewItemWidth">168</x:Double>
+                            <x:Double x:Key="CommonGridViewItemThumbnailHeight">160</x:Double>
+                            <x:Double x:Key="WideGridViewItemWidth">232</x:Double>
+                            <x:Double x:Key="WideGridViewItemThumbnailHeight">128</x:Double>
+
+                            <!--  Content margins  -->
+                            <Thickness x:Key="ContentPagePadding">56,0</Thickness>
+                            <Thickness x:Key="ContentPageMinimalPadding">16,0</Thickness>
+
+                            <Thickness x:Key="MediaContentPagePadding">52,0,52,0</Thickness>
+                            <Thickness x:Key="MediaContentPageMinimalPadding">12,0,12,0</Thickness>
+
+                            <Thickness x:Key="TopMediumMargin">0,12,0,0</Thickness>
+                            <Thickness x:Key="TopLargeMargin">0,16,0,0</Thickness>
+                            <Thickness x:Key="BottomMediumMargin">0,0,0,12</Thickness>
+                            <Thickness x:Key="BottomLargeMargin">0,0,0,16</Thickness>
+
+                            <!--  Lifts a header button off the bottom of the line box, to sit level with a page title's baseline.  -->
+                            <Thickness x:Key="PageHeaderButtonMargin">0,0,0,10</Thickness>
+
+                            <Thickness x:Key="ContentPageScrollBarMargin">0,0,0,142</Thickness>
+                            <Thickness x:Key="ContentPageBottomMargin">0,0,0,148</Thickness>
+                            <x:Double x:Key="ContentPageBottomPaddingHeight">148</x:Double>
+
+                            <CornerRadius x:Key="CircularCornerRadius">99</CornerRadius>
+                            <!--  AppearanceResources replaces these three at start-up, for the button shape and the theme's tiles. Read them with ThemeResource.  -->
+                            <CornerRadius x:Key="TallControlCornerRadius">4</CornerRadius>
+                            <CornerRadius x:Key="CheckBoxCornerRadius">4</CornerRadius>
+                            <CornerRadius x:Key="MediaItemCornerRadius">8</CornerRadius>
+
+                            <NavigationViewDisplayMode x:Key="MinimalNavigationViewDisplayMode">Minimal</NavigationViewDisplayMode>
+
+                            <!--  Animations  -->
+                            <ctAnimations:ImplicitAnimationSet x:Key="FadeInImplicitAnimation">
+                                <ctAnimations:OpacityAnimation
+                                    EasingType="Linear"
+                                    To="1"
+                                    Duration="{StaticResource ControlFasterAnimationDuration}" />
+                            </ctAnimations:ImplicitAnimationSet>
+                            <ctAnimations:ImplicitAnimationSet x:Key="FadeOutImplicitAnimation">
+                                <ctAnimations:OpacityAnimation
+                                    EasingType="Linear"
+                                    To="0"
+                                    Duration="{StaticResource ControlFasterAnimationDuration}" />
+                            </ctAnimations:ImplicitAnimationSet>
+
+                            <!--  Shadow  -->
+                            <ThemeShadow x:Key="ElevationThemeShadow" />
+
+                            <!--  Styles  -->
+                            <Style
+                                x:Key="TitleMediumTextBlockStyle"
+                                BasedOn="{StaticResource BaseTextBlockStyle}"
+                                TargetType="TextBlock">
+                                <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+                                <Setter Property="FontFamily" Value="{ThemeResource EmberDisplayFontFamily}" />
+                                <Setter Property="FontSize" Value="{StaticResource TitleMediumTextBlockFontSize}" />
+                                <Setter Property="FontWeight" Value="ExtraBold" />
+                                <Setter Property="LineHeight" Value="{StaticResource TitleMediumTextBlockLineHeight}" />
+                                <!--  The display face's natural line is taller than the design's, so the line height has to be exact.  -->
+                                <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+                                <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
+                            </Style>
+                            <Style
+                                x:Key="HeroTitleTextBlockStyle"
+                                BasedOn="{StaticResource TitleMediumTextBlockStyle}"
+                                TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="{StaticResource HeroTitleTextBlockFontSize}" />
+                                <Setter Property="LineHeight" Value="{StaticResource HeroTitleTextBlockLineHeight}" />
+                            </Style>
+                            <Style
+                                x:Key="SectionHeaderTextBlockStyle"
+                                BasedOn="{StaticResource BaseTextBlockStyle}"
+                                TargetType="TextBlock">
+                                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+                                <Setter Property="FontFamily" Value="{ThemeResource EmberDisplayFontFamily}" />
+                                <Setter Property="FontSize" Value="{StaticResource SectionHeaderTextBlockFontSize}" />
+                                <Setter Property="FontWeight" Value="ExtraBold" />
+                                <Setter Property="LineHeight" Value="{StaticResource SectionHeaderTextBlockLineHeight}" />
+                                <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+                                <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
+                            </Style>
+                            <!--  Counts and other figures, in the light display weight.  -->
+                            <Style
+                                x:Key="FigureTextBlockStyle"
+                                BasedOn="{StaticResource BaseTextBlockStyle}"
+                                TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="{ThemeResource EmberDisplayFontFamily}" />
+                                <Setter Property="FontSize" Value="{StaticResource FigureTextBlockFontSize}" />
+                                <Setter Property="FontWeight" Value="ExtraLight" />
+                                <Setter Property="LineHeight" Value="{StaticResource FigureTextBlockLineHeight}" />
+                                <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+                                <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
+                            </Style>
+                            <Style
+                                x:Key="FigureSmallTextBlockStyle"
+                                BasedOn="{StaticResource FigureTextBlockStyle}"
+                                TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="{StaticResource FigureSmallTextBlockFontSize}" />
+                                <Setter Property="LineHeight" Value="{StaticResource FigureSmallTextBlockLineHeight}" />
+                            </Style>
+
+                            <!--  Every dialog, for its 42 px title. The template lives in Templates/DialogTemplates.xaml, merged below, so ThemeResource finds it.  -->
+                            <Style
+                                x:Key="EmberContentDialogStyle"
+                                BasedOn="{StaticResource DefaultContentDialogStyle}"
+                                TargetType="ContentDialog">
+                                <Setter Property="TitleTemplate" Value="{ThemeResource EmberDialogTitleTemplate}" />
+                            </Style>
                         </ResourceDictionary>
-                        <ResourceDictionary x:Key="Light">
-                            <StaticResource x:Key="AccentFillColorCustomBrush" ResourceKey="SystemAccentColorDark1" />
-                        </ResourceDictionary>
-                        <ResourceDictionary x:Key="HighContrast">
-                            <StaticResource x:Key="AccentFillColorCustomBrush" ResourceKey="SystemColorHighlightColor" />
-                        </ResourceDictionary>
-                    </ResourceDictionary.ThemeDictionaries>
 
-                    <!--  Commands  -->
-                    <commands:SelectDeselectAllCommand x:Key="SelectDeselectAllCommand" />
-                    <commands:ShowPropertiesCommand x:Key="ShowPropertiesCommand" />
-                    <commands:OpenInFileExplorerCommand x:Key="OpenInFileExplorerCommand" />
-                    <commands:OpenWithCommand x:Key="OpenWithCommand" />
+                        <sbuc:XamlControlsResources />
 
-                    <!--  Converters  -->
-                    <converters:FirstOrDefaultConverter x:Key="FirstOrDefaultConverter" />
-                    <converters:HumanizedDurationConverter x:Key="HumanizedDurationConverter" />
-                    <converters:NullableBooleanToSelectionToolTipConverter x:Key="CheckBoxToSelectionToolTipConverter" />
-                    <ctConverters:BoolNegationConverter x:Key="BoolNegationConverter" />
-                    <ctConverters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-                    <ctConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
-                    <ctConverters:EmptyObjectToObjectConverter
-                        x:Key="EmptyObjectToVisibilityConverter"
-                        EmptyValue="Collapsed"
-                        NotEmptyValue="Visible" />
-                    <ctConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
-
-                    <!--  Font sizes  -->
-                    <x:Double x:Key="TopNavigationViewItemFontSize">18</x:Double>
-                    <x:Double x:Key="VideosTabFontSize">16</x:Double>
-                    <x:Double x:Key="HeroTitleTextBlockFontSize">104</x:Double>
-                    <x:Double x:Key="HeroTitleTextBlockLineHeight">92</x:Double>
-                    <x:Double x:Key="TitleMediumTextBlockFontSize">88</x:Double>
-                    <x:Double x:Key="TitleMediumTextBlockLineHeight">84</x:Double>
-                    <x:Double x:Key="TitleMediumTextBlockMinimalFontSize">64</x:Double>
-                    <x:Double x:Key="TitleMediumTextBlockMinimalLineHeight">62</x:Double>
-                    <x:Double x:Key="SectionHeaderTextBlockFontSize">42</x:Double>
-                    <x:Double x:Key="SectionHeaderTextBlockLineHeight">44</x:Double>
-                    <x:Double x:Key="FigureTextBlockFontSize">42</x:Double>
-                    <x:Double x:Key="FigureTextBlockLineHeight">44</x:Double>
-                    <x:Double x:Key="FigureSmallTextBlockFontSize">32</x:Double>
-                    <x:Double x:Key="FigureSmallTextBlockLineHeight">36</x:Double>
-
-                    <!--  Standardize header height with or without top nav  -->
-                    <x:Double x:Key="PageHeaderMinHeight">48</x:Double>
-
-                    <!--  Grid item sizes  -->
-                    <x:Double x:Key="CommonGridViewItemWidth">168</x:Double>
-                    <x:Double x:Key="CommonGridViewItemThumbnailHeight">160</x:Double>
-                    <x:Double x:Key="WideGridViewItemWidth">232</x:Double>
-                    <x:Double x:Key="WideGridViewItemThumbnailHeight">128</x:Double>
-
-                    <!--  Content margins  -->
-                    <Thickness x:Key="ContentPagePadding">56,0</Thickness>
-                    <Thickness x:Key="ContentPageMinimalPadding">16,0</Thickness>
-
-                    <Thickness x:Key="MediaContentPagePadding">52,0,52,0</Thickness>
-                    <Thickness x:Key="MediaContentPageMinimalPadding">12,0,12,0</Thickness>
-
-                    <Thickness x:Key="TopMediumMargin">0,12,0,0</Thickness>
-                    <Thickness x:Key="TopLargeMargin">0,16,0,0</Thickness>
-                    <Thickness x:Key="BottomMediumMargin">0,0,0,12</Thickness>
-                    <Thickness x:Key="BottomLargeMargin">0,0,0,16</Thickness>
-
-                    <!--  Lifts a header button off the bottom of the line box, to sit level with a page title's baseline.  -->
-                    <Thickness x:Key="PageHeaderButtonMargin">0,0,0,10</Thickness>
-
-                    <Thickness x:Key="ContentPageScrollBarMargin">0,0,0,142</Thickness>
-                    <Thickness x:Key="ContentPageBottomMargin">0,0,0,148</Thickness>
-                    <x:Double x:Key="ContentPageBottomPaddingHeight">148</x:Double>
-
-                    <CornerRadius x:Key="CircularCornerRadius">99</CornerRadius>
-
-                    <NavigationViewDisplayMode x:Key="MinimalNavigationViewDisplayMode">Minimal</NavigationViewDisplayMode>
-
-                    <!--  Animations  -->
-                    <ctAnimations:ImplicitAnimationSet x:Key="FadeInImplicitAnimation">
-                        <ctAnimations:OpacityAnimation
-                            EasingType="Linear"
-                            To="1"
-                            Duration="{StaticResource ControlFasterAnimationDuration}" />
-                    </ctAnimations:ImplicitAnimationSet>
-                    <ctAnimations:ImplicitAnimationSet x:Key="FadeOutImplicitAnimation">
-                        <ctAnimations:OpacityAnimation
-                            EasingType="Linear"
-                            To="0"
-                            Duration="{StaticResource ControlFasterAnimationDuration}" />
-                    </ctAnimations:ImplicitAnimationSet>
-
-                    <!--  Shadow  -->
-                    <ThemeShadow x:Key="ElevationThemeShadow" />
-
-                    <!--  Styles  -->
-                    <Style
-                        x:Key="TitleMediumTextBlockStyle"
-                        BasedOn="{StaticResource BaseTextBlockStyle}"
-                        TargetType="TextBlock">
-                        <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
-                        <Setter Property="FontFamily" Value="{ThemeResource EmberDisplayFontFamily}" />
-                        <Setter Property="FontSize" Value="{StaticResource TitleMediumTextBlockFontSize}" />
-                        <Setter Property="FontWeight" Value="ExtraBold" />
-                        <Setter Property="LineHeight" Value="{StaticResource TitleMediumTextBlockLineHeight}" />
-                        <!--  The display face's natural line is taller than the design's, so the line height has to be exact.  -->
-                        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-                        <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
-                    </Style>
-                    <Style
-                        x:Key="HeroTitleTextBlockStyle"
-                        BasedOn="{StaticResource TitleMediumTextBlockStyle}"
-                        TargetType="TextBlock">
-                        <Setter Property="FontSize" Value="{StaticResource HeroTitleTextBlockFontSize}" />
-                        <Setter Property="LineHeight" Value="{StaticResource HeroTitleTextBlockLineHeight}" />
-                    </Style>
-                    <Style
-                        x:Key="SectionHeaderTextBlockStyle"
-                        BasedOn="{StaticResource BaseTextBlockStyle}"
-                        TargetType="TextBlock">
-                        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-                        <Setter Property="FontFamily" Value="{ThemeResource EmberDisplayFontFamily}" />
-                        <Setter Property="FontSize" Value="{StaticResource SectionHeaderTextBlockFontSize}" />
-                        <Setter Property="FontWeight" Value="ExtraBold" />
-                        <Setter Property="LineHeight" Value="{StaticResource SectionHeaderTextBlockLineHeight}" />
-                        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-                        <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
-                    </Style>
-                    <!--  Counts and other figures, in the light display weight.  -->
-                    <Style
-                        x:Key="FigureTextBlockStyle"
-                        BasedOn="{StaticResource BaseTextBlockStyle}"
-                        TargetType="TextBlock">
-                        <Setter Property="FontFamily" Value="{ThemeResource EmberDisplayFontFamily}" />
-                        <Setter Property="FontSize" Value="{StaticResource FigureTextBlockFontSize}" />
-                        <Setter Property="FontWeight" Value="ExtraLight" />
-                        <Setter Property="LineHeight" Value="{StaticResource FigureTextBlockLineHeight}" />
-                        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-                        <Setter Property="OpticalMarginAlignment" Value="TrimSideBearings" />
-                    </Style>
-                    <Style
-                        x:Key="FigureSmallTextBlockStyle"
-                        BasedOn="{StaticResource FigureTextBlockStyle}"
-                        TargetType="TextBlock">
-                        <Setter Property="FontSize" Value="{StaticResource FigureSmallTextBlockFontSize}" />
-                        <Setter Property="LineHeight" Value="{StaticResource FigureSmallTextBlockLineHeight}" />
-                    </Style>
-
-                    <!--  Every dialog, for its 42 px title. The template lives in Templates/DialogTemplates.xaml, merged below, so ThemeResource finds it.  -->
-                    <Style
-                        x:Key="EmberContentDialogStyle"
-                        BasedOn="{StaticResource DefaultContentDialogStyle}"
-                        TargetType="ContentDialog">
-                        <Setter Property="TitleTemplate" Value="{ThemeResource EmberDialogTitleTemplate}" />
-                    </Style>
-                </ResourceDictionary>
-
-                <sbuc:XamlControlsResources />
-
-                <ResourceDictionary Source="ms-appx:///Styles/Button.xaml" />
-                <ResourceDictionary Source="ms-appx:///Styles/Icon.xaml" />
-                <ResourceDictionary Source="ms-appx:///Styles/ItemContainer.xaml" />
-                <templates:DialogTemplates />
-                <!--  Keep this last: merged dictionaries are searched last first, and Ember replaces control keys from the entries above.  -->
-                <ResourceDictionary Source="ms-appx:///Styles/Ember.xaml" />
-
+                        <ResourceDictionary Source="ms-appx:///Styles/Button.xaml" />
+                        <ResourceDictionary Source="ms-appx:///Styles/Icon.xaml" />
+                        <ResourceDictionary Source="ms-appx:///Styles/ItemContainer.xaml" />
+                        <templates:DialogTemplates />
+                        <!--  Keep this last: merged dictionaries are searched last first, and Ember replaces control keys from the entries above.  -->
+                        <ResourceDictionary Source="ms-appx:///Styles/Ember.xaml" />
+                    </muxc:XamlControlsResources.MergedDictionaries>
+                </muxc:XamlControlsResources>
             </ResourceDictionary.MergedDictionaries>
 
             <!--  Workarounds for WinUI 2.8.7 / UWP fractional-DPI LayoutCycleException (microsoft-ui-xaml#6218, #7768, #6003)  -->
@@ -199,6 +196,11 @@
 
             <Style BasedOn="{StaticResource DefaultScrollBarStyle}" TargetType="ScrollBar">
                 <Setter Property="UseLayoutRounding" Value="False" />
+            </Style>
+
+            <!--  A check box never goes round with the Rounder button shape, or it would read as a radio button.  -->
+            <Style BasedOn="{StaticResource DefaultCheckBoxStyle}" TargetType="CheckBox">
+                <Setter Property="CornerRadius" Value="{ThemeResource CheckBoxCornerRadius}" />
             </Style>
 
             <Style BasedOn="{StaticResource DefaultSliderStyle}" TargetType="Slider">

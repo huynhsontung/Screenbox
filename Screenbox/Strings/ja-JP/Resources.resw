@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>設定</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Screenbox へようこそ</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>なにかメディアコンテンツを再生しましょう。</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>プロパティ</value>
   </data>

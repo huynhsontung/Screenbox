@@ -30,9 +30,9 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
-                    <!--  The Ember page colour. The fallback shows when Windows transparency effects are off.  -->
-                    <Color x:Key="BackgroundAcrylicTintColor">#15100D</Color>
-                    <Color x:Key="BackgroundAcrylicTintFallbackColor">#15100D</Color>
+                    <!--  The theme's dark page colour. The fallback shows when Windows transparency effects are off.  -->
+                    <StaticResource x:Key="BackgroundAcrylicTintColor" ResourceKey="EmberInkColor" />
+                    <StaticResource x:Key="BackgroundAcrylicTintFallbackColor" ResourceKey="EmberInkColor" />
                     <x:Double x:Key="BackgroundAcrylicTintOpacity">0.5</x:Double>
 
                     <media:RevealBorderBrush
@@ -503,7 +503,7 @@
             <Border
                 x:Name="SkipOpeningRing"
                 Padding="1"
-                CornerRadius="5"
+                CornerRadius="{x:Bind SkipOpeningRingCornerRadius}"
                 Opacity="0"
                 Visibility="Collapsed">
                 <!--  A dark ring keeps the button's edge on a white frame.  -->
@@ -519,6 +519,7 @@
                     Padding="14,0,18,0"
                     AutomationProperties.Name="{x:Bind strings:Resources.SkipOpening}"
                     Command="{x:Bind SkipOpeningViewModel.SkipCommand}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Style="{StaticResource AccentButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <FontIcon
@@ -542,7 +543,8 @@
                 x:Name="PlayerControlsScrim"
                 Margin="{ThemeResource PlayerControlsScrimMargin}"
                 Background="{ThemeResource EmberPlayerScrimBottomBrush}"
-                IsHitTestVisible="False" />
+                IsHitTestVisible="False"
+                Opacity="{x:Bind GetControlsScrimOpacity(PlayerControls.ViewModel.BarLayout), Mode=OneWay}" />
         </Border>
 
         <controls:PlayerControls
@@ -574,6 +576,7 @@
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationBackButtonKey}"
                     AutomationProperties.Name="{x:Bind strings:Resources.MinimizeImmersiveView}"
                     Command="{x:Bind ViewModel.GoBackCommand}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Style="{StaticResource SubtleButtonStyle}">
                     <Button.KeyboardAccelerators>
                         <KeyboardAccelerator Key="I" />
@@ -599,6 +602,7 @@
                     AccessKey="{x:Bind strings:KeyboardResources.PlayerQueueKey}"
                     AllowDrop="True"
                     AutomationProperties.Name="{x:Bind strings:Resources.PlayQueue}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     DragEnter="PlayQueueButton_OnDragEnter"
                     DragLeave="PlayQueueButton_OnDragLeave"
                     Style="{StaticResource SubtleButtonStyle}"
@@ -623,16 +627,25 @@
                                     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
                                 </Style>
                             </Flyout.FlyoutPresenterStyle>
-                            <controls:PlayQueueControl
-                                x:Name="PlayQueue"
-                                Width="432"
-                                MinHeight="200"
-                                MaxHeight="500"
-                                Padding="12,0"
-                                x:Load="False"
-                                IsAccessKeyScope="True"
-                                IsFlyout="True"
-                                QueueItemsPadding="8,0" />
+                            <Grid>
+                                <Grid.Resources>
+                                    <ResourceDictionary>
+                                        <ResourceDictionary.MergedDictionaries>
+                                            <ResourceDictionary Source="ms-appx:///Styles/OverlayListItem.xaml" />
+                                        </ResourceDictionary.MergedDictionaries>
+                                    </ResourceDictionary>
+                                </Grid.Resources>
+                                <controls:PlayQueueControl
+                                    x:Name="PlayQueue"
+                                    Width="432"
+                                    MinHeight="200"
+                                    MaxHeight="500"
+                                    Padding="12,0"
+                                    x:Load="False"
+                                    IsAccessKeyScope="True"
+                                    IsFlyout="True"
+                                    QueueItemsPadding="8,0" />
+                            </Grid>
                         </Flyout>
                     </Button.Flyout>
                 </Button>
@@ -666,6 +679,7 @@
                     Margin="{StaticResource PlayerTitleBarButtonMargin}"
                     Padding="0"
                     AutomationProperties.Name="{x:Bind strings:Resources.VisualizerOptionsToolTip}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Style="{StaticResource SubtleButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind strings:Resources.VisualizerOptionsToolTip}">
                     <FontIcon
@@ -811,7 +825,7 @@
                             <ColorAnimation
                                 Storyboard.TargetName="BackgroundAcrylicBrush"
                                 Storyboard.TargetProperty="TintColor"
-                                To="#15100D"
+                                To="{ThemeResource EmberInkColor}"
                                 Duration="0:0:0.2" />
                         </Storyboard>
                     </VisualTransition>
@@ -936,7 +950,7 @@
                         <Setter Target="PlayerTitleBarScrim.Margin" Value="0,0,0,-24" />
                         <Setter Target="PlayerControlsScrim.Margin" Value="0,-48,0,0" />
                     </VisualState.Setters>
-                    <Storyboard>
+                    <Storyboard x:Name="CompactOverlayEntrance">
                         <RepositionThemeAnimation FromHorizontalOffset="-96" TargetName="PlayerTitleBar" />
                         <RepositionThemeAnimation
                             FromHorizontalOffset="-48"
@@ -962,14 +976,14 @@
                         <Setter Target="PlayerTitleBarScrim.Visibility" Value="Collapsed" />
                         <Setter Target="MiniPlayerTitleButton.Visibility" Value="Visible" />
                         <Setter Target="BackgroundElement.Opacity" Value="0" />
-                        <Setter Target="VideoView.CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                        <Setter Target="VideoView.CornerRadius" Value="4" />
                         <Setter Target="VideoView.IsEnabled" Value="False" />
                         <Setter Target="AlbumArtPanel.(Grid.Row)" Value="0" />
                         <Setter Target="AlbumArtPanel.(Grid.RowSpan)" Value="3" />
                         <Setter Target="AlbumArtPanel.Margin" Value="0" />
                         <Setter Target="AlbumArtGlyph.FontSize" Value="32" />
                         <Setter Target="AlbumArt.BorderThickness" Value="0" />
-                        <Setter Target="AlbumArt.CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                        <Setter Target="AlbumArt.CornerRadius" Value="4" />
                         <Setter Target="RestorePlayerButton.Visibility" Value="Visible" />
                         <Setter Target="StatusMessage.Visibility" Value="Collapsed" />
                         <Setter Target="StatusBadgeBorder.Width" Value="48" />
@@ -1017,7 +1031,7 @@
                         <Setter Target="PlayerControls.Margin" Value="6,0,0,0" />
                         <Setter Target="PlayerControls.VerticalAlignment" Value="Center" />
                     </VisualState.Setters>
-                    <Storyboard>
+                    <Storyboard x:Name="HiddenFade">
                         <FadeOutThemeAnimation TargetName="LayoutRoot" />
                     </Storyboard>
                 </VisualState>

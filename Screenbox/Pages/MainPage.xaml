@@ -223,6 +223,9 @@
                     <!--  The mockup's search field: the surface inside a control outline, and the accent along the bottom when focused. Only this box changes.  -->
                     <AutoSuggestBox.Resources>
                         <ResourceDictionary>
+                            <ResourceDictionary.MergedDictionaries>
+                                <ResourceDictionary Source="ms-appx:///Styles/OverlayListItem.xaml" />
+                            </ResourceDictionary.MergedDictionaries>
                             <ResourceDictionary.ThemeDictionaries>
                                 <ResourceDictionary x:Key="Default">
                                     <StaticResource x:Key="TextControlBackground" ResourceKey="EmberSurfaceBrush" />
@@ -285,7 +288,9 @@
                     AutomationProperties.AccessibilityView="Raw"
                     IsHitTestVisible="False">
                     <Border x:Name="PageGradientLayer" Background="{ThemeResource EmberPageGradientBrush}" />
-                    <Border x:Name="GlowLayer" Background="{ThemeResource EmberGlowBrush}" />
+                    <Border x:Name="GlowLayer" Background="{ThemeResource EmberGlowBrush}">
+                        <Border Background="{ThemeResource EmberGlowSecondBrush}" />
+                    </Border>
                 </Grid>
 
                 <Frame

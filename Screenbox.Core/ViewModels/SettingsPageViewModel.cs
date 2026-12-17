@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,6 +12,7 @@ using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.Devices.Enumeration;
 using Windows.Storage;
@@ -51,6 +51,18 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial int TileSize { get; set; }
 
     [ObservableProperty] public partial bool BackgroundGlow { get; set; }
+
+    /// <summary>Gets or sets the colour theme, as the index of a <see cref="ColourThemeOption"/>.</summary>
+    [ObservableProperty] public partial int ColourTheme { get; set; }
+
+    /// <summary>Gets or sets the button shape, as the index of a <see cref="ButtonShapeOption"/>.</summary>
+    [ObservableProperty] public partial int ButtonShape { get; set; }
+
+    /// <summary>Gets or sets the play bar's look, as the index of a <see cref="Enums.PlayBarStyle"/>.</summary>
+    [ObservableProperty] public partial int PlayBarStyle { get; set; }
+
+    [ObservableProperty] public partial bool FollowWindowsMotion { get; set; }
+    [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool SearchRemovableStorage { get; set; }
     [ObservableProperty] public partial bool AdvancedMode { get; set; }
     [ObservableProperty] public partial int VideoUpscaling { get; set; }
@@ -58,9 +70,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool IsRelaunchRequired { get; set; }
     [ObservableProperty] public partial StorageFolder? FrameCaptureFolder { get; set; }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ScanLibraryMetadataCommand))]
-    public partial bool MetadataEnabled { get; set; }
+    [ObservableProperty] public partial bool MetadataEnabled { get; set; }
 
     [ObservableProperty] public partial bool MetadataUseAniList { get; set; }
     [ObservableProperty] public partial bool MetadataUseJikan { get; set; }
@@ -69,11 +79,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     // PasswordBox.Password is a real DependencyProperty on this SDK, so it binds with {x:Bind, Mode=TwoWay}.
     [ObservableProperty] public partial string TmdbApiKey { get; set; }
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ScanLibraryMetadataCommand))]
-    public partial bool IsScanningLibraryMetadata { get; set; }
-
-    [ObservableProperty] public partial int MetadataScanProgress { get; set; }
+    /// <summary>Gets the library scan, which runs on when this page is left.</summary>
+    public MetadataScanContext MetadataScan { get; }
 
     /// <summary>Gets or sets whether Discord shows what is playing.</summary>
     [ObservableProperty] public partial bool DiscordEnabled { get; set; }
@@ -119,10 +126,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     private static InitialValues? _initialValues;
     private StorageLibrary? _videosLibrary;
     private StorageLibrary? _musicLibrary;
-    private CancellationTokenSource? _metadataScanCts;
 
-    private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, string Language, int AccentMode, string CustomAccent, ThemeOption Theme)
+    private record InitialValues(string GlobalArguments, bool AdvancedMode, int VideoUpscaling, string Language, int AccentMode, string CustomAccent, ThemeOption Theme, int ColourTheme, int ButtonShape)
     {
+        public int ColourTheme { get; } = ColourTheme;
+        public int ButtonShape { get; } = ButtonShape;
         public ThemeOption Theme { get; } = Theme;
         public int AccentMode { get; } = AccentMode;
         public string CustomAccent { get; } = CustomAccent;
@@ -139,6 +147,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettingsContext generalSettings,
         IFilesService filesService,
         LibraryContext libraryContext,
+        MetadataScanContext metadataScan,
         ILibraryCoordinator libraryCoordinator,
         IMetadataScrapeCoordinator metadataScrapeCoordinator,
         IRecentMediaCoordinator recentMediaCoordinator,
@@ -152,6 +161,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettings = generalSettings;
         _filesService = filesService;
         _libraryContext = libraryContext;
+        MetadataScan = metadataScan;
         _libraryCoordinator = libraryCoordinator;
         _metadataScrapeCoordinator = metadataScrapeCoordinator;
         _recentMediaCoordinator = recentMediaCoordinator;
@@ -185,6 +195,11 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         CustomAccent = GeneralSettings.CustomAccent;
         TileSize = (int)GeneralSettings.TileSize;
         BackgroundGlow = GeneralSettings.BackgroundGlow;
+        ColourTheme = (int)GeneralSettings.ColourTheme;
+        ButtonShape = (int)GeneralSettings.ButtonShape;
+        PlayBarStyle = (int)GeneralSettings.PlayBarStyle;
+        FollowWindowsMotion = GeneralSettings.FollowWindowsMotion;
+        ReduceMotion = GeneralSettings.ReduceMotion;
         MetadataEnabled = LibrarySettings.MetadataEnabled;
         MetadataUseAniList = LibrarySettings.MetadataUseAniList;
         MetadataUseJikan = LibrarySettings.MetadataUseJikan;
@@ -196,7 +211,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         DiscordConnectionStatus = _discordPresenceService.Status;
 
         // Setting initial values for relaunch check
-        _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, Language, AccentMode, CustomAccent, GeneralSettings.Theme);
+        _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, Language, AccentMode, CustomAccent, GeneralSettings.Theme, ColourTheme, ButtonShape);
         CheckForRelaunch();
     }
 
@@ -242,11 +257,44 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
 
     partial void OnBackgroundGlowChanged(bool value) => GeneralSettings.BackgroundGlow = value;
 
-    /// <summary>Puts the accent, tile size and glow back to their defaults. The app theme is left as it is.</summary>
+    partial void OnColourThemeChanged(int value)
+    {
+        // As above: nothing selected, or the page loading the stored value.
+        if (value < 0 || (ColourThemeOption)value == GeneralSettings.ColourTheme) return;
+        GeneralSettings.ColourTheme = (ColourThemeOption)value;
+
+        // Ember was the only default before there were themes, so it follows the theme rather than clashing with it.
+        if (AccentMode == (int)AccentOption.Ember) AccentMode = (int)AccentOption.Theme;
+        CheckForRelaunch();
+    }
+
+    partial void OnButtonShapeChanged(int value)
+    {
+        if (value < 0) return;
+        GeneralSettings.ButtonShape = (ButtonShapeOption)value;
+        CheckForRelaunch();
+    }
+
+    partial void OnPlayBarStyleChanged(int value)
+    {
+        if (value < 0) return;
+        GeneralSettings.PlayBarStyle = (PlayBarStyle)value;
+    }
+
+    partial void OnFollowWindowsMotionChanged(bool value) => GeneralSettings.FollowWindowsMotion = value;
+
+    partial void OnReduceMotionChanged(bool value) => GeneralSettings.ReduceMotion = value;
+
+    /// <summary>Puts the look, the play bar and the motion settings back to their defaults. The app theme is left as it is.</summary>
     [RelayCommand]
     private void ResetAppearance()
     {
-        AccentMode = (int)AccentOption.Ember;
+        ColourTheme = (int)ColourThemeOption.Ember;
+        AccentMode = (int)AccentOption.Theme;
+        ButtonShape = (int)ButtonShapeOption.Standard;
+        PlayBarStyle = (int)Enums.PlayBarStyle.Standard;
+        FollowWindowsMotion = true;
+        ReduceMotion = false;
         CustomAccent = string.Empty;
         TileSize = (int)TileSizeOption.Medium;
         BackgroundGlow = true;
@@ -297,7 +345,13 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         _dispatcherQueue.TryEnqueue(() => DiscordConnectionStatus = message.Value);
     }
 
-    partial void OnMetadataEnabledChanged(bool value) => LibrarySettings.MetadataEnabled = value;
+    partial void OnMetadataEnabledChanged(bool value)
+    {
+        LibrarySettings.MetadataEnabled = value;
+
+        // Off means nothing more is looked up, and a running scan's Stop button is disabled along with its card.
+        if (!value) MetadataScan.Stop();
+    }
 
     partial void OnMetadataUseAniListChanged(bool value) => LibrarySettings.MetadataUseAniList = value;
 
@@ -440,26 +494,26 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
     }
 
-    private bool CanScanLibraryMetadata() => MetadataEnabled && !IsScanningLibraryMetadata;
-
-    [RelayCommand(CanExecute = nameof(CanScanLibraryMetadata))]
-    private async Task ScanLibraryMetadataAsync()
+    /// <summary>Starts the library scan, or stops the one that is running, whichever page started it.</summary>
+    public async void ToggleLibraryScan()
     {
-        // Nothing from this command may escape to the caller: it is invoked from a Button.Command,
-        // and any unhandled exception on that path is unhandled on the UI thread with no crash log.
-        IsScanningLibraryMetadata = true;
-        MetadataScanProgress = 0;
-        _metadataScanCts = new CancellationTokenSource();
+        if (MetadataScan.IsScanning)
+        {
+            MetadataScan.Stop();
+            return;
+        }
 
+        // async void: nothing may escape from here, or the app ends with no crash log.
         try
         {
-            // The coordinator owns the scan itself. This command only reports progress and owns the cancellation.
+            // The scan outlives this page, so it reports to the context and not to this view model.
+            MetadataScanContext scan = MetadataScan;
             await _metadataScrapeCoordinator.ScrapeLibraryAsync(
-                new Progress<int>(value => MetadataScanProgress = value), _metadataScanCts.Token);
+                new Progress<MetadataScanProgress>(value => scan.Progress = value), scan.Begin());
         }
         catch (OperationCanceledException)
         {
-            // Navigating away (see OnNavigatedFrom) or app teardown cancelled the scan.
+            // Stopped by the user.
         }
         catch (Exception e)
         {
@@ -467,10 +521,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
         finally
         {
-            IsScanningLibraryMetadata = false;
-            MetadataScanProgress = 0;
-            _metadataScanCts?.Dispose();
-            _metadataScanCts = null;
+            MetadataScan.End();
         }
     }
 
@@ -478,9 +529,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     {
         if (SystemInformation.IsXbox)
             _portableStorageDeviceWatcher?.Stop();
-
-        // A scan still running when the page is left stops rather than report to a view model nothing observes.
-        _metadataScanCts?.Cancel();
     }
 
     public async Task LoadLibraryLocations()
@@ -624,13 +672,20 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         bool whenOnAndChanged = AdvancedMode && argsChanged;
 
         // WinUI's controls keep the accent they started with, so only a restart finishes an accent change
-        bool accentChanged = _initialValues.AccentMode != AccentMode ||
+        bool accentChanged = GetAccentSource(_initialValues.AccentMode, _initialValues.ColourTheme) != GetAccentSource(AccentMode, ColourTheme) ||
                              (AccentMode == (int)AccentOption.Custom && _initialValues.CustomAccent != CustomAccent);
 
         // Ultra dark's colours are written at start-up, so only a restart moves into or out of it
         bool ultraDarkChanged = (_initialValues.Theme == ThemeOption.UltraDark) != (GeneralSettings.Theme == ThemeOption.UltraDark);
 
+        // WinUI's controls keep the colours and corners they started with too
+        bool lookChanged = _initialValues.ColourTheme != ColourTheme || _initialValues.ButtonShape != ButtonShape;
+
         // Combine everything
-        IsRelaunchRequired = upscalingChanged || languageChanged || whenOn || whenOff || whenOnAndChanged || accentChanged || ultraDarkChanged;
+        IsRelaunchRequired = upscalingChanged || languageChanged || whenOn || whenOff || whenOnAndChanged || accentChanged || ultraDarkChanged || lookChanged;
     }
+
+    /// <summary>On the Ember theme, On theme and Ember are the same accent.</summary>
+    private static int GetAccentSource(int accentMode, int colourTheme) =>
+        accentMode == (int)AccentOption.Ember && colourTheme == (int)ColourThemeOption.Ember ? (int)AccentOption.Theme : accentMode;
 }

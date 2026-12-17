@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Windows.UI;
 
@@ -80,19 +81,22 @@ public sealed class EmberContrastGuardTests
         "EmberInkBrush",
         "EmberOnArtBrush",
         "EmberProgressOnArtBrush",
+        "EmberInkColor",
         "EmberScrimHeroColor",
         "EmberScrimPlayerColor",
     ];
 
     [Test]
-    public async Task AppResources_MergeWinUIFirstAndEmberLast()
+    public async Task AppResources_MergeEmberLastInsideWinUI()
     {
-        // EmberThemeResources writes the tokens into the first dictionary holding WinUI's brushes. In another order the
-        // app still starts, but its controls lose the theme without any error.
-        XElement merged = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "App.xaml"))
-            .Descendants(PresentationNamespace + "ResourceDictionary.MergedDictionaries").First();
+        // WinUI's styles look through their own dictionary before a neighbour. With Ember beside it the app still starts,
+        // but menus, drop-downs and tooltips lose the theme without any error.
+        XElement winUI = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "App.xaml"))
+            .Descendants().First(element => element.Name.LocalName == "XamlControlsResources");
 
-        await Assert.That(merged.Elements().First().Name.LocalName).IsEqualTo("XamlControlsResources");
+        await Assert.That(winUI.ElementsAfterSelf().Any()).IsFalse();
+
+        XElement merged = winUI.Elements().Single(element => element.Name.LocalName == "XamlControlsResources.MergedDictionaries");
         await Assert.That(merged.Elements().Last().Attribute("Source")?.Value).IsEqualTo("ms-appx:///Styles/Ember.xaml");
     }
 
@@ -123,12 +127,115 @@ public sealed class EmberContrastGuardTests
 
     /// <summary>Ultra dark runs as the dark theme, so it must pass the dark half of the table too.</summary>
     [Test]
-    public void EveryBoardPair_MeetsItsThresholdInUltraDark()
+    public void EveryBoardPair_MeetsItsThresholdInEveryColourTheme()
     {
         List<string> failures = [];
-        CollectFailures("Ultra dark", ReadUltraDarkColours(), DarkPairs, failures);
+        foreach (ColourThemeOption theme in Enum.GetValues<ColourThemeOption>())
+        {
+            CollectFailures($"{theme} dark", ReadColourTheme(theme, isDarkTheme: true, isUltraDark: false), DarkPairs, failures);
+            CollectFailures($"{theme} Ultra dark", ReadColourTheme(theme, isDarkTheme: true, isUltraDark: true), DarkPairs, failures);
+            CollectFailures($"{theme} light", ReadColourTheme(theme, isDarkTheme: false, isUltraDark: false), LightPairs, failures);
+        }
 
         FailIfAny(failures);
+    }
+
+    /// <summary>The app writes Ember's values over Ember.xaml at start-up, so a difference would change the default look.</summary>
+    [Test]
+    [Arguments("Default", true)]
+    [Arguments("Light", false)]
+    public async Task EmberColourTheme_MatchesEveryTokenInEmberXaml(string dictionary, bool isDarkTheme)
+    {
+        Dictionary<string, Argb> colours = ReadThemeColours(dictionary);
+        IReadOnlyDictionary<string, Color> tokens = ColourThemes.GetTokens(ColourThemeOption.Ember, isDarkTheme, isUltraDark: false);
+
+        foreach ((string key, Color colour) in tokens)
+        {
+            await Assert.That(colours).ContainsKey(key);
+            await Assert.That(ToArgb(colour)).IsEqualTo(colours[key]).Because(key);
+        }
+
+        // Anything literal that a theme does not write would stay Ember's in all of them.
+        string[] handled = [.. tokens.Keys, .. ColourThemes.InkBrushes, .. ColourThemes.InkColours, "EmberMenuHoverBrush", "EmberMenuPressedBrush"];
+        string[] missed = colours.Keys
+            .Where(key => !handled.Contains(key)
+                && !key.StartsWith("SystemAccentColor", StringComparison.Ordinal)
+                && !key.StartsWith("TitleBarCaptionButtonBackground", StringComparison.Ordinal))
+            .ToArray();
+        await Assert.That(missed).IsEmpty();
+    }
+
+    /// <summary>The app skips a key a dictionary does not have, so a misspelt one would silently change nothing.</summary>
+    [Test]
+    [Arguments("Default")]
+    [Arguments("Light")]
+    public async Task InkKeys_AreInEveryDictionary(string dictionary)
+    {
+        string[] keys = ReadTokenKeys(dictionary);
+        foreach (string key in ColourThemes.InkBrushes.Concat(ColourThemes.InkColours))
+        {
+            await Assert.That(keys).Contains(key);
+        }
+    }
+
+    /// <summary>
+    /// The keys WinUI 2.8.7's own templates read for what is under the pointer or pressed on a menu, a drop-down, an
+    /// overflow menu and a text box's menu. Its default for each is the surface hover colour, which every dark theme
+    /// also uses for the menu's surface, so one that falls back to it vanishes. Toggle and radio menu items read the
+    /// MenuFlyoutItem keys and have none of their own.
+    /// </summary>
+    [Test]
+    [Arguments("MenuFlyoutItemBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("MenuFlyoutItemBackgroundPressed", "EmberMenuPressedBrush")]
+    [Arguments("MenuFlyoutSubItemBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("MenuFlyoutSubItemBackgroundPressed", "EmberMenuPressedBrush")]
+    [Arguments("MenuFlyoutSubItemBackgroundSubMenuOpened", "EmberMenuHoverBrush")]
+    [Arguments("ComboBoxItemBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("ComboBoxItemBackgroundPressed", "EmberMenuPressedBrush")]
+    [Arguments("ComboBoxItemBackgroundSelected", "EmberMenuHoverBrush")]
+    [Arguments("ComboBoxItemBackgroundSelectedPointerOver", "EmberMenuPressedBrush")]
+    [Arguments("ComboBoxItemBackgroundSelectedPressed", "EmberMenuPressedBrush")]
+    [Arguments("ComboBoxItemBackgroundSelectedUnfocused", "EmberMenuHoverBrush")]
+    [Arguments("AppBarButtonBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("AppBarButtonBackgroundPressed", "EmberMenuPressedBrush")]
+    [Arguments("AppBarButtonBackgroundSubMenuOpened", "EmberMenuHoverBrush")]
+    [Arguments("CommandBarFlyoutAppBarButtonBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("CommandBarFlyoutAppBarButtonBackgroundPressed", "EmberMenuPressedBrush")]
+    [Arguments("CommandBarFlyoutBackground", "EmberOverlayBrush")]
+    public async Task MenuStates_TakeTheMenuBrushes(string key, string brush) =>
+        await Assert.That(ColourThemes.ControlBrushes.Single(entry => entry.Keys.Contains(key)).Token).IsEqualTo(brush);
+
+    /// <summary>
+    /// Start-up writes to these dictionaries, which fixes every alias in them to the app's dark or light at that moment.
+    /// With Windows dark and the app light, menus came out dark with dark text.
+    /// </summary>
+    [Test]
+    [Arguments("Default")]
+    [Arguments("Light")]
+    public async Task EmberThemes_HoldNoAliases(string theme) =>
+        await Assert.That(ThemeDictionary(theme, "Ember.xaml").Elements().Any(element => element.Name.LocalName == "StaticResource")).IsFalse();
+
+    /// <summary>The same for a list on a flyout, where a page's lists keep WinUI's own brushes.</summary>
+    [Test]
+    [Arguments("ListViewItemBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("ListViewItemBackgroundPressed", "EmberMenuPressedBrush")]
+    [Arguments("ListViewItemBackgroundSelected", "EmberMenuHoverBrush")]
+    [Arguments("ListViewItemBackgroundSelectedPointerOver", "EmberMenuPressedBrush")]
+    [Arguments("ListViewItemBackgroundSelectedPressed", "EmberMenuPressedBrush")]
+    [Arguments("SubtleButtonBackgroundPointerOver", "EmberMenuHoverBrush")]
+    [Arguments("SubtleButtonBackgroundPressed", "EmberMenuPressedBrush")]
+    public async Task OverlayListStates_TakeTheMenuBrushes(string key, string brush) => await AssertAlias("OverlayListItem.xaml", key, brush);
+
+    private static async Task AssertAlias(string file, string key, string brush)
+    {
+        foreach (string theme in new[] { "Default", "Light" })
+        {
+            XElement alias = ThemeDictionary(theme, file).Elements().Single(element => KeyOf(element) == key);
+            await Assert.That((string?)alias.Attribute("ResourceKey")).IsEqualTo(brush);
+        }
+
+        // High Contrast falls through to WinUI's system colours.
+        await Assert.That(ThemeDictionary("HighContrast", file).Elements().Any(element => KeyOf(element) == key)).IsFalse();
     }
 
     /// <summary>Board 14's ratios, all on black. The accent is the dark theme's, which Ultra dark leaves alone.</summary>
@@ -139,22 +246,10 @@ public sealed class EmberContrastGuardTests
     [Arguments("EmberAccentBrush", 7.53)]
     public async Task UltraDark_MeasuresTheBoardsRatiosOnBlack(string token, double expected)
     {
-        Dictionary<string, Argb> colours = ReadUltraDarkColours();
+        Dictionary<string, Argb> colours = ReadColourTheme(ColourThemeOption.Ember, isDarkTheme: true, isUltraDark: true);
 
         await Assert.That(colours["EmberPageBrush"]).IsEqualTo(new Argb(255, 0, 0, 0));
         await Assert.That(ContrastRatio(Resolve(colours[token]), Resolve(colours["EmberPageBrush"]))).IsEqualTo(expected).Within(0.005);
-    }
-
-    /// <summary>The app skips a key the dark theme does not have, so a misspelt one would silently change nothing.</summary>
-    [Test]
-    public async Task UltraDarkKeys_AreAllDarkTokens()
-    {
-        string[] dark = ReadTokenKeys("Default");
-
-        foreach (string key in UltraDarkTokens.Colours.Keys.Concat(UltraDarkTokens.BlackBrushes))
-        {
-            await Assert.That(dark).Contains(key);
-        }
     }
 
     [Test]
@@ -185,11 +280,11 @@ public sealed class EmberContrastGuardTests
     [Test]
     public async Task AccentPaletteEmber_MatchesTheAccentTokens()
     {
-        Color darkAccent = AccentPalette.Create(AccentPalette.Ember, isDarkTheme: true).Accent;
+        Color darkAccent = ColourThemes.Get(ColourThemeOption.Ember).Dark.Accent;
         foreach ((string theme, bool isDarkTheme) in new[] { ("Default", true), ("Light", false) })
         {
             Dictionary<string, Argb> colours = ReadThemeColours(theme);
-            AccentPalette palette = AccentPalette.Create(AccentPalette.Ember, isDarkTheme);
+            AccentPalette palette = AccentPalette.Create(AccentPalette.Ember, ColourThemes.GetColours(ColourThemeOption.Ember, isDarkTheme, isUltraDark: false), isDarkTheme);
 
             await Assert.That(ToArgb(palette.Accent)).IsEqualTo(colours["EmberAccentBrush"]);
             await Assert.That(ToArgb(palette.Hover)).IsEqualTo(colours["EmberAccentHoverBrush"]);
@@ -305,22 +400,21 @@ public sealed class EmberContrastGuardTests
         return colours;
     }
 
-    /// <summary>The dark theme's colours with Ultra dark written over them, as the app does at start-up.</summary>
-    private static Dictionary<string, Argb> ReadUltraDarkColours()
+    /// <summary>Ember.xaml's colours with a colour theme written over them, as the app does at start-up.</summary>
+    private static Dictionary<string, Argb> ReadColourTheme(ColourThemeOption theme, bool isDarkTheme, bool isUltraDark)
     {
-        Dictionary<string, Argb> colours = ReadThemeColours("Default");
-        foreach ((string key, Color colour) in UltraDarkTokens.Colours)
+        Dictionary<string, Argb> colours = ReadThemeColours(isDarkTheme ? "Default" : "Light");
+        IReadOnlyDictionary<string, Color> tokens = ColourThemes.GetTokens(theme, isDarkTheme, isUltraDark);
+        foreach ((string key, Color colour) in tokens)
         {
             colours[key] = ToArgb(colour);
         }
 
-        // The hero's scrims fade to black rather than ink, each keeping its opacity. EmberScrimHeroColor stands for them.
-        foreach (string key in UltraDarkTokens.BlackBrushes.Append("EmberScrimHeroColor"))
+        // The scrims fade the theme's ink, each keeping its opacity.
+        Color ink = tokens["EmberInkBrush"];
+        foreach (string key in ColourThemes.InkColours)
         {
-            if (colours.TryGetValue(key, out Argb colour))
-            {
-                colours[key] = colour with { R = 0, G = 0, B = 0 };
-            }
+            colours[key] = colours[key] with { R = ink.R, G = ink.G, B = ink.B };
         }
 
         return colours;
@@ -345,17 +439,15 @@ public sealed class EmberContrastGuardTests
         return (string?)element.Attribute(XamlNamespace + "Key") ?? string.Empty;
     }
 
-    private static XElement ThemeDictionary(string theme)
+    // The project file copies both beside the tests, which a build server may put outside the repository.
+    private static XElement ThemeDictionary(string theme, string file = "Ember.xaml")
     {
-        XDocument document = XDocument.Load(FindEmberFile());
+        XDocument document = XDocument.Load(Path.Combine(AppContext.BaseDirectory, file));
         return document.Root!
             .Elements(PresentationNamespace + "ResourceDictionary.ThemeDictionaries")
             .Elements(PresentationNamespace + "ResourceDictionary")
             .Single(dictionary => KeyOf(dictionary) == theme);
     }
-
-    // The project file copies it beside the tests, which a build server may put outside the repository.
-    private static string FindEmberFile() => Path.Combine(AppContext.BaseDirectory, "Ember.xaml");
 
     private static Argb ParseColour(string literal)
     {

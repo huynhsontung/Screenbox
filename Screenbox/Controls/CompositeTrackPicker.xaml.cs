@@ -9,6 +9,7 @@ using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
+using Screenbox.Helpers;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Xaml;
@@ -294,5 +295,11 @@ public sealed partial class CompositeTrackPicker : UserControl
     private bool IsTrackPickerDisplayMode(TrackPickerDisplayMode current, TrackPickerDisplayMode target)
     {
         return current == target;
+    }
+
+    private void DisplayModeStates_OnCurrentStateChanged(object sender, VisualStateChangedEventArgs e)
+    {
+        if (e.NewState?.Name == nameof(AudioOptionsVisible)) MotionHelper.SkipIfStill(AudioOptionsEntrance);
+        else if (e.NewState?.Name == nameof(SubtitleOptionsVisible)) MotionHelper.SkipIfStill(SubtitleOptionsEntrance);
     }
 }

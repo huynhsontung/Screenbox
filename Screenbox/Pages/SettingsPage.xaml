@@ -56,7 +56,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="{ThemeResource EmberStrokeControlBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{ThemeResource TallControlCornerRadius}" />
             <Setter Property="Foreground" Value="{ThemeResource EmberTextBrush}" />
             <Setter Property="FocusVisualMargin" Value="-3" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -125,6 +125,90 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!--  A colour theme: its drawn window over its name. The chosen one gains a tick, weight 800 and a 2 px border, drawn over the top so nothing moves.  -->
+        <Style x:Key="ColourThemeRadioButtonStyle" TargetType="RadioButton">
+            <Setter Property="Width" Value="138" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Height" Value="112" />
+            <Setter Property="Background" Value="{ThemeResource EmberSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource EmberStrokeControlBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{ThemeResource EmberTextBrush}" />
+            <Setter Property="FocusVisualMargin" Value="-3" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid
+                            x:Name="RootGrid"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <ContentPresenter VerticalAlignment="Top" Content="{TemplateBinding Tag}" />
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                Margin="10,0,28,9"
+                                VerticalAlignment="Bottom"
+                                Content="{TemplateBinding Content}"
+                                FontSize="{TemplateBinding FontSize}"
+                                Foreground="{TemplateBinding Foreground}" />
+                            <FontIcon
+                                x:Name="CheckGlyph"
+                                Margin="0,0,10,11"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                FontSize="13"
+                                Foreground="{TemplateBinding Foreground}"
+                                Glyph="&#xE73E;"
+                                Visibility="Collapsed" />
+                            <Border
+                                x:Name="Outline"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}" />
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootGrid.Background" Value="{ThemeResource EmberSurfaceHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootGrid.Background" Value="{ThemeResource EmberSurfacePressedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="CheckStates">
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="Outline.BorderBrush" Value="{ThemeResource EmberTextBrush}" />
+                                            <Setter Target="Outline.BorderThickness" Value="2" />
+                                            <Setter Target="ContentPresenter.FontWeight" Value="ExtraBold" />
+                                            <Setter Target="CheckGlyph.Visibility" Value="Visible" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Unchecked" />
+                                    <VisualState x:Name="Indeterminate" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--  Cards keep their corners whatever the button shape, so only the controls on them change.  -->
+        <Style TargetType="ctc:SettingsCard">
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style TargetType="ctc:SettingsExpander">
+            <Setter Property="CornerRadius" Value="4" />
         </Style>
 
         <XamlUICommand
@@ -267,6 +351,89 @@
                         <ctc:SettingsCard
                             Margin="{StaticResource SettingsCardMargin}"
                             ContentAlignment="Vertical"
+                            Description="{x:Bind strings:Resources.SettingsColourThemeDescription}"
+                            Header="{x:Bind strings:Resources.SettingsColourThemeHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE771;}">
+                            <!--  Pulled back under the icon, so six cards fit on one row beside the preview. They wrap on a narrow window.  -->
+                            <ctc:WrapPanel
+                                Margin="-42,8,0,0"
+                                AutomationProperties.Name="{x:Bind strings:Resources.SettingsColourThemeHeader}"
+                                HorizontalSpacing="8"
+                                TabFocusNavigation="Once"
+                                VerticalSpacing="8"
+                                XYFocusKeyboardNavigation="Enabled">
+                                <RadioButton
+                                    AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeEmber}"
+                                    Checked="EmberThemeButton_Checked"
+                                    Content="{x:Bind strings:Resources.ColourThemeEmber}"
+                                    GroupName="ColourTheme"
+                                    IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 0), Mode=OneWay}"
+                                    Style="{StaticResource ColourThemeRadioButtonStyle}">
+                                    <RadioButton.Tag>
+                                        <controls:ColourThemeSwatch x:Name="EmberThemeSwatch" />
+                                    </RadioButton.Tag>
+                                </RadioButton>
+                                <RadioButton
+                                    AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeMatinee}"
+                                    Checked="MatineeThemeButton_Checked"
+                                    Content="{x:Bind strings:Resources.ColourThemeMatinee}"
+                                    GroupName="ColourTheme"
+                                    IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 1), Mode=OneWay}"
+                                    Style="{StaticResource ColourThemeRadioButtonStyle}">
+                                    <RadioButton.Tag>
+                                        <controls:ColourThemeSwatch x:Name="MatineeThemeSwatch" />
+                                    </RadioButton.Tag>
+                                </RadioButton>
+                                <RadioButton
+                                    AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeSilverScreen}"
+                                    Checked="SilverScreenThemeButton_Checked"
+                                    Content="{x:Bind strings:Resources.ColourThemeSilverScreen}"
+                                    GroupName="ColourTheme"
+                                    IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 2), Mode=OneWay}"
+                                    Style="{StaticResource ColourThemeRadioButtonStyle}">
+                                    <RadioButton.Tag>
+                                        <controls:ColourThemeSwatch x:Name="SilverScreenThemeSwatch" />
+                                    </RadioButton.Tag>
+                                </RadioButton>
+                                <RadioButton
+                                    AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeTidepool}"
+                                    Checked="TidepoolThemeButton_Checked"
+                                    Content="{x:Bind strings:Resources.ColourThemeTidepool}"
+                                    GroupName="ColourTheme"
+                                    IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 3), Mode=OneWay}"
+                                    Style="{StaticResource ColourThemeRadioButtonStyle}">
+                                    <RadioButton.Tag>
+                                        <controls:ColourThemeSwatch x:Name="TidepoolThemeSwatch" />
+                                    </RadioButton.Tag>
+                                </RadioButton>
+                                <RadioButton
+                                    AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeMosslight}"
+                                    Checked="MosslightThemeButton_Checked"
+                                    Content="{x:Bind strings:Resources.ColourThemeMosslight}"
+                                    GroupName="ColourTheme"
+                                    IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 4), Mode=OneWay}"
+                                    Style="{StaticResource ColourThemeRadioButtonStyle}">
+                                    <RadioButton.Tag>
+                                        <controls:ColourThemeSwatch x:Name="MosslightThemeSwatch" />
+                                    </RadioButton.Tag>
+                                </RadioButton>
+                                <RadioButton
+                                    AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeAfterglow}"
+                                    Checked="AfterglowThemeButton_Checked"
+                                    Content="{x:Bind strings:Resources.ColourThemeAfterglow}"
+                                    GroupName="ColourTheme"
+                                    IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 5), Mode=OneWay}"
+                                    Style="{StaticResource ColourThemeRadioButtonStyle}">
+                                    <RadioButton.Tag>
+                                        <controls:ColourThemeSwatch x:Name="AfterglowThemeSwatch" />
+                                    </RadioButton.Tag>
+                                </RadioButton>
+                            </ctc:WrapPanel>
+                        </ctc:SettingsCard>
+
+                        <ctc:SettingsCard
+                            Margin="{StaticResource SettingsCardMargin}"
+                            ContentAlignment="Vertical"
                             Description="{x:Bind strings:Resources.SettingsAccentColourDescription}"
                             Header="{x:Bind strings:Resources.SettingsAccentColourHeader}"
                             HeaderIcon="{ui:FontIcon Glyph=&#xE790;}">
@@ -279,8 +446,29 @@
                                     VerticalSpacing="8"
                                     XYFocusKeyboardNavigation="Enabled">
                                     <RadioButton
+                                        x:Name="ThemeAccentButton"
+                                        MinWidth="186"
+                                        AutomationProperties.Name="{x:Bind strings:Resources.AccentColourTheme}"
+                                        Checked="ThemeAccentButton_Checked"
+                                        GroupName="AccentColour"
+                                        IsChecked="{x:Bind IsOption(ViewModel.AccentMode, 3), Mode=OneWay}"
+                                        Style="{StaticResource AccentSwatchRadioButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse
+                                                Width="22"
+                                                Height="22"
+                                                Stroke="{ThemeResource EmberStrokeControlBrush}"
+                                                StrokeThickness="1">
+                                                <Ellipse.Fill>
+                                                    <SolidColorBrush x:Name="ThemeAccentSwatchBrush" />
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                            <TextBlock VerticalAlignment="Center" Text="{x:Bind strings:Resources.AccentColourTheme}" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton
                                         x:Name="EmberAccentButton"
-                                        MinWidth="176"
+                                        MinWidth="186"
                                         AutomationProperties.Name="{x:Bind strings:Resources.AccentColourEmber}"
                                         Checked="EmberAccentButton_Checked"
                                         GroupName="AccentColour"
@@ -301,7 +489,7 @@
                                     </RadioButton>
                                     <RadioButton
                                         x:Name="WindowsAccentButton"
-                                        MinWidth="176"
+                                        MinWidth="186"
                                         AutomationProperties.Name="{x:Bind strings:Resources.AccentColourWindows}"
                                         Checked="WindowsAccentButton_Checked"
                                         GroupName="AccentColour"
@@ -323,7 +511,7 @@
                                     <!--  Opens the colour picker on every press, so a custom colour can be changed again.  -->
                                     <RadioButton
                                         x:Name="CustomAccentButton"
-                                        MinWidth="176"
+                                        MinWidth="186"
                                         AutomationProperties.Name="{x:Bind strings:Resources.Custom}"
                                         Checked="CustomAccentButton_Checked"
                                         Click="CustomAccentButton_Click"
@@ -380,6 +568,64 @@
 
                         <ctc:SettingsCard
                             Margin="{StaticResource SettingsCardMargin}"
+                            Description="{x:Bind strings:Resources.SettingsBackgroundGlowDescription}"
+                            Header="{x:Bind strings:Resources.SettingsBackgroundGlowHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE706;}">
+                            <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsBackgroundGlowDescription}" IsOn="{x:Bind ViewModel.BackgroundGlow, Mode=TwoWay}" />
+                        </ctc:SettingsCard>
+
+                        <ctc:SettingsCard
+                            Margin="{StaticResource SettingsCardMargin}"
+                            Description="{x:Bind strings:Resources.SettingsButtonShapeDescription}"
+                            Header="{x:Bind strings:Resources.SettingsButtonShapeHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE743;}">
+                            <muxc:RadioButtons
+                                AutomationProperties.Name="{x:Bind strings:Resources.SettingsButtonShapeHeader}"
+                                MaxColumns="3"
+                                SelectedIndex="{x:Bind ViewModel.ButtonShape, Mode=TwoWay}">
+                                <muxc:RadioButtons.Resources>
+                                    <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double>
+                                </muxc:RadioButtons.Resources>
+                                <RadioButton
+                                    MinWidth="120"
+                                    Content="{x:Bind strings:Resources.ButtonShapeStandard}"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                                <RadioButton
+                                    MinWidth="120"
+                                    Content="{x:Bind strings:Resources.ButtonShapeRounder}"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                                <RadioButton
+                                    MinWidth="120"
+                                    Content="{x:Bind strings:Resources.ButtonShapeSquare}"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                            </muxc:RadioButtons>
+                        </ctc:SettingsCard>
+
+                        <ctc:SettingsCard
+                            Margin="{StaticResource SettingsCardMargin}"
+                            Description="{x:Bind strings:Resources.SettingsPlayBarDescription}"
+                            Header="{x:Bind strings:Resources.SettingsPlayBarHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE768;}">
+                            <muxc:RadioButtons
+                                AutomationProperties.Name="{x:Bind strings:Resources.SettingsPlayBarHeader}"
+                                MaxColumns="2"
+                                SelectedIndex="{x:Bind ViewModel.PlayBarStyle, Mode=TwoWay}">
+                                <muxc:RadioButtons.Resources>
+                                    <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double>
+                                </muxc:RadioButtons.Resources>
+                                <RadioButton
+                                    MinWidth="130"
+                                    Content="{x:Bind strings:Resources.PlayBarStandard}"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                                <RadioButton
+                                    MinWidth="130"
+                                    Content="{x:Bind strings:Resources.PlayBarExpressive}"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                            </muxc:RadioButtons>
+                        </ctc:SettingsCard>
+
+                        <ctc:SettingsCard
+                            Margin="{StaticResource SettingsCardMargin}"
                             Description="{x:Bind strings:Resources.SettingsTileSizeDescription}"
                             Header="{x:Bind strings:Resources.SettingsTileSizeHeader}"
                             HeaderIcon="{ui:FontIcon Glyph=&#xF0E2;}">
@@ -399,10 +645,21 @@
 
                         <ctc:SettingsCard
                             Margin="{StaticResource SettingsCardMargin}"
-                            Description="{x:Bind strings:Resources.SettingsBackgroundGlowDescription}"
-                            Header="{x:Bind strings:Resources.SettingsBackgroundGlowHeader}"
-                            HeaderIcon="{ui:FontIcon Glyph=&#xE706;}">
-                            <ToggleSwitch AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsBackgroundGlowDescription}" IsOn="{x:Bind ViewModel.BackgroundGlow, Mode=TwoWay}" />
+                            Description="{x:Bind GetFollowMotionDescription(WindowsAllowsMotion), Mode=OneWay}"
+                            Header="{x:Bind strings:Resources.SettingsFollowWindowsMotionHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE7F4;}">
+                            <ToggleSwitch AutomationProperties.HelpText="{x:Bind GetFollowMotionDescription(WindowsAllowsMotion), Mode=OneWay}" IsOn="{x:Bind ViewModel.FollowWindowsMotion, Mode=TwoWay}" />
+                        </ctc:SettingsCard>
+
+                        <ctc:SettingsCard
+                            Margin="{StaticResource SettingsCardMargin}"
+                            Description="{x:Bind GetReduceMotionDescription(ViewModel.FollowWindowsMotion), Mode=OneWay}"
+                            Header="{x:Bind strings:Resources.SettingsReduceMotionHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE916;}">
+                            <ToggleSwitch
+                                AutomationProperties.HelpText="{x:Bind GetReduceMotionDescription(ViewModel.FollowWindowsMotion), Mode=OneWay}"
+                                IsEnabled="{x:Bind ViewModel.FollowWindowsMotion, Converter={StaticResource BoolNegationConverter}, Mode=OneWay}"
+                                IsOn="{x:Bind ViewModel.ReduceMotion, Mode=TwoWay}" />
                         </ctc:SettingsCard>
 
                         <Button
@@ -415,7 +672,7 @@
                     </StackPanel>
 
                     <!--
-                        The real tile, button and tab in the chosen colour, with the measured figures. None of it does
+                        The real tile, buttons and tabs in the chosen look, a drawing of the play bar, and the measured figures. None of it does
                         anything, so none of it can take focus. The tile is shown at the size Tile size gives it.
                     -->
                     <StackPanel
@@ -448,11 +705,22 @@
                             Height="44"
                             Margin="0,24,0,0"
                             HorizontalAlignment="Stretch"
+                            Background="{ThemeResource EmberAccentBrush}"
+                            CornerRadius="{x:Bind GetButtonCorners(ViewModel.ButtonShape), Mode=OneWay}"
+                            Foreground="{ThemeResource EmberOnAccentBrush}"
                             IsHitTestVisible="False"
                             IsTabStop="False"
                             Style="{StaticResource AccentButtonStyle}">
                             <TextBlock FontWeight="ExtraBold" Text="{x:Bind strings:Resources.Resume}" />
                         </Button>
+                        <Button
+                            Margin="0,12,0,0"
+                            HorizontalAlignment="Stretch"
+                            Content="{x:Bind strings:Resources.AllEpisodes}"
+                            CornerRadius="{x:Bind GetButtonCorners(ViewModel.ButtonShape), Mode=OneWay}"
+                            IsHitTestVisible="False"
+                            IsTabStop="False"
+                            Style="{StaticResource OutlineButtonStyle}" />
                         <!--  As the Videos tabs draw them: the selected tab is weight 800 over a 3 px accent underline.  -->
                         <StackPanel
                             Margin="0,20,0,0"
@@ -478,6 +746,7 @@
                                 LineHeight="22"
                                 Text="{x:Bind strings:Resources.AllVideos}" />
                         </StackPanel>
+                        <controls:PlayBarPreview Margin="0,20,0,0" IsExpressive="{x:Bind IsOption(ViewModel.PlayBarStyle, 1), Mode=OneWay}" />
                         <TextBlock
                             Margin="0,20,0,0"
                             Foreground="{ThemeResource EmberTextMutedBrush}"
@@ -613,7 +882,7 @@
                             ActionIcon="{ui:FontIcon Glyph=&#xE8A7;,
                                                      MirroredWhenRightToLeft=True}"
                             Click="ManageSystemIndexingCard_Click"
-                            CornerRadius="{Binding Source={StaticResource ControlCornerRadius}, Converter={StaticResource BottomCornerRadiusFilterConverter}}"
+                            CornerRadius="0,0,4,4"
                             Header="{x:Bind strings:Resources.ManageSystemIndexingLink}"
                             IsClickEnabled="True" />
                     </ctc:SettingsExpander.Items>
@@ -663,28 +932,44 @@
                         </ctc:SettingsCard>
                         <ctc:SettingsCard
                             x:Name="ScanLibraryNowCard"
-                            ContentAlignment="Left"
                             Header="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
                             IsEnabled="{x:Bind MetadataEnabledToggleSwitch.IsOn, Mode=OneWay}">
                             <ctc:SettingsCard.Description>
-                                <TextBlock Text="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}" />
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}" TextWrapping="Wrap" />
+                                    <Grid
+                                        MinWidth="240"
+                                        Margin="0,12,0,4"
+                                        RowSpacing="6"
+                                        Visibility="{x:Bind ViewModel.MetadataScan.IsScanning, Mode=OneWay}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Foreground="{ThemeResource EmberTextBrush}"
+                                            Text="{x:Bind GetScanLabel(ViewModel.MetadataScan.Progress), Mode=OneWay}"
+                                            Typography.NumeralAlignment="Tabular" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            Foreground="{ThemeResource EmberTextMutedBrush}"
+                                            Text="{x:Bind strings:Resources.SettingsMetadataScanPercentage(ViewModel.MetadataScan.Percentage), Mode=OneWay}"
+                                            Typography.NumeralAlignment="Tabular" />
+                                        <muxc:ProgressBar
+                                            Grid.Row="1"
+                                            AutomationProperties.Name="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
+                                            Maximum="100"
+                                            Value="{x:Bind ViewModel.MetadataScan.Percentage, Mode=OneWay}" />
+                                    </Grid>
+                                </StackPanel>
                             </ctc:SettingsCard.Description>
-                            <StackPanel
-                                MinWidth="160"
-                                Orientation="Vertical"
-                                Spacing="4">
-                                <Button
-                                    x:Name="ScanLibraryNowButton"
-                                    MinWidth="{StaticResource SettingsCardButtonMinWidth}"
-                                    AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}"
-                                    AutomationProperties.Name="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
-                                    Command="{x:Bind ViewModel.ScanLibraryMetadataCommand}"
-                                    Content="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}" />
-                                <muxc:ProgressBar
-                                    Maximum="100"
-                                    Visibility="{x:Bind ViewModel.IsScanningLibraryMetadata, Mode=OneWay}"
-                                    Value="{x:Bind ViewModel.MetadataScanProgress, Mode=OneWay}" />
-                            </StackPanel>
+                            <!--  One button that becomes Stop, so it keeps the keyboard focus when a scan starts and ends.  -->
+                            <Button
+                                x:Name="ScanLibraryNowButton"
+                                MinWidth="{StaticResource SettingsCardButtonMinWidth}"
+                                AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}"
+                                Click="{x:Bind ViewModel.ToggleLibraryScan}"
+                                Content="{x:Bind GetScanButtonText(ViewModel.MetadataScan.IsScanning), Mode=OneWay}" />
                         </ctc:SettingsCard>
                     </ctc:SettingsExpander.Items>
                 </ctc:SettingsExpander>

@@ -10,7 +10,7 @@ public sealed partial class FolderListViewPageViewModel : FolderViewPageViewMode
 {
     private readonly INavigationService _navigationService;
 
-    // artworkService, databaseService, watchStateService, folderCategoryStore and librarySettings are unused here on purpose: this type exists only so the
+    // artworkService, databaseService, watchStateService, folderCategoryStore, librarySettings and libraryContext are unused here on purpose: this type exists only so the
     // navigation service can match on it, and every parameter below the navigation service is
     // forwarded straight to the base constructor, which owns the folder identity behaviour.
     public FolderListViewPageViewModel(IFilesService filesService,
@@ -22,9 +22,10 @@ public sealed partial class FolderListViewPageViewModel : FolderViewPageViewMode
         IWatchStateService watchStateService,
         IFolderCategoryStore folderCategoryStore,
         LibrarySettingsContext librarySettings,
+        LibraryContext libraryContext,
         ILogger<FolderViewPageViewModel> logger) :
         base(filesService, navigationService, storageVmFactory, artworkService, databaseService, folderStatsService, watchStateService,
-            folderCategoryStore, librarySettings, logger)
+            folderCategoryStore, librarySettings, libraryContext, logger)
     {
         _navigationService = navigationService;
     }

@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:behaviors="using:Screenbox.Behaviors"
+    xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:flyouts="using:Screenbox.Flyouts"
@@ -76,7 +77,16 @@
             Margin="{StaticResource TopMediumMargin}"
             VerticalAlignment="Top"
             IsIndeterminate="True"
-            Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+            Visibility="{x:Bind controls:LoadingSkeleton.ShowWhileGrowing(ViewModel.IsLoading, ViewModel.Songs.Count), Mode=OneWay}" />
+
+        <controls:LoadingSkeleton
+            x:Name="Skeleton"
+            Grid.Row="1"
+            Margin="{StaticResource TopLargeMargin}"
+            Padding="{StaticResource MediaContentPagePadding}"
+            Heading="Group"
+            IsActive="{x:Bind controls:LoadingSkeleton.IsWaiting(ViewModel.IsLoading, ViewModel.Songs.Count), Mode=OneWay}"
+            TileKind="Round" />
 
         <SemanticZoom Grid.Row="1">
             <SemanticZoom.ZoomedInView>
@@ -148,6 +158,7 @@
                         <Setter Target="ShufflePlayButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />
                         <!--<Setter Target="SortByButton.Margin" Value="{StaticResource ContentPageMinimalPadding}" />-->
                         <Setter Target="ArtistGridView.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
+                        <Setter Target="Skeleton.Padding" Value="{StaticResource MediaContentPageMinimalPadding}" />
                         <Setter Target="GroupOverview.Padding" Value="{StaticResource ContentPageMinimalPadding}" />
                     </VisualState.Setters>
                 </VisualState>

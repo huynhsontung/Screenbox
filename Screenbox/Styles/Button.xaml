@@ -190,6 +190,7 @@
         BasedOn="{StaticResource DefaultButtonStyle}"
         TargetType="Button">
         <Setter Property="Height" Value="44" />
+        <Setter Property="CornerRadius" Value="{ThemeResource TallControlCornerRadius}" />
         <Setter Property="Padding" Value="20,0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{ThemeResource EmberTextBrush}" />

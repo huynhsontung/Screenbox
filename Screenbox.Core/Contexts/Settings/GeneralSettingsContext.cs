@@ -18,6 +18,11 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
     private const string CustomAccentKey = "Appearance/CustomAccent";
     private const string TileSizeKey = "Appearance/TileSize";
     private const string BackgroundGlowKey = "Appearance/BackgroundGlow";
+    private const string ColourThemeKey = "Appearance/ColourTheme";
+    private const string ButtonShapeKey = "Appearance/ButtonShape";
+    private const string PlayBarStyleKey = "Appearance/PlayBarStyle";
+    private const string FollowWindowsMotionKey = "Appearance/FollowWindowsMotion";
+    private const string ReduceMotionKey = "Appearance/ReduceMotion";
     private const string DiscordEnabledKey = "Discord/Enabled";
     private const string DiscordShowArtworkKey = "Discord/ShowArtwork";
     private const string DiscordShowEpisodeTitleKey = "Discord/ShowEpisodeTitle";
@@ -32,9 +37,10 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
         set => Set(ThemeKey, value);
     }
 
+    /// <summary>On theme until the user picks another. On the default Ember theme that is the Ember accent.</summary>
     public AccentOption AccentMode
     {
-        get => Get(AccentModeKey, AccentOption.Ember);
+        get => Get(AccentModeKey, AccentOption.Theme);
         set => Set(AccentModeKey, value);
     }
 
@@ -56,6 +62,40 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
         get => Get(BackgroundGlowKey, true);
         set => Set(BackgroundGlowKey, value);
     }
+
+    public ColourThemeOption ColourTheme
+    {
+        get => Get(ColourThemeKey, ColourThemeOption.Ember);
+        set => Set(ColourThemeKey, value);
+    }
+
+    public ButtonShapeOption ButtonShape
+    {
+        get => Get(ButtonShapeKey, ButtonShapeOption.Standard);
+        set => Set(ButtonShapeKey, value);
+    }
+
+    public PlayBarStyle PlayBarStyle
+    {
+        get => Get(PlayBarStyleKey, PlayBarStyle.Standard);
+        set => Set(PlayBarStyleKey, value);
+    }
+
+    /// <summary>Whether the app animates only when Windows does. While it is on, <see cref="ReduceMotion"/> plays no part.</summary>
+    public bool FollowWindowsMotion
+    {
+        get => Get(FollowWindowsMotionKey, true);
+        set => Set(FollowWindowsMotionKey, value);
+    }
+
+    public bool ReduceMotion
+    {
+        get => Get(ReduceMotionKey, false);
+        set => Set(ReduceMotionKey, value);
+    }
+
+    /// <summary>Whether the app may animate, given what Windows' own Animation effects setting says now.</summary>
+    public bool IsMotionAllowed(bool windowsAllowsMotion) => FollowWindowsMotion ? windowsAllowsMotion : !ReduceMotion;
 
     /// <summary>Off until the user turns it on, like online metadata.</summary>
     public bool DiscordEnabled

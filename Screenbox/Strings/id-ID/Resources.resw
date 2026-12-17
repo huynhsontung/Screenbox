@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Pengaturan</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Selamat datang di Screenbox</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>Ayo mulai memutar beberapa konten media Anda untuk memulai.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Properti</value>
   </data>

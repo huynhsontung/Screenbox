@@ -4,7 +4,8 @@
     xmlns:media="using:Microsoft.UI.Xaml.Media">
 
     <!--
-        Ember: every colour of the theme lives in this file, so a future theme is another copy of it.
+        Ember, the default colour theme, and the keys every theme uses. Screenbox.Core's ColourThemes holds the others and
+        writes them over these tokens at start-up, so Ember's values are in both places and a test keeps them equal.
         
         How native controls pick these up, checked against the WinUI 2.8.7 package and its source:
         - WinUI's colour brushes (TextFillColorPrimaryBrush and friends) are defined in the theme dictionaries of
@@ -22,6 +23,10 @@
         Screenbox.Core.Tests measures the contrast of these tokens, so an edit that breaks contrast fails the tests.
     -->
     <ResourceDictionary.ThemeDictionaries>
+        <!--
+            WinUI's control keys that take these tokens are in ColourThemes.ControlBrushes, not here: an alias in a dictionary
+            that start-up writes to is fixed to the app's dark or light at that moment, so Light would hand out dark brushes.
+        -->
         <ResourceDictionary x:Key="Default">
             <!--  Tokens  -->
             <SolidColorBrush x:Key="EmberPageBrush" Color="#15100D" />
@@ -46,6 +51,7 @@
             <SolidColorBrush x:Key="EmberInkBrush" Color="#15100D" />
             <SolidColorBrush x:Key="EmberOnArtBrush" Color="#F8F0E7" />
             <SolidColorBrush x:Key="EmberProgressOnArtBrush" Color="#FF6D45" />
+            <Color x:Key="EmberInkColor">#15100D</Color>
             <Color x:Key="EmberScrimHeroColor">#EB15100D</Color>
             <Color x:Key="EmberScrimPlayerColor">#B815100D</Color>
 
@@ -97,6 +103,11 @@
                 <GradientStop Offset="0" Color="#2BFF6D45" />
                 <GradientStop Offset="0.62" Color="#00FF6D45" />
             </media:RadialGradientBrush>
+            <!--  A second patch of glow, for a theme that has one. Clear in Ember.  -->
+            <media:RadialGradientBrush x:Key="EmberGlowSecondBrush">
+                <GradientStop Offset="0" Color="Transparent" />
+                <GradientStop Offset="1" Color="Transparent" />
+            </media:RadialGradientBrush>
 
             <!--  A focused field: the control outline, with the accent along its bottom 2 px. EmberThemeResources gives it the chosen accent.  -->
             <LinearGradientBrush x:Key="EmberFieldFocusBorderBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
@@ -128,32 +139,11 @@
             <Color x:Key="SystemAccentColorDark2">#E8542C</Color>
             <Color x:Key="SystemAccentColorDark3">#E8542C</Color>
 
-            <!--  Surfaces that float over the page  -->
-            <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="AutoSuggestBoxSuggestionsListBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ContentDialogBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ToolTipBackground" ResourceKey="EmberOverlayBrush" />
-
-            <!--  WinUI's own menu hover brush is the surface hover colour, the same as the menu's surface. Other controls share it, so only menu items move.  -->
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ToggleMenuFlyoutItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ToggleMenuFlyoutItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-
             <!--  Caption buttons ignore foreground alpha, so these need the opaque tokens. Windows keeps close red on hover.  -->
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackground" Color="Transparent" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPointerOver" Color="#1FFFFFFF" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPressed" Color="#33FFFFFF" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundDisabled" Color="Transparent" />
-            <StaticResource x:Key="TitleBarCaptionButtonForeground" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPointerOver" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPressed" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundDisabled" ResourceKey="EmberTextMutedBrush" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
@@ -161,8 +151,8 @@
             <SolidColorBrush x:Key="EmberPageBrush" Color="#F6EFE6" />
             <SolidColorBrush x:Key="EmberPageTopBrush" Color="#FBF5EC" />
             <SolidColorBrush x:Key="EmberSurfaceBrush" Color="#FFFAF4" />
-            <SolidColorBrush x:Key="EmberSurfaceHoverBrush" Color="#EFE6DA" />
-            <SolidColorBrush x:Key="EmberSurfacePressedBrush" Color="#E5DACB" />
+            <SolidColorBrush x:Key="EmberSurfaceHoverBrush" Color="#E5DACB" />
+            <SolidColorBrush x:Key="EmberSurfacePressedBrush" Color="#DFD3C2" />
             <SolidColorBrush x:Key="EmberOverlayBrush" Color="#FFFAF4" />
             <SolidColorBrush x:Key="EmberStrokeSubtleBrush" Color="#DCCFBF" />
             <SolidColorBrush x:Key="EmberStrokeControlBrush" Color="#7E6C5D" />
@@ -180,6 +170,7 @@
             <SolidColorBrush x:Key="EmberInkBrush" Color="#15100D" />
             <SolidColorBrush x:Key="EmberOnArtBrush" Color="#F8F0E7" />
             <SolidColorBrush x:Key="EmberProgressOnArtBrush" Color="#FF6D45" />
+            <Color x:Key="EmberInkColor">#15100D</Color>
             <Color x:Key="EmberScrimHeroColor">#EB15100D</Color>
             <Color x:Key="EmberScrimPlayerColor">#B815100D</Color>
 
@@ -231,6 +222,11 @@
                 <GradientStop Offset="0" Color="#1ABF3517" />
                 <GradientStop Offset="0.62" Color="#00BF3517" />
             </media:RadialGradientBrush>
+            <!--  A second patch of glow, for a theme that has one. Clear in Ember.  -->
+            <media:RadialGradientBrush x:Key="EmberGlowSecondBrush">
+                <GradientStop Offset="0" Color="Transparent" />
+                <GradientStop Offset="1" Color="Transparent" />
+            </media:RadialGradientBrush>
 
             <!--  A focused field: the control outline, with the accent along its bottom 2 px. EmberThemeResources gives it the chosen accent.  -->
             <LinearGradientBrush x:Key="EmberFieldFocusBorderBrush" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,2">
@@ -262,32 +258,11 @@
             <Color x:Key="SystemAccentColorDark2">#BF3517</Color>
             <Color x:Key="SystemAccentColorDark3">#BF3517</Color>
 
-            <!--  Surfaces that float over the page  -->
-            <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="AutoSuggestBoxSuggestionsListBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ContentDialogBackground" ResourceKey="EmberOverlayBrush" />
-            <StaticResource x:Key="ToolTipBackground" ResourceKey="EmberOverlayBrush" />
-
-            <!--  WinUI's own menu hover brush is the surface hover colour, the same as the menu's surface. Other controls share it, so only menu items move.  -->
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="MenuFlyoutSubItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-            <StaticResource x:Key="ToggleMenuFlyoutItemBackgroundPointerOver" ResourceKey="EmberMenuHoverBrush" />
-            <StaticResource x:Key="ToggleMenuFlyoutItemBackgroundPressed" ResourceKey="EmberMenuPressedBrush" />
-
             <!--  Caption buttons ignore foreground alpha, so these need the opaque tokens. Windows keeps close red on hover.  -->
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackground" Color="Transparent" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPointerOver" Color="#14000000" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundPressed" Color="#24000000" />
             <SolidColorBrush x:Key="TitleBarCaptionButtonBackgroundDisabled" Color="Transparent" />
-            <StaticResource x:Key="TitleBarCaptionButtonForeground" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPointerOver" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundPressed" ResourceKey="EmberTextBrush" />
-            <StaticResource x:Key="TitleBarCaptionButtonForegroundDisabled" ResourceKey="EmberTextMutedBrush" />
         </ResourceDictionary>
 
         <!--  Every token gives way to a Windows system colour. WinUI's own brushes already do, so nothing else is replaced here.  -->
@@ -314,6 +289,7 @@
             <StaticResource x:Key="EmberInkBrush" ResourceKey="SystemColorWindowColorBrush" />
             <StaticResource x:Key="EmberOnArtBrush" ResourceKey="SystemColorWindowTextColorBrush" />
             <StaticResource x:Key="EmberProgressOnArtBrush" ResourceKey="SystemColorHotlightColorBrush" />
+            <StaticResource x:Key="EmberInkColor" ResourceKey="SystemColorWindowColor" />
             <StaticResource x:Key="EmberScrimHeroColor" ResourceKey="SystemColorWindowColor" />
             <StaticResource x:Key="EmberScrimPlayerColor" ResourceKey="SystemColorWindowColor" />
 
@@ -329,6 +305,7 @@
             <!--  The window background layers are collapsed in High Contrast. These only keep the keys resolvable.  -->
             <StaticResource x:Key="EmberPageGradientBrush" ResourceKey="SystemColorWindowColorBrush" />
             <StaticResource x:Key="EmberGlowBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="EmberGlowSecondBrush" ResourceKey="SystemColorWindowColorBrush" />
 
             <!--  The search box and menus take WinUI's High Contrast colours instead. These only keep the keys resolvable.  -->
             <StaticResource x:Key="EmberFieldFocusBorderBrush" ResourceKey="SystemColorHighlightColorBrush" />

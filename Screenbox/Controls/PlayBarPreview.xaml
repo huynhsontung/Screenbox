@@ -1,0 +1,176 @@
+<UserControl
+    x:Class="Screenbox.Controls.PlayBarPreview"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AccessibilityView="Raw"
+    IsHitTestVisible="False"
+    IsTabStop="False">
+
+    <!--  A still drawing of each play bar, at its real size and scaled down to fit. It always sits on ink, as the player does.  -->
+    <Border
+        Height="112"
+        Background="{ThemeResource EmberInkBrush}"
+        BorderBrush="{ThemeResource EmberStrokeSubtleBrush}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <Viewbox>
+            <Grid
+                Width="480"
+                Height="180"
+                FlowDirection="LeftToRight">
+                <Grid x:Name="StandardBar" Visibility="{x:Bind GetVisibility(IsExpressive, x:False), Mode=OneWay}">
+                    <Canvas>
+                        <Rectangle
+                            Canvas.Left="20"
+                            Canvas.Top="62"
+                            Width="440"
+                            Height="4"
+                            Fill="{ThemeResource EmberOnArtBrush}"
+                            Opacity="0.62"
+                            RadiusX="2"
+                            RadiusY="2" />
+                        <Rectangle
+                            Canvas.Left="20"
+                            Canvas.Top="62"
+                            Width="168"
+                            Height="4"
+                            Fill="{ThemeResource EmberProgressOnArtBrush}"
+                            RadiusX="2"
+                            RadiusY="2" />
+                        <Ellipse
+                            Canvas.Left="178"
+                            Canvas.Top="54"
+                            Width="20"
+                            Height="20"
+                            Fill="{ThemeResource EmberProgressTrackStrokeBrush}" />
+                        <Ellipse
+                            Canvas.Left="182.5"
+                            Canvas.Top="58.5"
+                            Width="11"
+                            Height="11"
+                            Fill="{ThemeResource EmberProgressOnArtBrush}" />
+                    </Canvas>
+                    <StackPanel
+                        Margin="28,0,0,30"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal"
+                        Spacing="22">
+                        <FontIcon
+                            FontSize="20"
+                            Foreground="{ThemeResource EmberOnArtBrush}"
+                            Glyph="&#xE892;" />
+                        <Border
+                            Width="52"
+                            Height="52"
+                            Background="{ThemeResource EmberAccentBrush}"
+                            CornerRadius="26">
+                            <FontIcon
+                                FontSize="20"
+                                Foreground="{ThemeResource EmberOnAccentBrush}"
+                                Glyph="&#xE769;" />
+                        </Border>
+                        <FontIcon
+                            FontSize="20"
+                            Foreground="{ThemeResource EmberOnArtBrush}"
+                            Glyph="&#xE893;" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="18"
+                            Foreground="{ThemeResource EmberOnArtBrush}"
+                            Text="8:48" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid x:Name="ExpressiveBar" Visibility="{x:Bind GetVisibility(IsExpressive, x:True), Mode=OneWay}">
+                    <Border
+                        Margin="16"
+                        BorderThickness="1"
+                        CornerRadius="28">
+                        <Border.BorderBrush>
+                            <SolidColorBrush Opacity="0.14" Color="{Binding Color, Source={ThemeResource EmberOnArtBrush}}" />
+                        </Border.BorderBrush>
+                    </Border>
+                    <Canvas>
+                        <!--  The played part, rippled, up to an upright handle.  -->
+                        <Path
+                            Canvas.Left="38"
+                            Canvas.Top="35"
+                            Data="M0,17 q9,-6.4 18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0"
+                            Stroke="{ThemeResource EmberProgressOnArtBrush}"
+                            StrokeEndLineCap="Round"
+                            StrokeStartLineCap="Round"
+                            StrokeThickness="6" />
+                        <Rectangle
+                            Canvas.Left="224"
+                            Canvas.Top="35"
+                            Width="5"
+                            Height="34"
+                            Fill="{ThemeResource EmberProgressOnArtBrush}"
+                            RadiusX="2.5"
+                            RadiusY="2.5" />
+                        <!--  The rest, with a gap at the next chapter.  -->
+                        <Rectangle
+                            Canvas.Left="236"
+                            Canvas.Top="48"
+                            Width="96"
+                            Height="8"
+                            Fill="{ThemeResource EmberOnArtBrush}"
+                            Opacity="0.46"
+                            RadiusX="4"
+                            RadiusY="4" />
+                        <Rectangle
+                            Canvas.Left="338"
+                            Canvas.Top="48"
+                            Width="104"
+                            Height="8"
+                            Fill="{ThemeResource EmberOnArtBrush}"
+                            Opacity="0.46"
+                            RadiusX="4"
+                            RadiusY="4" />
+                    </Canvas>
+                    <StackPanel
+                        Margin="32,0,0,28"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal"
+                        Spacing="22">
+                        <Grid>
+                            <Border CornerRadius="28">
+                                <Border.Background>
+                                    <SolidColorBrush Opacity="0.09" Color="{Binding Color, Source={ThemeResource EmberOnArtBrush}}" />
+                                </Border.Background>
+                            </Border>
+                            <StackPanel
+                                Padding="18,0"
+                                Orientation="Horizontal"
+                                Spacing="18">
+                                <FontIcon
+                                    FontSize="20"
+                                    Foreground="{ThemeResource EmberOnArtBrush}"
+                                    Glyph="&#xE892;" />
+                                <Border
+                                    Width="84"
+                                    Height="56"
+                                    Background="{ThemeResource EmberAccentBrush}"
+                                    CornerRadius="16">
+                                    <FontIcon
+                                        FontSize="22"
+                                        Foreground="{ThemeResource EmberOnAccentBrush}"
+                                        Glyph="&#xE769;" />
+                                </Border>
+                                <FontIcon
+                                    FontSize="20"
+                                    Foreground="{ThemeResource EmberOnArtBrush}"
+                                    Glyph="&#xE893;" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="18"
+                            Foreground="{ThemeResource EmberOnArtBrush}"
+                            Text="8:48" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Border>
+</UserControl>

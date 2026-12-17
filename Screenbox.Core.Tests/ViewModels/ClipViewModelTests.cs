@@ -29,7 +29,11 @@ public sealed partial class ClipViewModelTests
 
     private sealed partial class NoSubtitles : SingleSelectTrackList<SubtitleTrack>, ISubtitleTrackList
     {
-        public void AddExternalSubtitle(IStorageFile file, bool select = true) { }
+        public void AddExternalSubtitle(IStorageFile file, bool select = true)
+        {
+            TrackList.Add(new SubtitleTrack("file", "Lantern Hours.srt"));
+            SelectedIndex = Count - 1;
+        }
     }
 
     private sealed partial class FakeItem(string path) : IPlaybackItem
@@ -101,6 +105,24 @@ public sealed partial class ClipViewModelTests
         await Task.Delay(500);
 
         await Assert.That(shown).IsEmpty();
+    }
+
+    [Test]
+    public async Task SeparateSubtitles_AreMentionedOnlyWhileChosenAndClipping()
+    {
+        using var fixture = new TestDirectoryFixture();
+        (ClipViewModel clip, FakeItem item) = await StartAsync(fixture);
+        await Assert.That(clip.HasSeparateSubtitles).IsFalse();
+
+        item.SubtitleTracks.AddExternalSubtitle(null!);
+        await Assert.That(clip.HasSeparateSubtitles).IsTrue();
+
+        item.SubtitleTracks.SelectedIndex = -1;
+        await Assert.That(clip.HasSeparateSubtitles).IsFalse();
+
+        item.SubtitleTracks.SelectedIndex = 0;
+        clip.CancelCommand.Execute(null);
+        await Assert.That(clip.HasSeparateSubtitles).IsFalse();
     }
 
     [Test]

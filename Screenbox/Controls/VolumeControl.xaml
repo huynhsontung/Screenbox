@@ -52,7 +52,9 @@
             IsChecked="{x:Bind ViewModel.IsMute, Mode=TwoWay}"
             Style="{x:Bind VolumeToggleButtonStyle, Mode=OneWay}">
             <FontIcon
+                x:Name="VolumeIcon"
                 d:Glyph="&#xE994;"
+                x:FieldModifier="internal"
                 Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(ViewModel.IsMute, ViewModel.Volume), Mode=OneWay}"
                 MirroredWhenRightToLeft="True" />
             <ToggleButton.KeyboardAccelerators>

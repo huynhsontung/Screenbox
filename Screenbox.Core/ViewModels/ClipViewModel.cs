@@ -36,6 +36,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
     private readonly IFilesService _filesService;
     private StorageFile? _source;
     private ISingleSelectMediaTrackList<AudioTrack>? _audioTracks;
+    private ISubtitleTrackList? _subtitleTracks;
     private CancellationTokenSource? _saving;
 
     public ClipViewModel(PlayerContext playerContext, PlayQueueContext playQueue, IFilesService filesService)
@@ -78,6 +79,9 @@ public sealed partial class ClipViewModel : ObservableRecipient
 
     public bool HasLimitedAudio => LimitedAudio is not null;
 
+    /// <summary>Whether the chosen subtitles come from a file of their own, which the clip cannot include.</summary>
+    [ObservableProperty] public partial bool HasSeparateSubtitles { get; set; }
+
     /// <summary>The name of the file being saved.</summary>
     [ObservableProperty] public partial string SavingName { get; set; } = string.Empty;
 
@@ -108,6 +112,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
         }
 
         WatchAudioTracks(MediaPlayer?.PlaybackItem?.AudioTracks);
+        WatchSubtitleTracks(MediaPlayer?.PlaybackItem?.SubtitleTracks);
         await UpdateLimitedAudioAsync();
 
         // Cancelled, or the video changed, while the file was being read. Marking now would start clipping again.
@@ -122,6 +127,21 @@ public sealed partial class ClipViewModel : ObservableRecipient
         _audioTracks = tracks;
         if (_audioTracks is not null) _audioTracks.SelectedIndexChanged += AudioTracksOnSelectedIndexChanged;
     }
+
+    /// <summary>Follows the subtitle tracks of the video being clipped, or of none when <paramref name="tracks"/> is null.</summary>
+    private void WatchSubtitleTracks(ISubtitleTrackList? tracks)
+    {
+        if (_subtitleTracks is not null) _subtitleTracks.SelectedIndexChanged -= SubtitleTracksOnSelectedIndexChanged;
+        _subtitleTracks = tracks;
+        if (_subtitleTracks is not null) _subtitleTracks.SelectedIndexChanged += SubtitleTracksOnSelectedIndexChanged;
+        UpdateSeparateSubtitles();
+    }
+
+    private void SubtitleTracksOnSelectedIndexChanged(ISingleSelectMediaTrackList sender, object? args) => UpdateSeparateSubtitles();
+
+    private void UpdateSeparateSubtitles() =>
+        HasSeparateSubtitles = _subtitleTracks is { SelectedIndex: >= 0 and var index } tracks && index < tracks.Count
+            && tracks[index].EmbeddedInfo is null;
 
     private async void AudioTracksOnSelectedIndexChanged(ISingleSelectMediaTrackList sender, object? args)
     {
@@ -302,6 +322,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
     {
         _saving?.Cancel();
         WatchAudioTracks(null);
+        WatchSubtitleTracks(null);
         _source = null;
         IsClipping = false;
         MarkIn = null;
@@ -367,7 +388,7 @@ public sealed partial class ClipViewModel : ObservableRecipient
         SubtitleTrackInfo[] embedded = item?.SubtitleTracks.Select(track => track.EmbeddedInfo).OfType<SubtitleTrackInfo>().ToArray() ?? [];
         int subtitleIndex = item?.SubtitleTracks.SelectedIndex ?? -1;
 
-        // shortcut: a subtitle added from a side file has no Matroska track, so the clip is saved without it.
+        // shortcut: a subtitle added from a side file has no Matroska track, so the clip is saved without it and HasSeparateSubtitles says so.
         SubtitleTrackInfo? subtitle = subtitleIndex >= 0 && subtitleIndex < item!.SubtitleTracks.Count ? item.SubtitleTracks[subtitleIndex].EmbeddedInfo : null;
         bool hasAudio = audioIndex >= 0 && audioIndex < audioIds.Length;
 
