@@ -144,9 +144,9 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void SetVideoRotation(int degrees)
+    private void RotateVideoBy(int degrees)
     {
-        int normalized = VideoTransformHelper.NormalizeRotation(degrees);
+        int normalized = VideoTransformHelper.NormalizeRotation(VideoRotation + degrees);
         if (VideoRotation == normalized)
         {
             return;

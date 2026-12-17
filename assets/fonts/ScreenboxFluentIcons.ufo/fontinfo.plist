@@ -13,19 +13,19 @@
     <key>versionMajor</key>
     <integer>26</integer>
     <key>versionMinor</key>
-    <integer>10</integer>
+    <integer>12</integer>
     <key>copyright</key>
-    <string>Copyright (c) 2023-2026 Screenbox Project Authors.</string>
+    <string>Copyright (c) 2023-2026, Screenbox Project Authors.</string>
     <key>unitsPerEm</key>
-    <integer>2048</integer>
-    <key>capHeight</key>
-    <integer>2048</integer>
-    <key>xHeight</key>
-    <integer>1024</integer>
-    <key>ascender</key>
     <integer>2048</integer>
     <key>descender</key>
     <integer>0</integer>
+    <key>xHeight</key>
+    <integer>1024</integer>
+    <key>capHeight</key>
+    <integer>2048</integer>
+    <key>ascender</key>
+    <integer>2048</integer>
     <key>italicAngle</key>
     <real>0</real>
     <key>openTypeHeadCreated</key>
@@ -38,12 +38,22 @@
     <integer>0</integer>
     <key>openTypeNameManufacturerURL</key>
     <string>https://github.com/huynhsontung/Screenbox</string>
+    <key>openTypeNameLicense</key>
+    <string>This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org</string>
+    <key>openTypeNameLicenseURL</key>
+    <string>https://openfontlicense.org</string>
     <key>openTypeNameVersion</key>
-    <string>Version 26.10</string>
+    <string>Version 26.12</string>
     <key>openTypeNameUniqueID</key>
     <string>Screenbox Fluent Icons</string>
     <key>openTypeNameSampleText</key>
     <string></string>
+    <key>openTypeOS2WidthClass</key>
+    <integer>5</integer>
+    <key>openTypeOS2WeightClass</key>
+    <integer>400</integer>
+    <key>openTypeOS2VendorID</key>
+    <string/>
     <key>openTypeOS2Panose</key>
     <array>
       <integer>5</integer>
@@ -57,20 +67,19 @@
       <integer>1</integer>
       <integer>1</integer>
     </array>
-    <key>openTypeOS2WidthClass</key>
-    <integer>5</integer>
-    <key>openTypeOS2WeightClass</key>
-    <integer>400</integer>
-    <key>openTypeOS2VendorID</key>
-    <string>SbMP</string>
     <key>openTypeOS2FamilyClass</key>
     <array>
       <integer>0</integer>
       <integer>0</integer>
     </array>
-    <key>openTypeOS2Type</key>
+    <key>openTypeOS2UnicodeRanges</key>
     <array>
-      <integer>3</integer>
+      <integer>60</integer>
+      <integer>90</integer>
+    </array>
+    <key>openTypeOS2CodePageRanges</key>
+    <array>
+      <integer>0</integer>
     </array>
     <key>openTypeOS2TypoAscender</key>
     <integer>2048</integer>
@@ -82,6 +91,10 @@
     <integer>2048</integer>
     <key>openTypeOS2WinDescent</key>
     <integer>0</integer>
+    <key>openTypeOS2Type</key>
+    <array>
+      <integer>3</integer>
+    </array>
     <key>openTypeOS2SubscriptXSize</key>
     <integer>1331</integer>
     <key>openTypeOS2SubscriptYSize</key>
@@ -102,15 +115,6 @@
     <integer>102</integer>
     <key>openTypeOS2StrikeoutPosition</key>
     <integer>530</integer>
-    <key>openTypeOS2UnicodeRanges</key>
-    <array>
-      <integer>60</integer>
-      <integer>90</integer>
-    </array>
-    <key>openTypeOS2CodePageRanges</key>
-    <array>
-      <integer>0</integer>
-    </array>
     <key>postscriptFontName</key>
     <string>ScreenboxFluentIcons</string>
     <key>postscriptFullName</key>

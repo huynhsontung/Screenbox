@@ -10,6 +10,8 @@
     <string>uni000D_.glif</string>
     <key>space</key>
     <string>space.glif</string>
+    <key>uniE300</key>
+    <string>uniE_300.glif</string>
     <key>uniE62E</key>
     <string>uniE_62E_.glif</string>
     <key>uniE74D</key>
@@ -62,6 +64,8 @@
     <string>uniE_E_49.glif</string>
     <key>uniEE71</key>
     <string>uniE_E_71.glif</string>
+    <key>uniEF33</key>
+    <string>uniE_F_33.glif</string>
     <key>uniF2CE</key>
     <string>uniF_2C_E_.glif</string>
     <key>uniF2CF</key>
