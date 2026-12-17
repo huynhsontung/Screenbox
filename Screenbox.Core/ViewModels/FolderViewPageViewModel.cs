@@ -49,6 +49,15 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool IsEmpty { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
 
+    /// <summary>Gets whether the folder is being read and the page has nothing to show for it yet.</summary>
+    [ObservableProperty] public partial bool IsWaiting { get; set; }
+
+    /// <summary>Gets whether the poster has been looked for, so the page knows if its column will open.</summary>
+    [ObservableProperty] public partial bool IsPosterKnown { get; set; }
+
+    /// <summary>Gets the library's categories while the page waits for its folders, so their headings can show first.</summary>
+    [ObservableProperty] public partial IReadOnlyList<FolderCategoryDto> WaitingCategories { get; set; } = [];
+
     /// <summary>Gets whether the folder could not be read. <see cref="IsEmpty"/> stays false then: nothing is known.</summary>
     [ObservableProperty] public partial bool HasLoadError { get; set; }
 
@@ -102,6 +111,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     private readonly IWatchStateService _watchStateService;
     private readonly IFolderCategoryStore _folderCategoryStore;
     private readonly LibrarySettingsContext _librarySettings;
+    private readonly LibraryContext _libraryContext;
     private readonly ILogger<FolderViewPageViewModel> _logger;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _loadingTimer;
@@ -114,7 +124,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     public FolderViewPageViewModel(IFilesService filesService, INavigationService navigationService,
         StorageItemViewModelFactory storageVmFactory, IArtworkService artworkService, IDatabaseService databaseService,
         IFolderStatsService folderStatsService, IWatchStateService watchStateService,
-        IFolderCategoryStore folderCategoryStore, LibrarySettingsContext librarySettings,
+        IFolderCategoryStore folderCategoryStore, LibrarySettingsContext librarySettings, LibraryContext libraryContext,
         ILogger<FolderViewPageViewModel> logger)
     {
         _filesService = filesService;
@@ -126,6 +136,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         _watchStateService = watchStateService;
         _folderCategoryStore = folderCategoryStore;
         _librarySettings = librarySettings;
+        _libraryContext = libraryContext;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _loadingTimer = _dispatcherQueue.CreateTimer();
@@ -198,6 +209,10 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         FolderCount = null;
         IsCategoryRoot = false;
         HasLoadError = false;
+        IsEmpty = false;
+        IsWaiting = true;
+        IsPosterKnown = false;
+        Task? posterTask = null;
         Library = parameter is "MusicLibrary" || NavData?.RootViewModelType == typeof(MusicPageViewModel)
             ? MediaPlaybackType.Music
             : MediaPlaybackType.Video;
@@ -208,6 +223,9 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 case IReadOnlyList<StorageFolder> { Count: > 0 } breadcrumbs:
                     BreadcrumbLocations = [.. breadcrumbs];
                     Breadcrumbs = breadcrumbs.Select(f => f.DisplayName).ToArray();
+
+                    // Beside the listing rather than after it, which can be slow: the pressed tile's artwork lands on the poster.
+                    posterTask = LoadPosterAsync();
                     await FetchFolderContentAsync(breadcrumbs.Last());
                     break;
                 case StorageLibrary library:
@@ -221,15 +239,13 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                     BreadcrumbLocations = [SystemInformation.IsXbox ? KnownFolders.RemovableDevices : KnownFolders.VideosLibrary];
                     Breadcrumbs = [BreadcrumbLocations[0].DisplayName];
                     NavData = new NavigationMetadata(typeof(VideosPageViewModel), BreadcrumbLocations);
-                    await FetchFolderContentAsync(BreadcrumbLocations[0]);
-                    IsCategoryRoot = _isActive;
+                    await FetchRootContentAsync(BreadcrumbLocations[0]);
                     break;
                 case "MusicLibrary":   // The Music page's Folders tab, which serializes its navigation state the same way
                     BreadcrumbLocations = [SystemInformation.IsXbox ? KnownFolders.RemovableDevices : KnownFolders.MusicLibrary];
                     Breadcrumbs = [BreadcrumbLocations[0].DisplayName];
                     NavData = new NavigationMetadata(typeof(MusicPageViewModel), BreadcrumbLocations);
-                    await FetchFolderContentAsync(BreadcrumbLocations[0]);
-                    IsCategoryRoot = _isActive;
+                    await FetchRootContentAsync(BreadcrumbLocations[0]);
                     break;
             }
         }
@@ -238,18 +254,22 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
             // Type and HRESULT only: the message can hold the folder's path.
             _logger.LogError("Failed to read a folder ({ExceptionType}, 0x{HResult:X8}).", e.GetType().Name, e.HResult);
             IsEmpty = false;
-            HasLoadError = true;
+
+            // The last listing is worth more than the error, unless the page has none to show.
+            HasLoadError = Items.Count == 0;
         }
         finally
         {
             _loadingTimer.Stop();
             IsLoading = false;
+            IsWaiting = false;
+            WaitingCategories = [];
         }
 
-        await LoadCategoriesAsync();
+        if (!IsCategoryRoot) await LoadCategoriesAsync();
 
         // The column belongs to a real folder, and the library's root list has none of its own to show.
-        await LoadPosterAsync();
+        await (posterTask ?? LoadPosterAsync());
         await LoadResumeItemAsync();
     }
 
@@ -282,6 +302,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         if (posterFile is null)
         {
             Poster = null;
+            IsPosterKnown = true;
             return;
         }
 
@@ -294,6 +315,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
             if (ReferenceEquals(Poster, poster)) Poster = null;
         };
         Poster = poster;
+        IsPosterKnown = true;
     }
 
     private async Task LoadResumeItemAsync()
@@ -378,25 +400,22 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     /// <summary>Reads the categories and sorts the listed items into sections. Never rescans the disk.</summary>
     internal async Task LoadCategoriesAsync()
     {
-        if (IsCategoryRoot)
-        {
-            try
-            {
-                _categories = await _folderCategoryStore.ListFolderCategoriesAsync(Library);
-            }
-            catch (Exception e)
-            {
-                // Without categories the page still lists every folder, as it did before they existed.
-                _logger.LogError(e, "Failed to read the folder categories.");
-                _categories = [];
-            }
-        }
-        else
-        {
-            _categories = [];
-        }
-
+        _categories = IsCategoryRoot ? await ReadCategoriesAsync() : [];
         Regroup();
+    }
+
+    private async Task<List<FolderCategoryDto>> ReadCategoriesAsync()
+    {
+        try
+        {
+            return await _folderCategoryStore.ListFolderCategoriesAsync(Library);
+        }
+        catch (Exception e)
+        {
+            // Without categories the page still lists every folder, as it did before they existed.
+            _logger.LogError(e, "Failed to read the folder categories.");
+            return [];
+        }
     }
 
     private void Regroup()
@@ -594,20 +613,81 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         uint fetchIndex = 0;
         while (_isActive)
         {
-            _loadingTimer.Debounce(() => IsLoading = true, TimeSpan.FromMilliseconds(800));
+            ShowLoadingLineLater();
             IReadOnlyList<StorageFile> items = await query.GetFilesAsync(fetchIndex, 30);
             if (items.Count == 0) break;
             fetchIndex += (uint)items.Count;
-            foreach (StorageFile storageFile in items)
-            {
-                StorageItemViewModel item = _storageVmFactory.GetInstance(storageFile);
-                item.IsInMusicLibrary = Library is MediaPlaybackType.Music;
-                Items.Add(item);
-                if (item.Media != null && item.Media.Source is not IExpandableMediaSource) _playableItems.Add(item.Media);
-            }
+            AddItems([.. items]);
         }
 
         IsEmpty = Items.Count == 0;
+    }
+
+    /// <summary>The line is for a list that is still growing. Until there is one, <see cref="IsWaiting"/> says so.</summary>
+    private void ShowLoadingLineLater() =>
+        _loadingTimer.Debounce(() => IsLoading = !IsWaiting, TimeSpan.FromMilliseconds(800));
+
+    private void AddItems(IReadOnlyList<IStorageItem> items)
+    {
+        foreach (IStorageItem storageItem in items)
+        {
+            StorageItemViewModel item = _storageVmFactory.GetInstance(storageItem);
+            item.IsInMusicLibrary = Library is MediaPlaybackType.Music;
+            Items.Add(item);
+            if (item.Media != null && item.Media.Source is not IExpandableMediaSource) _playableItems.Add(item.Media);
+        }
+
+        if (items.Count > 0) IsWaiting = false;
+    }
+
+    /// <summary>
+    /// Lists a library's root. What it held last time shows at once and is only replaced if reading the disk again finds
+    /// something different, so coming back to the page does not start from a blank one. With nothing to show from before,
+    /// the category headings come first and the folders arrive together, already sorted into them.
+    /// </summary>
+    internal async Task FetchRootContentAsync(StorageFolder folder)
+    {
+        List<FolderCategoryDto> categories = await ReadCategoriesAsync();
+        WaitingCategories = categories;
+        _libraryContext.RootListings.TryGetValue(Library, out IReadOnlyList<IStorageItem>? known);
+        if (known is { Count: > 0 }) ShowRoot(known, categories);
+        else ClearItems();
+
+        List<IStorageItem> found = [];
+        ShowLoadingLineLater();
+        await foreach (IReadOnlyList<IStorageItem> items in _filesService.GetSupportedItemsAsync(folder))
+        {
+            // Left early, so the list is short: neither shown nor kept.
+            if (!_isActive) return;
+            found.AddRange(items);
+            ShowLoadingLineLater();
+        }
+
+        if (!_isActive) return;
+        _libraryContext.RootListings[Library] = found;
+        bool isUnchanged = known is { Count: > 0 } && known.Select(item => item.Path).SequenceEqual(found.Select(item => item.Path));
+
+        // A category may have been edited while the disk was being read; those sections stay.
+        if (!isUnchanged) ShowRoot(found, IsCategoryRoot ? _categories : categories);
+        FinishItems();
+    }
+
+    private void ShowRoot(IReadOnlyList<IStorageItem> items, List<FolderCategoryDto> categories)
+    {
+        ClearItems();
+        AddItems(items);
+        SortItems();
+        _categories = categories;
+        IsCategoryRoot = true;
+        Regroup();
+    }
+
+    private void ClearItems()
+    {
+        Items.Clear();
+        _playableItems.Clear();
+        _categories = [];
+        Regroup();
     }
 
     private async Task FetchFolderContentAsync(StorageFolder folder)
@@ -615,21 +695,20 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         Items.Clear();
         _playableItems.Clear();
 
-        _loadingTimer.Debounce(() => IsLoading = true, TimeSpan.FromMilliseconds(800));
+        ShowLoadingLineLater();
         await foreach (IReadOnlyList<IStorageItem> items in _filesService.GetSupportedItemsAsync(folder))
         {
-            foreach (IStorageItem storageItem in items)
-            {
-                StorageItemViewModel item = _storageVmFactory.GetInstance(storageItem);
-                item.IsInMusicLibrary = Library is MediaPlaybackType.Music;
-                Items.Add(item);
-                if (item.Media != null && item.Media.Source is not IExpandableMediaSource) _playableItems.Add(item.Media);
-            }
-
+            AddItems(items);
             if (!_isActive) break;
-            _loadingTimer.Debounce(() => IsLoading = true, TimeSpan.FromMilliseconds(800));
+            ShowLoadingLineLater();
         }
 
+        SortItems();
+        FinishItems();
+    }
+
+    private void SortItems()
+    {
         // Separate folders (keep in original order) and files (sort by episode)
         List<StorageItemViewModel> folders = [];
         List<StorageItemViewModel> files = [];
@@ -664,11 +743,14 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
             if (item.Media != null)
                 _playableItems.Add(item.Media);
         }
+    }
 
+    private void FinishItems()
+    {
         IsEmpty = Items.Count == 0;
 
-        // Leaving the page stops the loop above early, which leaves the list short.
-        FolderCount = _isActive ? folders.Count : null;
+        // Leaving the page stops the reading early, which leaves the list short.
+        FolderCount = _isActive ? Items.Count(item => item.IsFolder) : null;
     }
 
     private async Task FetchFolderContentAsync(StorageLibrary library)
@@ -703,6 +785,10 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
             FolderCount = Items.Count;
         }
     }
+
+    /// <summary>Reads the folder again, after it could not be opened.</summary>
+    [RelayCommand]
+    private void TryAgain() => RefreshFolderContent();
 
     private async void RefreshFolderContent()
     {

@@ -170,6 +170,9 @@ public sealed partial class CommonGridViewItem : UserControl
         set => SetValue(ThumbnailHeightProperty, value);
     }
 
+    /// <summary>Gets the tile's artwork, for an animation that carries it to another page.</summary>
+    internal UIElement Art => ArtClip;
+
     private CompositionRoundedRectangleGeometry? _artClipGeometry;
 
     public CommonGridViewItem()

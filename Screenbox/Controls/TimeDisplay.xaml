@@ -13,7 +13,6 @@
     <Grid
         x:Name="RootGrid"
         FlowDirection="LeftToRight"
-        Tapped="RootGrid_OnTapped"
         Typography.NumeralAlignment="Tabular">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -22,21 +21,36 @@
         </Grid.ColumnDefinitions>
 
         <!--  The elapsed or remaining time is the figure. The length is muted, with its baseline lifted level with the figure's.  -->
-        <TextBlock
-            x:Name="TimeText"
+        <!--  Pressing it swaps the two. Its margin takes its padding back, so the bar is no wider for it.  -->
+        <Button
+            x:Name="TimeButton"
             Grid.Column="0"
-            d:Text="43:21"
-            Style="{StaticResource FigureSmallTextBlockStyle}"
-            Text="{x:Bind core:Humanizer.ToDuration(Time), Mode=OneWay}"
-            ToolTipService.ToolTip="{x:Bind strings:Resources.TimeElapsed}" />
-        <TextBlock
-            x:Name="RemainingText"
-            Grid.Column="0"
-            d:Text="-58:39"
-            Style="{StaticResource FigureSmallTextBlockStyle}"
-            Text="{x:Bind GetRemainingTime(Time), Mode=OneWay}"
-            ToolTipService.ToolTip="{x:Bind strings:Resources.TimeRemaining}"
-            Visibility="Collapsed" />
+            MinWidth="0"
+            MinHeight="0"
+            Margin="-4,0"
+            Padding="4,0"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
+            AutomationProperties.HelpText="{x:Bind GetShownTimeLabel(IsRemainingTimeVisible), Mode=OneWay}"
+            AutomationProperties.Name="{x:Bind GetToggleLabel(IsRemainingTimeVisible), Mode=OneWay}"
+            BorderThickness="0"
+            Click="TimeButton_OnClick"
+            Style="{StaticResource SubtleButtonStyle}"
+            ToolTipService.ToolTip="{x:Bind GetToggleLabel(IsRemainingTimeVisible), Mode=OneWay}">
+            <Grid Typography.NumeralAlignment="Tabular">
+                <TextBlock
+                    x:Name="TimeText"
+                    d:Text="43:21"
+                    Style="{StaticResource FigureSmallTextBlockStyle}"
+                    Text="{x:Bind core:Humanizer.ToDuration(Time), Mode=OneWay}" />
+                <TextBlock
+                    x:Name="RemainingText"
+                    d:Text="-58:39"
+                    Style="{StaticResource FigureSmallTextBlockStyle}"
+                    Text="{x:Bind GetRemainingTime(Time), Mode=OneWay}"
+                    Visibility="Collapsed" />
+            </Grid>
+        </Button>
 
         <TextBlock
             x:Name="LengthSeparator"

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Windows.Storage;
 
@@ -26,7 +27,13 @@ public sealed partial class LibraryContext : ObservableRecipient
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty]
+    [NotifyPropertyChangedRecipients]
     public partial bool IsLoadingMusic { get; set; }
+
+    /// <summary>
+    /// What each library's root held when it was last listed, so the page can show it at once and check it behind.
+    /// </summary>
+    internal Dictionary<MediaPlaybackType, IReadOnlyList<IStorageItem>> RootListings { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedRecipients]

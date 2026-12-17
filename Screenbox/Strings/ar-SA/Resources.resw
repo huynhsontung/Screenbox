@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>الإعدادات</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>مرحبا بكم في Screenbox</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>لنبدأ في تشغيل بعض محتويات الوسائط الخاصة بك لتمضي الأشياء.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>الخصائص</value>
   </data>

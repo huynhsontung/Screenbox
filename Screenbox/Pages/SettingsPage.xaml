@@ -934,28 +934,44 @@
                         </ctc:SettingsCard>
                         <ctc:SettingsCard
                             x:Name="ScanLibraryNowCard"
-                            ContentAlignment="Left"
                             Header="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
                             IsEnabled="{x:Bind MetadataEnabledToggleSwitch.IsOn, Mode=OneWay}">
                             <ctc:SettingsCard.Description>
-                                <TextBlock Text="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}" />
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}" TextWrapping="Wrap" />
+                                    <Grid
+                                        MinWidth="240"
+                                        Margin="0,12,0,4"
+                                        RowSpacing="6"
+                                        Visibility="{x:Bind ViewModel.MetadataScan.IsScanning, Mode=OneWay}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock
+                                            Foreground="{ThemeResource EmberTextBrush}"
+                                            Text="{x:Bind GetScanLabel(ViewModel.MetadataScan.Progress), Mode=OneWay}"
+                                            Typography.NumeralAlignment="Tabular" />
+                                        <TextBlock
+                                            HorizontalAlignment="Right"
+                                            Foreground="{ThemeResource EmberTextMutedBrush}"
+                                            Text="{x:Bind strings:Resources.SettingsMetadataScanPercentage(ViewModel.MetadataScan.Percentage), Mode=OneWay}"
+                                            Typography.NumeralAlignment="Tabular" />
+                                        <muxc:ProgressBar
+                                            Grid.Row="1"
+                                            AutomationProperties.Name="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
+                                            Maximum="100"
+                                            Value="{x:Bind ViewModel.MetadataScan.Percentage, Mode=OneWay}" />
+                                    </Grid>
+                                </StackPanel>
                             </ctc:SettingsCard.Description>
-                            <StackPanel
-                                MinWidth="160"
-                                Orientation="Vertical"
-                                Spacing="4">
-                                <Button
-                                    x:Name="ScanLibraryNowButton"
-                                    MinWidth="{StaticResource SettingsCardButtonMinWidth}"
-                                    AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}"
-                                    AutomationProperties.Name="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}"
-                                    Command="{x:Bind ViewModel.ScanLibraryMetadataCommand}"
-                                    Content="{x:Bind strings:Resources.SettingsMetadataScanNowHeader}" />
-                                <muxc:ProgressBar
-                                    Maximum="100"
-                                    Visibility="{x:Bind ViewModel.IsScanningLibraryMetadata, Mode=OneWay}"
-                                    Value="{x:Bind ViewModel.MetadataScanProgress, Mode=OneWay}" />
-                            </StackPanel>
+                            <!--  One button that becomes Stop, so it keeps the keyboard focus when a scan starts and ends.  -->
+                            <Button
+                                x:Name="ScanLibraryNowButton"
+                                MinWidth="{StaticResource SettingsCardButtonMinWidth}"
+                                AutomationProperties.HelpText="{x:Bind strings:Resources.SettingsMetadataScanNowDescription}"
+                                Click="{x:Bind ViewModel.ToggleLibraryScan}"
+                                Content="{x:Bind GetScanButtonText(ViewModel.MetadataScan.IsScanning), Mode=OneWay}" />
                         </ctc:SettingsCard>
                     </ctc:SettingsExpander.Items>
                 </ctc:SettingsExpander>

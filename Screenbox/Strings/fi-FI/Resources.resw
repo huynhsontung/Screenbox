@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Asetukset</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Tervetuloa Screenboxiin</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>Laitetaan homma käyntiin toistamalla jotain mediatiedostoa.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Ominaisuudet</value>
   </data>

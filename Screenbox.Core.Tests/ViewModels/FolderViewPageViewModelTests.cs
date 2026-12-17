@@ -55,6 +55,7 @@ public sealed class FolderViewPageViewModelTests
             watchStateService: null!,
             folderCategoryStore: null!,
             librarySettings: null!,
+            libraryContext: null!,
             logger: NullLogger<FolderViewPageViewModel>.Instance);
     }
 
@@ -71,6 +72,7 @@ public sealed class FolderViewPageViewModelTests
             watchStateService: null!,
             folderCategoryStore: null!,
             librarySettings: null!,
+            libraryContext: null!,
             logger: NullLogger<FolderViewPageViewModel>.Instance);
     }
 
@@ -120,7 +122,7 @@ public sealed class FolderViewPageViewModelTests
         DispatcherQueueTestHelper.EnsureDispatcherQueue();
         var vm = new FolderViewPageViewModel(files, null!,
             new StorageItemViewModelFactory(files, null!, media, NullLogger<StorageItemViewModel>.Instance, null!, null!, null!),
-            null!, null!, null!, null!, null!, null!, NullLogger<FolderViewPageViewModel>.Instance);
+            null!, null!, null!, null!, null!, null!, null!, NullLogger<FolderViewPageViewModel>.Instance);
 
         // Nothing pumps the dispatcher queue in a test, so an await that came back to it would never finish.
         SynchronizationContext.SetSynchronizationContext(null);

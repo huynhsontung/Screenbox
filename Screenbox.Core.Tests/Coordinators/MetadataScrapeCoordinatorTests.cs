@@ -600,9 +600,36 @@ public sealed class MetadataScrapeCoordinatorTests
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
-        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
+        var progress = new RecordingProgress();
+        await coordinator.ScrapeLibraryAsync(progress, CancellationToken.None);
 
         await Assert.That(provider.CallCount).IsEqualTo(2);
+        await Assert.That(progress.Reports.SequenceEqual([new(1, 2), new(2, 2)])).IsTrue();
+    }
+
+    private sealed class RecordingProgress : IProgress<MetadataScanProgress>
+    {
+        public List<MetadataScanProgress> Reports { get; } = [];
+        public void Report(MetadataScanProgress value) => Reports.Add(value);
+    }
+
+    [Test]
+    public async Task ScanContext_KeepsItsPlaceUntilStopped()
+    {
+        var scan = new MetadataScanContext();
+        CancellationToken token = scan.Begin();
+        await Assert.That(scan.Percentage).IsEqualTo(0);
+
+        scan.Progress = new MetadataScanProgress(14, 62);
+        await Assert.That(scan.Percentage).IsEqualTo(22);
+
+        scan.Stop();
+        await Assert.That(token.IsCancellationRequested).IsTrue();
+        await Assert.That(scan.IsScanning).IsTrue();
+
+        scan.End();
+        await Assert.That(scan.IsScanning).IsFalse();
+        scan.Stop();
     }
 
     // ------------------------------------------------------------------

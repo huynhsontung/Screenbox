@@ -173,24 +173,15 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
     }
 
     /// <inheritdoc/>
-    public async Task ScrapeLibraryAsync(IProgress<int>? progress, CancellationToken ct)
+    public async Task ScrapeLibraryAsync(IProgress<MetadataScanProgress>? progress, CancellationToken ct)
     {
-        if (!_librarySettings.MetadataEnabled)
-        {
-            progress?.Report(100);
-            return;
-        }
+        if (!_librarySettings.MetadataEnabled) return;
 
         List<FolderMetadataDto> knownFolders = await _databaseService.ListFolderMetadataAsync();
-        if (knownFolders.Count == 0)
-        {
-            progress?.Report(100);
-            return;
-        }
-
         for (int i = 0; i < knownFolders.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
+            progress?.Report(new MetadataScanProgress(i + 1, knownFolders.Count));
 
             FolderMetadataDto folder = knownFolders[i];
             string folderName = GetLastSegment(folder.Path);
@@ -215,8 +206,6 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
                 // whole-library scan.
                 _logger.LogError(e, "Failed to scrape metadata for '{Path}'.", folder.Path);
             }
-
-            progress?.Report((int)((i + 1) * 100.0 / knownFolders.Count));
 
             bool isLastFolder = i == knownFolders.Count - 1;
             if (hitNetwork && !isLastFolder)

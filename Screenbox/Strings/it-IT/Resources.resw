@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Impostazioni</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Screenbox ti dà il benvenuto</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>Inizia a riprodurre alcuni contenuti multimediali per cominciare.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Proprietà</value>
   </data>

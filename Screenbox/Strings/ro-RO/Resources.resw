@@ -351,12 +351,6 @@
   <data name="Settings" xml:space="preserve">
     <value>Setări</value>
   </data>
-  <data name="WelcomePanelHeader" xml:space="preserve">
-    <value>Bine ați venit la Screenbox</value>
-  </data>
-  <data name="WelcomePanelSubtext" xml:space="preserve">
-    <value>Hai să începem să redăm o parte din conținutul media pentru a face lucrurile să meargă.</value>
-  </data>
   <data name="Properties" xml:space="preserve">
     <value>Proprietăți</value>
   </data>
