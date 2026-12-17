@@ -38,12 +38,6 @@ jobs:
         with:
           msbuild-architecture: x64
 
-      - name: Update package manifest
-        run: ./scripts/Update-AppxManifest.ps1 -Identity SideloadUnsigned
-
-      - name: Update project version
-        run: ./scripts/Update-ProjectVersion.ps1
-
       - name: Cache NuGet packages
         uses: actions/cache@v6
         with:
@@ -51,6 +45,12 @@ jobs:
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
+
+      - name: Update package manifest
+        run: ./scripts/Update-AppxManifest.ps1 -Identity SideloadUnsigned
+
+      - name: Update project version
+        run: ./scripts/Update-ProjectVersion.ps1
 
       - name: Build app package
         run: |
