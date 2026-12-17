@@ -98,24 +98,6 @@ public sealed partial class CommonViewModel : ObservableRecipient,
         return _pageStates.TryGetValue(pageTypeName + backStackDepth, out state);
     }
 
-    [RelayCommand]
-    private void PlayNext(object? item)
-    {
-        if (TryGetMedia(item) is { } media)
-        {
-            Messenger.SendPlayNext(media);
-        }
-    }
-
-    [RelayCommand]
-    private void AddToQueue(object? item)
-    {
-        if (TryGetMedia(item) is { } media)
-        {
-            Messenger.SendAddToQueue(media);
-        }
-    }
-
     private static MediaViewModel? TryGetMedia(object? item) => item switch
     {
         MediaViewModel media => media,
