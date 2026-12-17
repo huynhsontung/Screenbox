@@ -12,6 +12,7 @@ using Screenbox.Core.Contexts;
 using Screenbox.Core.Coordinators;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
@@ -141,6 +142,16 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
                 if (mediaItem.IsMediaActive)
                 {
                     Messenger.Send(new TogglePlayPauseMessage(false));
+                }
+                else if (TryFindInExistingIndividualQueue(mediaItem.Media) is { } existingItem)
+                {
+                    Messenger.Send(new PlayMediaMessage(existingItem));
+                }
+                else if (_generalSettings.EnqueueAllFilesInFolder &&
+                         mediaItem.Media.Source is IFileMediaSource fileSource &&
+                         await _filesService.ResolveFileAsync(fileSource) is { } file)
+                {
+                    await Messenger.PlayFilesAsync(new IStorageItem[] { file }, _queueService, true);
                 }
                 else
                 {
@@ -297,6 +308,30 @@ public sealed partial class HomePageViewModel : ObservableRecipient,
             default:
                 return Array.Empty<QueueItemViewModel>();
         }
+    }
+
+    private QueueItemViewModel? TryFindInExistingIndividualQueue(MediaViewModel media)
+    {
+        var request = Messenger.Send(new QueueRequestMessage());
+        if (!request.HasReceivedResponse || request.Response.Items.Count <= 1) return null;
+
+        string normalizedLocation = QueueOrigin.NormalizeLocation(media.Location);
+        foreach (QueueItemViewModel item in request.Response.Items)
+        {
+            if (item.Origin is { TrackItemsIndividually: false }) continue;
+
+            if (ReferenceEquals(item.Media, media) ||
+                (!string.IsNullOrEmpty(normalizedLocation) &&
+                 string.Equals(
+                     QueueOrigin.NormalizeLocation(item.Media.Location),
+                     normalizedLocation,
+                     StringComparison.Ordinal)))
+            {
+                return item;
+            }
+        }
+
+        return null;
     }
 
     private static bool CanPlayItem(IRecentItem? item) => item switch
