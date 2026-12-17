@@ -1174,7 +1174,7 @@
     <value>Cambiar</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Relación de aspecto</value>
+    <value>Relación de aspecto: {0}</value>
     <comment>#Format[String ratio]</comment>
   </data>
   <data name="AudioOptions" xml:space="preserve">
