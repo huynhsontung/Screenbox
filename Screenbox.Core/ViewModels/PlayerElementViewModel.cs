@@ -26,7 +26,8 @@ using Windows.UI.Input;
 namespace Screenbox.Core.ViewModels;
 
 public sealed partial class PlayerElementViewModel : ObservableRecipient,
-    IRecipient<ChangeAspectRatioMessage>
+    IRecipient<ChangeAspectRatioMessage>,
+    IRecipient<ChangeVideoTransformMessage>
 {
     private const double GestureStepAmount = 5.0;
 
@@ -48,6 +49,15 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
     }
 
     public bool IsHolding { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SwapChainTransform))]
+    public partial VideoTransform VideoTransform { get; set; }
+
+    /// <summary>
+    /// Gets the raw <c>video_orientation_t</c> value (0-7) passed to the D3D11 swapchain.
+    /// </summary>
+    public uint SwapChainTransform => (uint)VideoTransform;
 
     private readonly PlayerContext _playerContext;
     private readonly IPlayerService _playerService;
@@ -87,12 +97,19 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
         transportControlsService.TransportControls.PlaybackPositionChangeRequested += TransportControlsOnPlaybackPositionChangeRequested;
 
         Messenger.Register<ChangeAspectRatioMessage>(this);
+        Messenger.Register<ChangeVideoTransformMessage>(this);
     }
 
     public void Receive(ChangeAspectRatioMessage message)
     {
         _aspectRatio = message.Value;
         SetCropGeometry(message.Value);
+    }
+
+    public void Receive(ChangeVideoTransformMessage message)
+    {
+        VideoTransform = message.Value;
+        SetCropGeometry(_aspectRatio);
     }
 
     public void Initialize(string[] swapChainOptions)
@@ -530,6 +547,19 @@ public sealed partial class PlayerElementViewModel : ObservableRecipient,
             if (double.IsNaN(size.Width) || double.IsNaN(size.Height))
             {
                 size = _viewSize;
+            }
+
+            if (size.Width <= 0 || size.Height <= 0 ||
+                MediaPlayer.NaturalVideoWidth == 0 || MediaPlayer.NaturalVideoHeight == 0)
+            {
+                return;
+            }
+
+            // LibVLC applies CropGeometry in unrotated source coordinates before
+            // orientation is applied, so swap the target aspect when axes are swapped.
+            if (VideoTransformHelper.SwapsDimensions(VideoTransform))
+            {
+                size = new Size(size.Height, size.Width);
             }
 
             double leftOffset = 0.5, topOffset = 0.5;
