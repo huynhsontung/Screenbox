@@ -571,12 +571,12 @@
                     Grid.Column="0"
                     Width="44"
                     Height="44"
-                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Margin="{StaticResource PlayerTitleBarButtonMargin}"
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MinimizeImmersiveView}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationBackButtonKey}"
                     AutomationProperties.Name="{x:Bind strings:Resources.MinimizeImmersiveView}"
                     Command="{x:Bind ViewModel.GoBackCommand}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Style="{StaticResource SubtleButtonStyle}">
                     <Button.KeyboardAccelerators>
                         <KeyboardAccelerator Key="I" />
@@ -597,12 +597,12 @@
                     Grid.Column="1"
                     Width="44"
                     Height="44"
-                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Margin="{StaticResource PlayerTitleBarButtonMargin}"
                     Padding="0"
                     AccessKey="{x:Bind strings:KeyboardResources.PlayerQueueKey}"
                     AllowDrop="True"
                     AutomationProperties.Name="{x:Bind strings:Resources.PlayQueue}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     DragEnter="PlayQueueButton_OnDragEnter"
                     DragLeave="PlayQueueButton_OnDragLeave"
                     Style="{StaticResource SubtleButtonStyle}"
@@ -676,10 +676,10 @@
                     Grid.Column="4"
                     Width="44"
                     Height="44"
-                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Margin="{StaticResource PlayerTitleBarButtonMargin}"
                     Padding="0"
                     AutomationProperties.Name="{x:Bind strings:Resources.VisualizerOptionsToolTip}"
+                    CornerRadius="{ThemeResource TallControlCornerRadius}"
                     Style="{StaticResource SubtleButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind strings:Resources.VisualizerOptionsToolTip}">
                     <FontIcon

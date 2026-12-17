@@ -648,9 +648,7 @@
                             Description="{x:Bind GetFollowMotionDescription(WindowsAllowsMotion), Mode=OneWay}"
                             Header="{x:Bind strings:Resources.SettingsFollowWindowsMotionHeader}"
                             HeaderIcon="{ui:FontIcon Glyph=&#xE7F4;}">
-                            <ToggleSwitch
-                                AutomationProperties.HelpText="{x:Bind GetFollowMotionDescription(WindowsAllowsMotion), Mode=OneWay}"
-                                IsOn="{x:Bind ViewModel.FollowWindowsMotion, Mode=TwoWay}" />
+                            <ToggleSwitch AutomationProperties.HelpText="{x:Bind GetFollowMotionDescription(WindowsAllowsMotion), Mode=OneWay}" IsOn="{x:Bind ViewModel.FollowWindowsMotion, Mode=TwoWay}" />
                         </ctc:SettingsCard>
 
                         <ctc:SettingsCard

@@ -267,10 +267,10 @@
                                 x:Name="HeroPlayButton"
                                 Height="44"
                                 Padding="20,0"
-                                CornerRadius="{ThemeResource TallControlCornerRadius}"
                                 AutomationProperties.Name="{x:Bind GetHeroActionLabel(ViewModel.Hero.IsInProgress, ViewModel.Hero.Media.IsPlaying), Mode=OneWay}"
                                 Command="{x:Bind ViewModel.ResumeCommand}"
                                 CommandParameter="{x:Bind ViewModel.Hero.Media, Mode=OneWay}"
+                                CornerRadius="{ThemeResource TallControlCornerRadius}"
                                 Style="{StaticResource AccentButtonStyle}">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <FontIcon

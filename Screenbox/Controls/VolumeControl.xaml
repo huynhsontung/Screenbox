@@ -53,8 +53,8 @@
             Style="{x:Bind VolumeToggleButtonStyle, Mode=OneWay}">
             <FontIcon
                 x:Name="VolumeIcon"
-                x:FieldModifier="internal"
                 d:Glyph="&#xE994;"
+                x:FieldModifier="internal"
                 Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(ViewModel.IsMute, ViewModel.Volume), Mode=OneWay}"
                 MirroredWhenRightToLeft="True" />
             <ToggleButton.KeyboardAccelerators>

@@ -11,12 +11,12 @@
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:strings="using:Screenbox.Strings"
     Width="280"
+    d:DesignHeight="300"
+    d:DesignWidth="400"
     AutomationProperties.Name="{x:Bind strings:Resources.CastToDevice}"
     FocusVisualMargin="-8"
     IsTabStop="True"
     UseSystemFocusVisuals="True"
-    d:DesignHeight="300"
-    d:DesignWidth="400"
     mc:Ignorable="d">
     <UserControl.Resources>
         <ResourceDictionary>

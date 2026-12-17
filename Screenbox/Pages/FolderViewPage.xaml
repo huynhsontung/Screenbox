@@ -168,11 +168,11 @@
                         <Button
                             Height="44"
                             Margin="0,24,0,0"
-                            CornerRadius="{ThemeResource TallControlCornerRadius}"
                             HorizontalAlignment="Stretch"
                             AutomationProperties.Name="{x:Bind GetResumeLabel(ViewModel.ResumeItem.EpisodeNumberText), Mode=OneWay}"
                             Command="{x:Bind ViewModel.ResumeCommand}"
                             CommandParameter="{x:Bind ViewModel.ResumeItem, Mode=OneWay}"
+                            CornerRadius="{ThemeResource TallControlCornerRadius}"
                             Style="{StaticResource AccentButtonStyle}"
                             Visibility="{x:Bind GetResumeVisibility(ViewModel.ResumeItem.Media.ShouldShowProgress), Mode=OneWay, FallbackValue=Collapsed}">
                             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -369,8 +369,8 @@
             <!--  A folder that could not be read  -->
             <sbuc:ContentUnavailableView
                 x:Name="LoadErrorPanel"
-                Grid.Column="1"
                 Title="{x:Bind strings:Resources.FolderLoadErrorTitle}"
+                Grid.Column="1"
                 Margin="{x:Bind Common.FooterBottomPaddingMargin, Mode=OneWay}"
                 Padding="{StaticResource ContentPagePadding}"
                 IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}"
