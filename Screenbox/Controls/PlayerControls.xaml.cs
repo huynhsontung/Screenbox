@@ -238,9 +238,19 @@ public sealed partial class PlayerControls : UserControl
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         ViewModel.BarWidth = e.NewSize.Width;
+        UpdateMiniPlayer();
 
         // Words give way to icons at widths of their own while clipping.
         if (Clip.IsClipping && IsExpressive) UpdateBar();
+    }
+
+    /// <summary>Makes room for the time in a narrow mini player: the length goes first, then Shuffle, which the play queue has too.</summary>
+    private void UpdateMiniPlayer()
+    {
+        if (IsExpressive) return;
+        double width = ViewModel.IsMinimal ? ViewModel.BarWidth : double.PositiveInfinity;
+        TimeDisplay.SetFigure(null, width >= 420);
+        ShuffleButton.Visibility = ShowWhen(width >= 340 && !Clip.IsClipping);
     }
 
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -250,6 +260,8 @@ public sealed partial class PlayerControls : UserControl
         {
             UpdateBar();
         }
+
+        if (e.PropertyName is nameof(PlayerControlsViewModel.BarLayout) or nameof(PlayerControlsViewModel.IsMinimal)) UpdateMiniPlayer();
     }
 
     private void SeekBarViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -282,7 +294,7 @@ public sealed partial class PlayerControls : UserControl
             }
 
             _standardValues.Clear();
-            TimeDisplay.SetFigure(null, true);
+            UpdateMiniPlayer();
             return;
         }
 

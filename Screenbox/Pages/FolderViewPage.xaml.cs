@@ -69,6 +69,9 @@ public sealed partial class FolderViewPage : Page
         DataContext = Ioc.Default.GetRequiredService<FolderViewPageViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
         FolderView.ChoosingItemContainer += FolderViewOnChoosingItemContainer;
+
+        // After the bindings, which this follows: a library shown from memory is grouped before they have run.
+        Loading += (_, _) => UpdateItemsSource();
         ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
         ViewModel.Relisting += ViewModel_OnRelisting;
         // Ctrl+click starts choosing folders. Handled events too, because the grid handles its own presses.

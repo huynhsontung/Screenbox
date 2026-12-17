@@ -229,7 +229,6 @@
                 IsItemClickEnabled="True"
                 ItemClick="FolderView_OnItemClick"
                 ItemContainerStyle="{StaticResource GridViewItemMediaCardStyle}"
-                ItemsSource="{x:Bind ViewModel.Items}"
                 Loaded="FolderView_OnLoaded"
                 SelectionChanged="FolderView_OnSelectionChanged"
                 SelectionMode="None">
