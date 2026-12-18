@@ -15,6 +15,16 @@ public sealed partial class PlayBarPreview : UserControl
         set => SetValue(IsExpressiveProperty, value);
     }
 
+    public static readonly DependencyProperty BarScaleProperty = DependencyProperty.Register(
+        nameof(BarScale), typeof(double), typeof(PlayBarPreview), new PropertyMetadata(1d));
+
+    /// <summary>The Bar size setting's scale, which the row of buttons follows. The seek line keeps its size.</summary>
+    public double BarScale
+    {
+        get => (double)GetValue(BarScaleProperty);
+        set => SetValue(BarScaleProperty, value);
+    }
+
     public PlayBarPreview()
     {
         this.InitializeComponent();

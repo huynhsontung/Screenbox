@@ -137,6 +137,8 @@ public sealed partial class SettingsPage : Page
 
     private bool IsOption(int value, int option) => value == option;
 
+    private double GetBarScale(int size) => PlayBarLayouts.GetScale((PlayBarSizeOption)size);
+
     private Visibility DiscordStatusVisibility(bool isEnabled, DiscordStatus status) =>
         isEnabled && status != DiscordStatus.None ? Visibility.Visible : Visibility.Collapsed;
 

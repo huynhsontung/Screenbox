@@ -47,6 +47,7 @@
             Grid.Column="0"
             Margin="0,0,4,0"
             extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MuteToggle(ViewModel.IsMute), Mode=OneWay}"
+            x:FieldModifier="internal"
             AccessKey="{x:Bind strings:KeyboardResources.PlayerMuteKey}"
             AutomationProperties.Name="{x:Bind strings:Resources.MuteToggle(ViewModel.IsMute), Mode=OneWay}"
             IsChecked="{x:Bind ViewModel.IsMute, Mode=TwoWay}"

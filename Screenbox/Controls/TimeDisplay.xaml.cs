@@ -1,3 +1,4 @@
+using System;
 using Screenbox.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -104,7 +105,8 @@ public sealed partial class TimeDisplay : UserControl
     /// <summary>Sets the size of the elapsed or remaining time, and whether the length follows it.</summary>
     /// <param name="fontSize">The Expressive bar's size, which puts the length level with the figure's middle. Null for the Standard bar's.</param>
     /// <param name="isLengthVisible">Whether there is room for the length.</param>
-    internal void SetFigure(double? fontSize, bool isLengthVisible)
+    /// <param name="standardScale">The Bar size setting's scale for the Standard bar's figure.</param>
+    internal void SetFigure(double? fontSize, bool isLengthVisible, double standardScale = 1)
     {
         foreach (TextBlock figure in new[] { TimeText, RemainingText })
         {
@@ -117,6 +119,9 @@ public sealed partial class TimeDisplay : UserControl
             {
                 figure.ClearValue(TextBlock.FontSizeProperty);
                 figure.ClearValue(TextBlock.LineHeightProperty);
+                if (standardScale == 1) continue;
+                figure.FontSize = Math.Round(figure.FontSize * standardScale);
+                figure.LineHeight = Math.Round(figure.LineHeight * standardScale);
             }
         }
 
