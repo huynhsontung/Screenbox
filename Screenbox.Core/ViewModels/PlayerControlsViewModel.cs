@@ -24,6 +24,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     IRecipient<SettingChangedMessage<PlayerSettingsContext, bool>>,
     IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>,
     IRecipient<SettingChangedMessage<GeneralSettingsContext, PlayBarStyle>>,
+    IRecipient<SettingChangedMessage<GeneralSettingsContext, PlayBarSizeOption>>,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
     IRecipient<TogglePlayPauseMessage>,
     IRecipient<TrackNavigationMessage>,
@@ -60,6 +61,9 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
 
     /// <summary>Gets how the controls are laid out, from the Play bar setting, the window mode and <see cref="BarWidth"/>.</summary>
     [ObservableProperty] public partial PlayBarLayout BarLayout { get; private set; }
+
+    /// <summary>Gets the Bar size setting, or the default in picture in picture and the mini player, which keep their size.</summary>
+    [ObservableProperty] public partial PlayBarSizeOption BarSize { get; private set; } = PlayBarSizeOption.Default;
 
     /// <summary>Gets or sets the width the controls have. The view sets it.</summary>
     public double BarWidth
@@ -129,6 +133,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         Messenger.Register<SettingChangedMessage<PlayerSettingsContext, bool>>(this);
         Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
         Messenger.Register<SettingChangedMessage<GeneralSettingsContext, PlayBarStyle>>(this);
+        Messenger.Register<SettingChangedMessage<GeneralSettingsContext, PlayBarSizeOption>>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
         Messenger.Register<TogglePlayPauseMessage>(this);
         Messenger.Register<TrackNavigationMessage>(this);
@@ -159,6 +164,11 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     }
 
     public void Receive(SettingChangedMessage<GeneralSettingsContext, PlayBarStyle> message)
+    {
+        if (ReferenceEquals(message.Context, _generalSettings)) UpdateBarLayout();
+    }
+
+    public void Receive(SettingChangedMessage<GeneralSettingsContext, PlayBarSizeOption> message)
     {
         if (ReferenceEquals(message.Context, _generalSettings)) UpdateBarLayout();
     }
@@ -316,8 +326,12 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         if (isSizeMode) UpdateBarLayout();
     }
 
-    private void UpdateBarLayout() =>
-        BarLayout = PlayBarLayouts.Get(_generalSettings.PlayBarStyle, IsCompact || IsMinimal, BarWidth);
+    private void UpdateBarLayout()
+    {
+        bool isSmallPlayer = IsCompact || IsMinimal;
+        BarSize = isSmallPlayer ? PlayBarSizeOption.Default : _generalSettings.PlayBarSize;
+        BarLayout = PlayBarLayouts.Get(_generalSettings.PlayBarStyle, isSmallPlayer, BarWidth, PlayBarLayouts.GetScale(BarSize));
+    }
 
     partial void OnIsDisplayingRemainingTimeChanged(bool value)
     {

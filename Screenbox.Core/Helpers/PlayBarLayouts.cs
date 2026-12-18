@@ -20,8 +20,9 @@ public static class PlayBarLayouts
     /// <param name="style">The Play bar setting.</param>
     /// <param name="isSmallPlayer">Whether the player is picture in picture or the mini player, which keep the Standard bar.</param>
     /// <param name="width">The width of the player's controls.</param>
-    public static PlayBarLayout Get(PlayBarStyle style, bool isSmallPlayer, double width) =>
-        style != PlayBarStyle.Expressive || isSmallPlayer ? PlayBarLayout.Standard : width switch
+    /// <param name="scale">The Bar size setting's scale: larger buttons need a wider bar.</param>
+    public static PlayBarLayout Get(PlayBarStyle style, bool isSmallPlayer, double width, double scale = 1) =>
+        style != PlayBarStyle.Expressive || isSmallPlayer ? PlayBarLayout.Standard : (width / scale) switch
         {
             >= WideMinWidth => PlayBarLayout.Wide,
             >= MediumMinWidth => PlayBarLayout.Medium,
@@ -29,6 +30,26 @@ public static class PlayBarLayouts
             >= SmallMinWidth => PlayBarLayout.Small,
             _ => PlayBarLayout.Tiny
         };
+
+    /// <summary>Gets how much the Bar size setting scales the play bar's buttons.</summary>
+    public static double GetScale(PlayBarSizeOption size) => size switch
+    {
+        PlayBarSizeOption.Smallest => 0.75,
+        PlayBarSizeOption.Small => 0.9,
+        PlayBarSizeOption.Large => 1.25,
+        _ => 1
+    };
+
+    /// <summary>Gets the size of the bar's icons. They change less than the buttons, so a smaller button has less space round its icon.</summary>
+    /// <param name="size">The Bar size setting.</param>
+    /// <param name="isExpressive">Whether the bar is the Expressive one, whose icons are 18 px rather than 20.</param>
+    public static double GetIconSize(PlayBarSizeOption size, bool isExpressive) => size switch
+    {
+        PlayBarSizeOption.Smallest => isExpressive ? 16 : 18,
+        PlayBarSizeOption.Small => 18,
+        PlayBarSizeOption.Large => isExpressive ? 22 : 24,
+        _ => isExpressive ? 18 : 20
+    };
 
     /// <summary>Gets whether Mark in, Mark out, Save and Cancel have room for words rather than icons.</summary>
     /// <param name="width">The width of the player's controls.</param>

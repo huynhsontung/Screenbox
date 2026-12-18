@@ -90,6 +90,29 @@ public sealed class PlayerControlsViewModelTests
     }
 
     [Test]
+    public async Task BarSize_FollowsTheSettingAndMovesTheLayoutsSteps()
+    {
+        GeneralSettingsContext general = new(new MemorySettingsStorage());
+        general.PlayBarStyle = PlayBarStyle.Expressive;
+        PlayerControlsViewModel viewModel = CreateViewModel(Settings(), general);
+        viewModel.IsMinimal = false;
+        viewModel.BarWidth = 900;
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Narrow);
+
+        general.PlayBarSize = PlayBarSizeOption.Smallest;
+        await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Smallest);
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Wide);
+
+        viewModel.IsCompact = true;
+        await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Default);
+        viewModel.IsCompact = false;
+        await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Smallest);
+
+        viewModel.IsMinimal = true;
+        await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Default);
+    }
+
+    [Test]
     [Arguments(nameof(PlayerControlsViewModel.IsCompact))]
     [Arguments(nameof(PlayerControlsViewModel.IsMinimal))]
     public async Task BarLayout_IsStandardBeforeASmallPlayerStartsAndUntilItEnds(string mode)

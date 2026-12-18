@@ -62,6 +62,15 @@ public enum PlayBarStyle
     Expressive
 }
 
+/// <summary>How large the play bar's buttons are: 75%, 90%, 100% or 125%.</summary>
+public enum PlayBarSizeOption
+{
+    Smallest,
+    Small,
+    Default,
+    Large
+}
+
 /// <summary>How large library tiles are. Medium is the original size.</summary>
 public enum TileSizeOption
 {
