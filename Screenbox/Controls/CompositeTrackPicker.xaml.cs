@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.DependencyInjection;
+using CommunityToolkit.WinUI;
 using Screenbox.Core.Enums;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Models;
@@ -16,7 +17,6 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 
 // The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236
 
@@ -100,7 +100,6 @@ public sealed partial class CompositeTrackPicker : UserControl
         string warning = GetWarningText(missingAudio, missingSubtitle, failed, showName);
         return warning.Length == 0 ? name : Strings.Resources.AudioAndCaptionWarning(warning);
     }
-
 
     private void AddSubtitleListViewFooterItem_OnTapped(object sender, TappedRoutedEventArgs e)
     {
@@ -217,7 +216,7 @@ public sealed partial class CompositeTrackPicker : UserControl
     private async void TrackList_OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!e.GetCurrentPoint(null).Properties.IsMiddleButtonPressed || ViewModel.ShowName is null) return;
-        if (sender is not ListView list || FindContainer(e.OriginalSource) is not { } container) return;
+        if (sender is not ListView list || (e.OriginalSource as DependencyObject)?.FindAscendantOrSelf<ListViewItem>() is not { } container) return;
 
         int index = list.IndexFromContainer(container);
         if (index < 0) return;
@@ -229,7 +228,7 @@ public sealed partial class CompositeTrackPicker : UserControl
     private void TrackList_OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         if (ViewModel.ShowName is not { } show || sender is not ListView list) return;
-        if (FindContainer(args.OriginalSource) is not { } container) return;
+        if ((args.OriginalSource as DependencyObject)?.FindAscendantOrSelf<ListViewItem>() is not { } container) return;
 
         int index = list.IndexFromContainer(container);
         if (index < 0) return;
@@ -252,16 +251,6 @@ public sealed partial class CompositeTrackPicker : UserControl
     private Task ToggleDefaultAsync(ListView list, int index, ListViewItem container) =>
         ViewModel.ToggleShowDefaultAsync(list == AudioTrackListView ? TrackKind.Audio : TrackKind.Subtitle, index,
             (container.Content as TrackRow)?.Label ?? string.Empty);
-
-    private static ListViewItem? FindContainer(object? source)
-    {
-        for (DependencyObject? element = source as DependencyObject; element is not null; element = VisualTreeHelper.GetParent(element))
-        {
-            if (element is ListViewItem container) return container;
-        }
-
-        return null;
-    }
 
     private void AdjustTimingOffset(bool isAudio, double delta, FrameworkElement notificationSource)
     {

@@ -82,9 +82,9 @@ public sealed class FolderCategoriesTests
     {
         FolderCategoryDto[] categories = [new("f", "Films", 0, false, [])];
 
-        await Assert.That(FolderCategories.IsNameInUse("  films ", categories, null)).IsTrue();
+        await Assert.That(FolderCategories.FindNameInUse("  films ", categories, null) is not null).IsTrue();
         await Assert.That(FolderCategories.FindNameInUse("FILMS", categories, null)?.Name).IsEqualTo("Films");
-        await Assert.That(FolderCategories.IsNameInUse("Film", categories, null)).IsFalse();
+        await Assert.That(FolderCategories.FindNameInUse("Film", categories, null) is not null).IsFalse();
         await Assert.That(FolderCategories.CleanName("  Late   night  films ")).IsEqualTo("Late night films");
     }
 
@@ -93,7 +93,7 @@ public sealed class FolderCategoriesTests
     {
         FolderCategoryDto[] categories = [new("f", "Films", 0, false, []), new("s", "Shows", 1, false, [])];
 
-        await Assert.That(FolderCategories.IsNameInUse("FILMS", categories, "f")).IsFalse();
-        await Assert.That(FolderCategories.IsNameInUse("Shows", categories, "f")).IsTrue();
+        await Assert.That(FolderCategories.FindNameInUse("FILMS", categories, "f") is not null).IsFalse();
+        await Assert.That(FolderCategories.FindNameInUse("Shows", categories, "f") is not null).IsTrue();
     }
 }

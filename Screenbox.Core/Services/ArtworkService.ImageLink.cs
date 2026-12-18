@@ -96,7 +96,7 @@ public sealed partial class ArtworkService
     /// </summary>
     private async Task<ImageLinkResult> FetchLinkedImageAsync(Uri uri, bool allowPage, CancellationToken ct)
     {
-        HttpClient client = GetOrCreateHttpClient();
+        HttpClient client = _httpClient.Value;
         using HttpRequestMessage request = new(HttpMethod.Get, uri);
         request.Headers.UserAgent.ParseAdd(ImageLinkUserAgent);
         request.Headers.Accept.ParseAdd(allowPage ? "image/*, text/html;q=0.9, */*;q=0.1" : "image/*, */*;q=0.1");

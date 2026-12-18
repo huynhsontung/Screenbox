@@ -219,14 +219,8 @@ public sealed class FolderViewPageViewModelTests
         StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(fixture.DirectoryPath);
         FolderViewPageViewModel vm = CreateViewModel(db);
 
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
-        {
-            Path = folder.Path,
-            PosterFile = "a1b2c3.jpg",
-            PosterSource = PosterSource.Manual,
-            ProviderPin = "anilist:171018",
-            SortOrder = 3
-        });
+        await db.SetFolderPosterAsync(folder.Path, "a1b2c3.jpg", PosterSource.Manual);
+        await db.SetFolderProviderPinAsync(folder.Path, "anilist:171018");
 
         // No poster supplied: this is a title-only edit and must not disturb the existing
         // poster metadata written by a previous edit or by automatic artwork resolution.
@@ -238,7 +232,6 @@ public sealed class FolderViewPageViewModelTests
         await Assert.That(loaded.PosterFile).IsEqualTo("a1b2c3.jpg");
         await Assert.That(loaded.PosterSource).IsEqualTo(PosterSource.Manual);
         await Assert.That(loaded.ProviderPin).IsEqualTo("anilist:171018");
-        await Assert.That(loaded.SortOrder).IsEqualTo(3);
     }
     [Test]
     public async Task HasManualPosterAsync_IsTrueOnlyWhenTheStoredPosterIsAManualOne()

@@ -30,22 +30,13 @@ public sealed class WatchStateTests
             LastPosition = TimeSpan.FromMinutes(21)
         });
 
-        WatchStateDto? loaded = await db.LoadWatchStateAsync(@"D:\Media\Anime\Death Note\Death Note - 01x01.mkv");
+        WatchStateDto? loaded = (await db.ListWatchStateAsync()).SingleOrDefault(s => s.Location == @"D:\Media\Anime\Death Note\Death Note - 01x01.mkv");
 
         await Assert.That(loaded).IsNotNull();
         await Assert.That(loaded!.Completed).IsTrue();
         await Assert.That(loaded.LastPlayed).IsEqualTo(played);
         await Assert.That(loaded.Duration).IsEqualTo(TimeSpan.FromMinutes(23));
         await Assert.That(loaded.LastPosition).IsEqualTo(TimeSpan.FromMinutes(21));
-    }
-
-    [Test]
-    public async Task LoadWatchStateAsync_ReturnsNullForUnknownLocation()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-
-        await Assert.That(await db.LoadWatchStateAsync(@"D:\nope.mkv")).IsNull();
     }
 
     [Test]
@@ -58,7 +49,7 @@ public sealed class WatchStateTests
         await db.SaveWatchStateAsync(new WatchStateDto { Location = loc, Completed = false });
         await db.SaveWatchStateAsync(new WatchStateDto { Location = loc, Completed = true });
 
-        WatchStateDto? loaded = await db.LoadWatchStateAsync(loc);
+        WatchStateDto? loaded = (await db.ListWatchStateAsync()).SingleOrDefault(s => s.Location == loc);
         await Assert.That(loaded!.Completed).IsTrue();
         await Assert.That((await db.ListWatchStateAsync()).Count).IsEqualTo(1);
     }
@@ -100,23 +91,10 @@ public sealed class WatchStateTests
         }
 
         DatabaseService db2 = await CreateServiceAsync(fixture.DirectoryPath);
-        WatchStateDto? loaded = await db2.LoadWatchStateAsync(@"D:\keep.mkv");
+        WatchStateDto? loaded = (await db2.ListWatchStateAsync()).SingleOrDefault(s => s.Location == @"D:\keep.mkv");
 
         await Assert.That(loaded).IsNotNull();
         await Assert.That(loaded!.Completed).IsTrue();
-    }
-
-    [Test]
-    public async Task DeleteWatchStateAsync_RemovesTheRow()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        const string loc = @"D:\gone.mkv";
-        await db.SaveWatchStateAsync(new WatchStateDto { Location = loc, Completed = true });
-
-        await db.DeleteWatchStateAsync(loc);
-
-        await Assert.That(await db.LoadWatchStateAsync(loc)).IsNull();
     }
 
     [Test]
@@ -137,7 +115,7 @@ public sealed class WatchStateTests
             LastPosition = TimeSpan.FromMinutes(5)
         });
 
-        WatchStateDto? loaded = await db.LoadWatchStateAsync(normalized);
+        WatchStateDto? loaded = (await db.ListWatchStateAsync()).SingleOrDefault(s => s.Location == normalized);
 
         await Assert.That(loaded).IsNotNull();
         await Assert.That(loaded!.OriginalLocation).IsEqualTo(original);
@@ -157,7 +135,7 @@ public sealed class WatchStateTests
             Completed = true
         });
 
-        WatchStateDto? loaded = await db.LoadWatchStateAsync(loc);
+        WatchStateDto? loaded = (await db.ListWatchStateAsync()).SingleOrDefault(s => s.Location == loc);
 
         await Assert.That(loaded).IsNotNull();
         await Assert.That(loaded!.OriginalLocation).IsNull();

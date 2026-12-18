@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
-using Screenbox.Core.Enums;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
@@ -97,23 +96,6 @@ public sealed class FolderScrapeCacheTests
     }
 
     [Test]
-    public async Task ClearScrapeCacheAsync_EmptiesTheTable()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        await db.SaveScrapeCacheAsync(new FolderScrapeCacheDto
-        {
-            Path = @"D:\Anime\Gachiakuta",
-            Provider = "anilist"
-        });
-
-        await db.ClearScrapeCacheAsync();
-
-        FolderScrapeCacheDto? loaded = await db.LoadScrapeCacheAsync(@"D:\Anime\Gachiakuta");
-        await Assert.That(loaded).IsNull();
-    }
-
-    [Test]
     public async Task LoadScrapeCacheAsync_IsCaseInsensitiveForPath()
     {
         // Windows paths are not case-sensitive, but SQLite's default BINARY collation is. Saving
@@ -180,32 +162,5 @@ public sealed class FolderScrapeCacheTests
         await Assert.That(loaded.Year).IsNull();
         await Assert.That(loaded.ScrapedPoster).IsNull();
         await Assert.That(loaded.LastScraped).IsNull();
-    }
-
-    [Test]
-    public async Task ClearScrapeCacheAsync_DoesNotTouchDurableFolderMetadata()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
-        {
-            Path = @"D:\Anime\Dan Da Dan",
-            CustomTitle = "Dandadan",
-            PosterFile = "m_abc.png",
-            PosterSource = PosterSource.Manual
-        });
-        await db.SaveScrapeCacheAsync(new FolderScrapeCacheDto
-        {
-            Path = @"D:\Anime\Dan Da Dan",
-            Provider = "anilist",
-            Synopsis = "..."
-        });
-
-        await db.ClearScrapeCacheAsync();
-
-        FolderMetadataDto? durable = await db.LoadFolderMetadataAsync(@"D:\Anime\Dan Da Dan");
-        await Assert.That(durable).IsNotNull();
-        await Assert.That(durable!.CustomTitle).IsEqualTo("Dandadan");
-        await Assert.That(durable.PosterFile).IsEqualTo("m_abc.png");
     }
 }

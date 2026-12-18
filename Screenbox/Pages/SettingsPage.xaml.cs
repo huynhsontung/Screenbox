@@ -183,17 +183,8 @@ public sealed partial class SettingsPage : Page
         PageContrastRun.Text = Strings.Resources.ContrastRatio(palette.PageContrast);
     }
 
-    private void EmberThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = (int)ColourThemeOption.Ember;
-
-    private void MatineeThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = (int)ColourThemeOption.Matinee;
-
-    private void SilverScreenThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = (int)ColourThemeOption.SilverScreen;
-
-    private void TidepoolThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = (int)ColourThemeOption.Tidepool;
-
-    private void MosslightThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = (int)ColourThemeOption.Mosslight;
-
-    private void AfterglowThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = (int)ColourThemeOption.Afterglow;
+    // Each theme button carries its swatch in Tag, and _themeSwatches lists them in ColourThemeOption order.
+    private void ThemeButton_Checked(object sender, RoutedEventArgs e) => ViewModel.ColourTheme = Array.IndexOf(_themeSwatches, ((RadioButton)sender).Tag);
 
     private void ThemeAccentButton_Checked(object sender, RoutedEventArgs e) => ViewModel.AccentMode = (int)AccentOption.Theme;
 

@@ -22,20 +22,10 @@ public sealed partial class FolderCategoryRow : ObservableObject
     /// <summary>Gets the name of the other category this folder is in, or null.</summary>
     public string? OtherCategory { get; }
 
-    public string Note
-    {
-        get => _note;
-        private set => SetProperty(ref _note, value);
-    }
+    [ObservableProperty]
+    public partial string Note { get; private set; } = string.Empty;
 
-    public Visibility HasNote
-    {
-        get => _hasNote;
-        private set => SetProperty(ref _hasNote, value);
-    }
-
-    private string _note = string.Empty;
-    private Visibility _hasNote = Visibility.Collapsed;
+    public Visibility HasNote => OtherCategory is null ? Visibility.Collapsed : Visibility.Visible;
 
     public FolderCategoryRow(StorageItemViewModel folder, string? otherCategory)
     {
@@ -51,7 +41,6 @@ public sealed partial class FolderCategoryRow : ObservableObject
     {
         if (OtherCategory is null) return;
         Note = isTicked ? Strings.Resources.InCategoryMovesHere(OtherCategory) : Strings.Resources.InCategory(OtherCategory);
-        HasNote = Visibility.Visible;
     }
 }
 

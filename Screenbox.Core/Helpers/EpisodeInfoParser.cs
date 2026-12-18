@@ -74,17 +74,12 @@ public static partial class EpisodeInfoParser
         Match sxxe = SeasonXEpisodeRegex().Match(withoutTags);
         Match sep = SeparatedEpisodeRegex().Match(withoutTags);
 
-        if (sxe.Success)
+        Match seasonMatch = sxe.Success ? sxe : sxxe;
+        if (seasonMatch.Success)
         {
-            season = int.Parse(sxe.Groups[1].Value);
-            episode = int.Parse(sxe.Groups[2].Value);
-            markerEnd = sxe.Index + sxe.Length;
-        }
-        else if (sxxe.Success)
-        {
-            season = int.Parse(sxxe.Groups[1].Value);
-            episode = int.Parse(sxxe.Groups[2].Value);
-            markerEnd = sxxe.Index + sxxe.Length;
+            season = int.Parse(seasonMatch.Groups[1].Value);
+            episode = int.Parse(seasonMatch.Groups[2].Value);
+            markerEnd = seasonMatch.Index + seasonMatch.Length;
         }
         else if (sep.Success)
         {

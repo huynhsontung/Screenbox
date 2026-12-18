@@ -884,7 +884,7 @@ public sealed partial class DatabaseService
 
     /// <summary>
     /// The single source of truth for the <c>folder_category_members</c> shape: which category each folder is in.
-    /// Its own table, because <see cref="SaveFolderMetadataAsync"/> rewrites whole <c>folder_metadata</c> rows.
+    /// Its own table, kept apart from the <c>folder_metadata</c> rows that <see cref="SetFolderPosterAsync"/> and the other folder writers own.
     /// </summary>
     private static readonly (string Name, string Definition)[] FolderCategoryMembersColumns =
     [

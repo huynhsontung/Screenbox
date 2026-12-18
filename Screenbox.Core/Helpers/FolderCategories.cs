@@ -43,13 +43,9 @@ public static class FolderCategories
     public static string CleanName(string name) => string.Join(" ", name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
-    /// Whether another category already has this name, ignoring capitals and spacing. The category being edited,
-    /// <paramref name="exceptId"/>, does not count, so it can change the capitals of its own name.
+    /// The other category that already has this name, ignoring capitals and spacing, or null. The category being
+    /// edited, <paramref name="exceptId"/>, does not count, so it can change the capitals of its own name.
     /// </summary>
-    public static bool IsNameInUse(string name, IEnumerable<FolderCategoryDto> categories, string? exceptId) =>
-        FindNameInUse(name, categories, exceptId) is not null;
-
-    /// <summary>The other category that already has this name, as <see cref="IsNameInUse"/> judges it, or null.</summary>
     public static FolderCategoryDto? FindNameInUse(string name, IEnumerable<FolderCategoryDto> categories, string? exceptId)
     {
         string cleaned = CleanName(name);

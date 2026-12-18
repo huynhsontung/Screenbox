@@ -46,43 +46,32 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         _interFolderDelay = interFolderDelay ?? DefaultInterFolderDelay;
     }
 
-    /// <inheritdoc/>
-    public async Task<MetadataMatch?> ScrapeFolderAsync(string folderPath, string folderName, CancellationToken ct)
-    {
-        (MetadataMatch? match, bool _) = await ScrapeFolderCoreAsync(folderPath, folderName, refresh: false, ct);
-        return match;
-    }
-
     /// <summary>
-    /// Does the actual work behind <see cref="ScrapeFolderAsync"/> and <see cref="ScrapeLibraryAsync"/>,
-    /// additionally reporting whether this call reached a provider over the network (as opposed to
-    /// short-circuiting from the scrape cache, the disabled gate, a specials folder, or an empty
-    /// query) - <see cref="ScrapeLibraryAsync"/> needs that bit to know whether the inter-folder
-    /// throttle applies. <paramref name="refresh"/> is what separates the two callers: a single-folder
-    /// scrape trusts the scrape cache, while the library scan the user starts explicitly ignores it
-    /// (see <see cref="ScrapeLibraryAsync"/>). This is also the single
-    /// place a fresh match's poster is downloaded and stored (via
-    /// <see cref="IArtworkService.SetScrapedPosterAsync"/>), so both <see cref="ScrapeFolderAsync"/>
-    /// and <see cref="ScrapeLibraryAsync"/> apply artwork the same way - a cached reconstruction
-    /// never carries a poster URL, so that branch never reaches this step, which is exactly why a
-    /// refresh must not take it.
+    /// Scrapes one folder for <see cref="ScrapeLibraryAsync"/> and reports whether it reached a provider over the
+    /// network (as opposed to stopping at the disabled gate, a specials folder, a pin or an empty query), which is
+    /// what decides whether the inter-folder throttle applies. It always searches again rather than trusting the
+    /// scrape cache, and it is the single place a fresh match's poster is downloaded and stored (via
+    /// <see cref="IArtworkService.SetScrapedPosterAsync"/>).
+    /// <para>
+    /// A specials folder (e.g. "Extras", "NCOP &amp; NCED") is not part of any series and is not scraped at all. A bare
+    /// season folder (e.g. "Season 1") is searched under its parent folder's name, but keeps its own name and may
+    /// receive the series poster, nothing more.
+    /// </para>
     /// <para>
     /// A scrape never writes the folder's title. <c>custom_title</c> is user data; the scraped
     /// synopsis and year are cache data and stay in <c>folder_scrape_cache</c>. The provider's title
-    /// is not persisted at all - that table has no title column (see
-    /// <see cref="BuildMatchFromCacheAsync"/>). The poster is the only thing a scrape ever applies
-    /// to a folder.
+    /// is not persisted at all, as that table has no title column. The poster is the only thing a
+    /// scrape ever applies to a folder.
     /// </para>
     /// </summary>
-    private async Task<(MetadataMatch? Match, bool HitNetwork)> ScrapeFolderCoreAsync(
-        string folderPath, string folderName, bool refresh, CancellationToken ct)
+    private async Task<bool> ScrapeFolderAsync(string folderPath, string folderName, CancellationToken ct)
     {
         // The whole feature is opt-in. Nothing below this line may run - not the cache read, and
         // certainly not a provider - until the user has turned the master toggle on. This is the
         // single gate every path through this method passes through first.
         if (!_librarySettings.MetadataEnabled)
         {
-            return (null, false);
+            return false;
         }
 
         // A specials folder (Extras, NCOP & NCED, ...) is not a series, so there is nothing to look
@@ -92,7 +81,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         // recorded either - not even a no-match - because nothing about the folder was checked.
         if (SeriesNameNormalizer.IsNonSeriesFolder(folderName))
         {
-            return (null, false);
+            return false;
         }
 
         string query = ResolveQuery(folderPath, folderName);
@@ -102,14 +91,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         // The user chose this folder's match in Find match: no scan, not even a refresh, may change it.
         if ((await _databaseService.LoadFolderMetadataAsync(folderPath))?.ProviderPin is { Length: > 0 })
         {
-            return (cached is null ? null : await BuildMatchFromCacheAsync(folderPath, query, cached), false);
-        }
-
-        if (cached is not null && !refresh)
-        {
-            // Already scraped (matched or not) - short-circuit without touching a provider, and
-            // therefore without costing a request the throttle needs to account for.
-            return (await BuildMatchFromCacheAsync(folderPath, query, cached), false);
+            return false;
         }
 
         if (string.IsNullOrEmpty(query))
@@ -117,7 +99,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
             // A bare season folder whose parent yielded nothing searchable either (e.g. a season
             // folder sitting directly under a library root).
             await SaveNoMatchAsync(folderPath);
-            return (null, false);
+            return false;
         }
 
         (MetadataMatch? accepted, string? providerName) = await FindBestMatchAsync(query, ct);
@@ -128,14 +110,13 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         {
             // A refresh that comes back empty-handed proves nothing about an earlier match: a
             // provider reports a network failure, a rate limit and "no such title" alike as an empty
-            // result. So it must not turn a cached match into a no-match. (Outside a refresh the
-            // cache was empty to begin with, and a no-match is recorded as ever.)
+            // result. So it must not turn a cached match into a no-match.
             if (cached is not { Provider.Length: > 0, ProviderId.Length: > 0 })
             {
                 await SaveNoMatchAsync(folderPath);
             }
 
-            return (null, true);
+            return true;
         }
 
         await _databaseService.SaveScrapeCacheAsync(new FolderScrapeCacheDto
@@ -169,7 +150,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
             await _artworkService.SetScrapedPosterAsync(folderPath, posterUrl, ct);
         }
 
-        return (accepted, true);
+        return true;
     }
 
     /// <inheritdoc/>
@@ -189,11 +170,11 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
 
             try
             {
-                // refresh: this is the scan the user starts from Settings, so it re-searches every
-                // eligible folder and downloads its poster again rather than trusting the cache - the
+                // This is the scan the user starts from Settings, so it re-searches every eligible
+                // folder and downloads its poster again rather than trusting the cache - the
                 // cache stores no poster URL, so without this nothing already scraped (at whatever
                 // resolution it was scraped at) could ever be upgraded.
-                (_, hitNetwork) = await ScrapeFolderCoreAsync(folder.Path, folderName, refresh: true, ct);
+                hitNetwork = await ScrapeFolderAsync(folder.Path, folderName, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -346,26 +327,6 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
 
     private static string TrimTrailingSeparators(string path) =>
         path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-    private async Task<MetadataMatch?> BuildMatchFromCacheAsync(string folderPath, string query, FolderScrapeCacheDto cache)
-    {
-        if (string.IsNullOrEmpty(cache.Provider) || string.IsNullOrEmpty(cache.ProviderId))
-        {
-            // A cached no-match: already checked, nothing to reconstruct.
-            return null;
-        }
-
-        // The cache does not store the provider's title - only the provider id and the other fields
-        // it returned - and a scrape no longer writes a title anywhere else. So a reconstructed
-        // match cannot carry the provider's canonical title. It carries the folder's own custom
-        // title when the user has set one (the best display name available), and the provider id
-        // otherwise. Callers must not treat Title as what the provider called the series.
-        FolderMetadataDto? metadata = await _databaseService.LoadFolderMetadataAsync(folderPath);
-        string title = !string.IsNullOrWhiteSpace(metadata?.CustomTitle) ? metadata!.CustomTitle! : cache.ProviderId;
-        double confidence = string.IsNullOrEmpty(query) ? 0 : MetadataMatchScorer.Score(query, title);
-
-        return new MetadataMatch(cache.ProviderId, title, cache.Synopsis, cache.Year, null, confidence);
-    }
 
     private Task SaveNoMatchAsync(string folderPath) =>
         _databaseService.SaveScrapeCacheAsync(new FolderScrapeCacheDto

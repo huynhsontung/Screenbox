@@ -25,10 +25,7 @@ public sealed class FolderStatsService : IFolderStatsService
     /// <inheritdoc/>
     public async Task<FolderStats> GetAsync(string folderPath)
     {
-        // Check the cache first so a hit never re-queries the database, and so Invalidate() is
-        // actually observable through this method rather than only through TryGetCached: without
-        // this check GetAsync would always recompute, and callers who don't happen to call
-        // TryGetCached themselves would get none of the benefit the cache exists to provide.
+        // A cache hit never re-queries the database.
         if (_cache.TryGetValue(folderPath, out FolderStats cached)) return cached;
 
         try
@@ -44,10 +41,6 @@ public sealed class FolderStatsService : IFolderStatsService
             return default;
         }
     }
-
-    /// <inheritdoc/>
-    public bool TryGetCached(string folderPath, out FolderStats stats) =>
-        _cache.TryGetValue(folderPath, out stats);
 
     /// <inheritdoc/>
     public void Invalidate() => _cache.Clear();

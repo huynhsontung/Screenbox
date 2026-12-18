@@ -17,7 +17,7 @@ public sealed class FolderStatsServiceTests
     }
 
     [Test]
-    public async Task GetAsync_ReturnsStatsAndPopulatesTheCache()
+    public async Task GetAsync_ReturnsStats()
     {
         using var fixture = new TestDirectoryFixture();
         (FolderStatsService service, DatabaseService db) = await CreateAsync(fixture.DirectoryPath);
@@ -27,63 +27,49 @@ public sealed class FolderStatsServiceTests
         FolderStats first = await service.GetAsync(@"D:\Anime\Show");
 
         await Assert.That(first.EpisodeCount).IsEqualTo(1);
-        await Assert.That(service.TryGetCached(@"D:\Anime\Show", out FolderStats cached)).IsTrue();
-        await Assert.That(cached.EpisodeCount).IsEqualTo(1);
     }
 
     [Test]
-    public async Task TryGetCached_ReturnsFalseBeforeAnyLoad()
-    {
-        using var fixture = new TestDirectoryFixture();
-        (FolderStatsService service, _) = await CreateAsync(fixture.DirectoryPath);
-
-        await Assert.That(service.TryGetCached(@"D:\Anime\Show", out _)).IsFalse();
-    }
-
-    /// <summary>
-    /// Asserting only on <c>GetAsync</c>'s return value here would not discriminate a broken
-    /// <c>Invalidate()</c>: <c>GetAsync</c> recomputes on every cache miss regardless of whether
-    /// the entry was ever cached in the first place, so the "after" value would come out correct
-    /// even with an empty <c>Invalidate()</c> body, purely because the folder was never cached to
-    /// begin with in a fresh scenario, or coincidentally because the recomputed value happens to
-    /// match. Observing the cache directly with <see cref="FolderStatsService.TryGetCached"/>
-    /// immediately after <c>Invalidate()</c> - with no intervening <c>GetAsync</c> - is what
-    /// actually proves the entry was dropped.
-    /// </summary>
-    [Test]
-    public async Task Invalidate_ClearsTheCacheSoTryGetCachedMissesAndGetAsyncRecomputes()
+    public async Task Invalidate_MakesGetAsyncRecomputeFromTheDatabase()
     {
         // Watching an episode changes the unwatched count; the cache must not go stale.
         using var fixture = new TestDirectoryFixture();
         (FolderStatsService service, DatabaseService db) = await CreateAsync(fixture.DirectoryPath);
         await db.SaveVideoCacheAsync([@"D:\Anime"],
             [new VideoCacheRecordDto { Path = @"D:\Anime\Show\ep1.mkv", Title = "ep1", Duration = TimeSpan.FromMinutes(20) }]);
-        await service.GetAsync(@"D:\Anime\Show");
-        await Assert.That(service.TryGetCached(@"D:\Anime\Show", out _)).IsTrue();
+        FolderStats before = await service.GetAsync(@"D:\Anime\Show");
+        await Assert.That(before.UnwatchedCount).IsEqualTo(1);
 
+        await db.SaveWatchStateAsync(new WatchStateDto { Location = @"D:\ANIME\SHOW\EP1.MKV", Completed = true });
         service.Invalidate();
 
-        // The core assertion: the entry is gone from the cache itself, not inferred from a
-        // subsequent recompute.
-        await Assert.That(service.TryGetCached(@"D:\Anime\Show", out _)).IsFalse();
-
-        // Follow-up: GetAsync recomputes from the database rather than continuing to serve the
-        // now-stale watch state that was cached before this watch state write.
-        await db.SaveWatchStateAsync(new WatchStateDto { Location = @"D:\ANIME\SHOW\EP1.MKV", Completed = true });
         FolderStats after = await service.GetAsync(@"D:\Anime\Show");
         await Assert.That(after.UnwatchedCount).IsEqualTo(0);
     }
 
     [Test]
-    public async Task GetAsync_IsCaseInsensitiveOnTheCacheKey()
+    public async Task Invalidate_DropsTheCachedEntry()
     {
-        using var fixture = new TestDirectoryFixture();
-        (FolderStatsService service, DatabaseService db) = await CreateAsync(fixture.DirectoryPath);
-        await db.SaveVideoCacheAsync([@"D:\Anime"],
-            [new VideoCacheRecordDto { Path = @"D:\Anime\Show\ep1.mkv", Title = "ep1", Duration = TimeSpan.Zero }]);
+        var db = new CountingDatabaseService();
+        var service = new FolderStatsService(db, NullLogger<FolderStatsService>.Instance);
+
+        await service.GetAsync(@"D:\Anime\Show");
+        service.Invalidate();
         await service.GetAsync(@"D:\Anime\Show");
 
-        await Assert.That(service.TryGetCached(@"d:\anime\show", out _)).IsTrue();
+        await Assert.That(db.QueryCount).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task GetAsync_IsCaseInsensitiveOnTheCacheKey()
+    {
+        var db = new CountingDatabaseService();
+        var service = new FolderStatsService(db, NullLogger<FolderStatsService>.Instance);
+
+        await service.GetAsync(@"D:\Anime\Show");
+        await service.GetAsync(@"d:\anime\show");
+
+        await Assert.That(db.QueryCount).IsEqualTo(1);
     }
 
     /// <summary>
@@ -141,7 +127,6 @@ public sealed class FolderStatsServiceTests
         public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id) => throw new NotSupportedException();
         public Task<List<PlaylistRecordDto>> ListPlaylistsAsync() => throw new NotSupportedException();
         public Task DeletePlaylistAsync(string id) => throw new NotSupportedException();
-        public Task SaveFolderMetadataAsync(FolderMetadataDto metadata) => throw new NotSupportedException();
         public Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path) => throw new NotSupportedException();
         public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => throw new NotSupportedException();
         public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => throw new NotSupportedException();
@@ -151,11 +136,8 @@ public sealed class FolderStatsServiceTests
         public Task DeleteFolderMetadataAsync(string path) => throw new NotSupportedException();
         public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => throw new NotSupportedException();
         public Task<FolderScrapeCacheDto?> LoadScrapeCacheAsync(string path) => throw new NotSupportedException();
-        public Task ClearScrapeCacheAsync() => throw new NotSupportedException();
         public Task SaveWatchStateAsync(WatchStateDto state) => throw new NotSupportedException();
-        public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw new NotSupportedException();
         public Task<List<WatchStateDto>> ListWatchStateAsync() => throw new NotSupportedException();
-        public Task DeleteWatchStateAsync(string location) => throw new NotSupportedException();
         public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw new NotSupportedException();
         public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotSupportedException();
         public Task DeleteRecentEntryAsync(string id) => throw new NotSupportedException();
@@ -185,7 +167,6 @@ public sealed class FolderStatsServiceTests
         public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id) => throw new NotSupportedException();
         public Task<List<PlaylistRecordDto>> ListPlaylistsAsync() => throw new NotSupportedException();
         public Task DeletePlaylistAsync(string id) => throw new NotSupportedException();
-        public Task SaveFolderMetadataAsync(FolderMetadataDto metadata) => throw new NotSupportedException();
         public Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path) => throw new NotSupportedException();
         public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => throw new NotSupportedException();
         public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => throw new NotSupportedException();
@@ -195,11 +176,8 @@ public sealed class FolderStatsServiceTests
         public Task DeleteFolderMetadataAsync(string path) => throw new NotSupportedException();
         public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => throw new NotSupportedException();
         public Task<FolderScrapeCacheDto?> LoadScrapeCacheAsync(string path) => throw new NotSupportedException();
-        public Task ClearScrapeCacheAsync() => throw new NotSupportedException();
         public Task SaveWatchStateAsync(WatchStateDto state) => throw new NotSupportedException();
-        public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw new NotSupportedException();
         public Task<List<WatchStateDto>> ListWatchStateAsync() => throw new NotSupportedException();
-        public Task DeleteWatchStateAsync(string location) => throw new NotSupportedException();
         public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw new NotSupportedException();
         public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotSupportedException();
         public Task DeleteRecentEntryAsync(string id) => throw new NotSupportedException();

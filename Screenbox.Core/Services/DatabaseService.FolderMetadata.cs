@@ -10,33 +10,6 @@ namespace Screenbox.Core.Services;
 public sealed partial class DatabaseService
 {
     /// <inheritdoc/>
-    /// <remarks>
-    /// Writes the whole row. Callers that only own some of the columns must use the targeted
-    /// writers below instead, so a poster update cannot silently blank a custom title written
-    /// between their read and their write.
-    /// </remarks>
-    public async Task SaveFolderMetadataAsync(FolderMetadataDto metadata)
-    {
-        await EnsureInitializedAsync();
-        using var connection = CreateConnection();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            INSERT OR REPLACE INTO folder_metadata
-                (path, custom_title, poster_file, poster_source, provider_pin, sort_order, poster_url)
-            VALUES
-                (@path, @title, @poster, @source, @pin, @order, @url);
-            """;
-        cmd.Parameters.AddWithValue("@path", metadata.Path);
-        cmd.Parameters.AddWithValue("@title", (object?)metadata.CustomTitle ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@poster", (object?)metadata.PosterFile ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@source", (int)metadata.PosterSource);
-        cmd.Parameters.AddWithValue("@pin", (object?)metadata.ProviderPin ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@order", (object?)metadata.SortOrder ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@url", (object?)metadata.PosterUrl ?? DBNull.Value);
-        cmd.ExecuteNonQuery();
-    }
-
-    /// <inheritdoc/>
     public async Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path)
     {
         await EnsureInitializedAsync();

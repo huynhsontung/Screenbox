@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Threading;
 using Screenbox.Core.Models;
+using static Screenbox.Core.Helpers.MatroskaIds;
 
 namespace Screenbox.Core.Helpers;
 
@@ -83,41 +84,6 @@ public static class MatroskaSubtitleReader
     /// </summary>
     private sealed class Parser
     {
-        private const uint EbmlHeaderId = 0x1A45DFA3;
-        private const uint SegmentId = 0x18538067;
-        private const uint SeekHeadId = 0x114D9B74;
-        private const uint InfoId = 0x1549A966;
-        private const uint TimestampScaleId = 0x2AD7B1;
-        private const uint TracksId = 0x1654AE6B;
-        private const uint TrackEntryId = 0xAE;
-        private const uint TrackNumberId = 0xD7;
-        private const uint TrackTypeId = 0x83;
-        private const uint CodecIdId = 0x86;
-        private const uint CodecPrivateId = 0x63A2;
-        private const uint LanguageId = 0x22B59C;
-        private const uint LanguageBcp47Id = 0x22B59D;
-        private const uint NameId = 0x536E;
-        private const uint FlagDefaultId = 0x88;
-        private const uint DefaultDurationId = 0x23E383;
-        private const uint ContentEncodingsId = 0x6D80;
-        private const uint ContentEncodingId = 0x6240;
-        private const uint ContentEncodingOrderId = 0x5031;
-        private const uint ContentEncodingScopeId = 0x5032;
-        private const uint ContentEncodingTypeId = 0x5033;
-        private const uint ContentCompressionId = 0x5034;
-        private const uint ContentCompAlgoId = 0x4254;
-        private const uint ContentCompSettingsId = 0x4255;
-        private const uint ClusterId = 0x1F43B675;
-        private const uint ClusterTimestampId = 0xE7;
-        private const uint SimpleBlockId = 0xA3;
-        private const uint BlockGroupId = 0xA0;
-        private const uint BlockId = 0xA1;
-        private const uint BlockDurationId = 0x9B;
-        private const uint CuesId = 0x1C53BB6B;
-        private const uint AttachmentsId = 0x1941A469;
-        private const uint ChaptersId = 0x1043A770;
-        private const uint TagsId = 0x1254C367;
-
         // Limits for a single element read into memory. A subtitle frame or header is a few KB;
         // anything larger than this is corrupt, and must not be allowed to allocate gigabytes.
         private const long MaxBinarySize = 16 * 1024 * 1024;
@@ -640,7 +606,7 @@ public static class MatroskaSubtitleReader
 
             int first = _stream.ReadByte();
             if (first <= 0) return false;
-            int idLength = LeadingZeros((byte)first) + 1;
+            int idLength = System.Numerics.BitOperations.LeadingZeroCount((uint)first) - 23;
             if (idLength > 4) return false;
             uint value = (uint)first;
             for (int i = 1; i < idLength; i++)
@@ -664,7 +630,7 @@ public static class MatroskaSubtitleReader
             isUnknown = false;
             int first = _stream.ReadByte();
             if (first <= 0) return false;
-            int length = LeadingZeros((byte)first) + 1;
+            int length = System.Numerics.BitOperations.LeadingZeroCount((uint)first) - 23;
             long result = first & (0xFF >> length);
             bool allOnes = result == 0xFF >> length;
             for (int i = 1; i < length; i++)
@@ -710,17 +676,6 @@ public static class MatroskaSubtitleReader
             return data;
         }
 
-        private static int LeadingZeros(byte value)
-        {
-            int count = 0;
-            for (int mask = 0x80; mask != 0 && (value & mask) == 0; mask >>= 1)
-            {
-                count++;
-            }
-
-            return count;
-        }
-
         private static long SaturatingMultiply(long units, long scale)
         {
             try
@@ -733,4 +688,43 @@ public static class MatroskaSubtitleReader
             }
         }
     }
+}
+
+/// <summary>Matroska (EBML) element IDs shared by the subtitle reader and the clip writer.</summary>
+internal static class MatroskaIds
+{
+    internal const uint EbmlHeaderId = 0x1A45DFA3;
+    internal const uint SegmentId = 0x18538067;
+    internal const uint SeekHeadId = 0x114D9B74;
+    internal const uint InfoId = 0x1549A966;
+    internal const uint TimestampScaleId = 0x2AD7B1;
+    internal const uint TracksId = 0x1654AE6B;
+    internal const uint TrackEntryId = 0xAE;
+    internal const uint TrackNumberId = 0xD7;
+    internal const uint TrackTypeId = 0x83;
+    internal const uint CodecIdId = 0x86;
+    internal const uint CodecPrivateId = 0x63A2;
+    internal const uint LanguageId = 0x22B59C;
+    internal const uint LanguageBcp47Id = 0x22B59D;
+    internal const uint NameId = 0x536E;
+    internal const uint FlagDefaultId = 0x88;
+    internal const uint DefaultDurationId = 0x23E383;
+    internal const uint ContentEncodingsId = 0x6D80;
+    internal const uint ContentEncodingId = 0x6240;
+    internal const uint ContentEncodingOrderId = 0x5031;
+    internal const uint ContentEncodingScopeId = 0x5032;
+    internal const uint ContentEncodingTypeId = 0x5033;
+    internal const uint ContentCompressionId = 0x5034;
+    internal const uint ContentCompAlgoId = 0x4254;
+    internal const uint ContentCompSettingsId = 0x4255;
+    internal const uint ClusterId = 0x1F43B675;
+    internal const uint ClusterTimestampId = 0xE7;
+    internal const uint SimpleBlockId = 0xA3;
+    internal const uint BlockGroupId = 0xA0;
+    internal const uint BlockId = 0xA1;
+    internal const uint BlockDurationId = 0x9B;
+    internal const uint CuesId = 0x1C53BB6B;
+    internal const uint AttachmentsId = 0x1941A469;
+    internal const uint ChaptersId = 0x1043A770;
+    internal const uint TagsId = 0x1254C367;
 }

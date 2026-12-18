@@ -45,16 +45,6 @@ public sealed partial class DatabaseService
         return reader.Read() ? ReadScrapeCacheRow(reader) : null;
     }
 
-    /// <inheritdoc/>
-    public async Task ClearScrapeCacheAsync()
-    {
-        await EnsureInitializedAsync();
-        using var connection = CreateConnection();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = "DELETE FROM folder_scrape_cache;";
-        cmd.ExecuteNonQuery();
-    }
-
     private static FolderScrapeCacheDto ReadScrapeCacheRow(SqliteDataReader reader) => new()
     {
         Path = reader.GetString(0),

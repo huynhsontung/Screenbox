@@ -28,7 +28,6 @@ public sealed class ThrowingDatabaseService : IDatabaseService
     public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id) => throw Fail();
     public Task<List<PlaylistRecordDto>> ListPlaylistsAsync() => throw Fail();
     public Task DeletePlaylistAsync(string id) => throw Fail();
-    public Task SaveFolderMetadataAsync(FolderMetadataDto metadata) => throw Fail();
     public Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path) => throw Fail();
     public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => throw Fail();
     public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => throw Fail();
@@ -38,11 +37,8 @@ public sealed class ThrowingDatabaseService : IDatabaseService
     public Task DeleteFolderMetadataAsync(string path) => throw Fail();
     public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => throw Fail();
     public Task<FolderScrapeCacheDto?> LoadScrapeCacheAsync(string path) => throw Fail();
-    public Task ClearScrapeCacheAsync() => throw Fail();
     public Task SaveWatchStateAsync(WatchStateDto state) => throw Fail();
-    public Task<WatchStateDto?> LoadWatchStateAsync(string location) => throw Fail();
     public Task<List<WatchStateDto>> ListWatchStateAsync() => throw Fail();
-    public Task DeleteWatchStateAsync(string location) => throw Fail();
     public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw Fail();
     public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw Fail();
     public Task DeleteRecentEntryAsync(string id) => throw Fail();
