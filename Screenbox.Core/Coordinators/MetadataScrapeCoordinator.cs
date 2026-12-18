@@ -29,6 +29,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
     private readonly IArtworkService _artworkService;
     private readonly ILogger<MetadataScrapeCoordinator> _logger;
     private readonly TimeSpan _interFolderDelay;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
 
     public MetadataScrapeCoordinator(
         IMetadataProviderFactory providerFactory,
@@ -36,7 +37,8 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         IDatabaseService databaseService,
         IArtworkService artworkService,
         ILogger<MetadataScrapeCoordinator> logger,
-        TimeSpan? interFolderDelay = null)
+        TimeSpan? interFolderDelay = null,
+        Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         _providerFactory = providerFactory;
         _librarySettings = librarySettings;
@@ -44,6 +46,8 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
         _artworkService = artworkService;
         _logger = logger;
         _interFolderDelay = interFolderDelay ?? DefaultInterFolderDelay;
+        // Tests pass their own so they can observe and control the throttle without a wall clock.
+        _delay = delay ?? Task.Delay;
     }
 
     /// <summary>
@@ -195,7 +199,7 @@ public sealed class MetadataScrapeCoordinator : IMetadataScrapeCoordinator
                 // was turned away (a specials folder, an empty query) must not wait. The token is
                 // honoured here so a cancelled scan stops promptly instead of sitting out the rest
                 // of the delay.
-                await Task.Delay(_interFolderDelay, ct);
+                await _delay(_interFolderDelay, ct);
             }
         }
     }

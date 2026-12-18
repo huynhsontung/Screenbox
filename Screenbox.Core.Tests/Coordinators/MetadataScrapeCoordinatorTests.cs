@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -543,11 +542,9 @@ public sealed class MetadataScrapeCoordinatorTests
     }
 
     // ------------------------------------------------------------------
-    // Inter-folder throttle. A deliberately large delay (tens of seconds) is injected below - the
-    // same way AniListMetadataProvider's tests inject requestTimeout - specifically so these tests
-    // can prove the delay is skipped or cut short WITHOUT the suite ever sleeping for it: a test
-    // that mistakenly waited the delay out would be caught by the elapsed-time assertion, not by
-    // actually taking that long to run.
+    // Inter-folder throttle. These tests inject a fake delay in place of Task.Delay, so they see
+    // exactly when the scan waits and for how long, and control when that wait ends. Nothing here
+    // depends on the wall clock, so a busy machine cannot make them fail.
     // ------------------------------------------------------------------
 
     [Test]
@@ -564,19 +561,17 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Frieren", null, null, null)]);
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
-        // 30s: if the coordinator mistakenly throttled between these folders, this test would take
-        // over 30s to complete instead of the well-under-5s asserted below.
+        int delayCount = 0;
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), settings, db, new FakeArtworkService(),
-            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30));
+            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30),
+            (_, _) => { delayCount++; return Task.CompletedTask; });
 
-        Stopwatch stopwatch = Stopwatch.StartNew();
         await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
-        stopwatch.Stop();
 
         await Assert.That(provider.CallCount).IsEqualTo(0)
             .Because("Both folders are turned away before a search - no provider call, so no throttle applies.");
-        await Assert.That(stopwatch.Elapsed).IsLessThan(TimeSpan.FromSeconds(5));
+        await Assert.That(delayCount).IsEqualTo(0);
     }
 
     [Test]
@@ -592,24 +587,28 @@ public sealed class MetadataScrapeCoordinatorTests
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Match", null, null, null)]);
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
-        // 30s: long enough that the test would be obviously, badly wrong if cancellation failed to
-        // cut the delay short - without this test itself ever waiting anywhere near that long.
+        // The fake delay never finishes on its own, so the scan can only end if the token reaches it.
+        var delayStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), settings, db, new FakeArtworkService(),
-            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30));
+            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30),
+            (_, ct) => { delayStarted.TrySetResult(); return Task.Delay(Timeout.Infinite, ct); });
 
         using var cts = new CancellationTokenSource();
-        cts.CancelAfter(TimeSpan.FromMilliseconds(200));
-
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        await Assert.That(async () => await coordinator.ScrapeLibraryAsync(null, cts.Token))
-            .Throws<OperationCanceledException>();
-        stopwatch.Stop();
+        Task scan = coordinator.ScrapeLibraryAsync(null, cts.Token);
+        // WhenAny so a scan that ends without ever reaching the throttle fails here instead of hanging.
+        await Task.WhenAny(delayStarted.Task, scan);
+        await Assert.That(delayStarted.Task.IsCompleted).IsTrue();
 
         await Assert.That(provider.CallCount).IsEqualTo(1)
             .Because("The first folder's provider call must complete before the throttle delay before the second folder begins.");
-        await Assert.That(stopwatch.Elapsed).IsLessThan(TimeSpan.FromSeconds(10))
-            .Because("The delay honours the CancellationToken, so cancellation cuts it short instead of sitting out the full 30s.");
+
+        cts.Cancel();
+        // The timeout only stops a broken build from hanging the suite; a passing run never gets near it.
+        await Assert.That(async () => await scan.WaitAsync(TimeSpan.FromSeconds(30)))
+            .Throws<OperationCanceledException>()
+            .Because("The delay honours the CancellationToken, so cancellation cuts it short instead of sitting it out.");
+        await Assert.That(provider.CallCount).IsEqualTo(1);
     }
 
     // ------------------------------------------------------------------
@@ -713,8 +712,7 @@ public sealed class MetadataScrapeCoordinatorTests
     public async Task ScrapeLibraryAsync_CachedFolders_StillThrottleBetweenSearches()
     {
         // Refreshed folders reach a provider, so the throttle between folders applies to them: the
-        // first folder is searched, then the scan waits out the delay (cut short here by cancelling)
-        // before it starts the second.
+        // first folder is searched, then the scan waits out the delay before it starts the second.
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         foreach (string path in new[] { @"D:\Anime\Dan Da Dan", @"D:\Anime\Frieren" })
@@ -724,20 +722,17 @@ public sealed class MetadataScrapeCoordinatorTests
         }
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Match", null, null, null)]);
+        var delays = new List<(TimeSpan Duration, int CallsSoFar)>();
         var coordinator = new MetadataScrapeCoordinator(
             new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db,
-            new FakeArtworkService(), NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30));
-        using var cts = new CancellationTokenSource();
-        cts.CancelAfter(TimeSpan.FromMilliseconds(200));
+            new FakeArtworkService(), NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.FromSeconds(30),
+            (duration, _) => { delays.Add((duration, provider.CallCount)); return Task.CompletedTask; });
 
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        await Assert.That(async () => await coordinator.ScrapeLibraryAsync(null, cts.Token))
-            .Throws<OperationCanceledException>();
-        stopwatch.Stop();
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
-        await Assert.That(provider.CallCount).IsEqualTo(1)
-            .Because("The second folder is not searched until the throttle delay after the first has passed.");
-        await Assert.That(stopwatch.Elapsed).IsLessThan(TimeSpan.FromSeconds(10));
+        await Assert.That(provider.CallCount).IsEqualTo(2);
+        await Assert.That(delays).IsEquivalentTo(new[] { (TimeSpan.FromSeconds(30), 1) })
+            .Because("One full throttle delay sits between the two searches, and none follows the last folder.");
     }
 
     [Test]
