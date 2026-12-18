@@ -21,10 +21,13 @@ public sealed partial class MetadataProviderFactory : IMetadataProviderFactory
 
     private readonly LibrarySettingsContext _librarySettings;
     private readonly ILoggerFactory _loggerFactory;
-    private readonly object _lock = new();
 
-    private HttpClient? _client;
-    private bool _disposed;
+    private readonly Lazy<HttpClient> _client = new(() =>
+    {
+        HttpClient client = new() { Timeout = ClientTimeout };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        return client;
+    });
 
     public MetadataProviderFactory(LibrarySettingsContext librarySettings, ILoggerFactory loggerFactory)
     {
@@ -45,7 +48,7 @@ public sealed partial class MetadataProviderFactory : IMetadataProviderFactory
             return Array.Empty<IMetadataProvider>();
         }
 
-        HttpClient client = GetOrCreateClient();
+        HttpClient client = _client.Value;
         List<IMetadataProvider> providers = new(3);
 
         if (useAniList)
@@ -67,35 +70,9 @@ public sealed partial class MetadataProviderFactory : IMetadataProviderFactory
         return providers;
     }
 
-    private HttpClient GetOrCreateClient()
-    {
-        if (_client is { } existing)
-        {
-            return existing;
-        }
-
-        lock (_lock)
-        {
-            if (_client is null)
-            {
-                HttpClient client = new() { Timeout = ClientTimeout };
-                client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-                _client = client;
-            }
-
-            return _client;
-        }
-    }
-
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _client?.Dispose();
+        if (_client.IsValueCreated) _client.Value.Dispose();
     }
 }

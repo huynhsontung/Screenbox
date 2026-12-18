@@ -31,35 +31,6 @@ public sealed class FolderMetadataTests
     }
 
     [Test]
-    public async Task SaveFolderMetadataAsync_RoundTripsAllFields()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-
-        var record = new FolderMetadataDto
-        {
-            Path = @"D:\Media\Anime\Dan Da Dan",
-            CustomTitle = "Dandadan",
-            PosterFile = "a1b2c3.jpg",
-            PosterSource = PosterSource.Manual,
-            ProviderPin = "anilist:171018",
-            SortOrder = 3,
-            PosterUrl = "https://img.example/poster.jpg"
-        };
-
-        await db.SaveFolderMetadataAsync(record);
-        FolderMetadataDto? loaded = await db.LoadFolderMetadataAsync(record.Path);
-
-        await Assert.That(loaded).IsNotNull();
-        await Assert.That(loaded!.CustomTitle).IsEqualTo("Dandadan");
-        await Assert.That(loaded.PosterFile).IsEqualTo("a1b2c3.jpg");
-        await Assert.That(loaded.PosterSource).IsEqualTo(PosterSource.Manual);
-        await Assert.That(loaded.ProviderPin).IsEqualTo("anilist:171018");
-        await Assert.That(loaded.SortOrder).IsEqualTo(3);
-        await Assert.That(loaded.PosterUrl).IsEqualTo("https://img.example/poster.jpg");
-    }
-
-    [Test]
     public async Task LoadFolderMetadataAsync_ReturnsNullForUnknownPath()
     {
         using var fixture = new TestDirectoryFixture();
@@ -75,12 +46,7 @@ public sealed class FolderMetadataTests
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
-        {
-            Path = @"D:\Media\Anime\Gachiakuta",
-            CustomTitle = "Gachiakuta",
-            PosterSource = PosterSource.Manual
-        });
+        await db.SetFolderCustomTitleAsync(@"D:\Media\Anime\Gachiakuta", "Gachiakuta");
 
         // A second service over the same folder simulates an app restart.
         DatabaseService db2 = await CreateServiceAsync(fixture.DirectoryPath);
@@ -98,15 +64,9 @@ public sealed class FolderMetadataTests
         // reconstructed from anything else, so losing them is permanent data loss.
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
-        {
-            Path = @"D:\Media\Anime\Frieren",
-            CustomTitle = "Frieren: Beyond Journey's End",
-            PosterFile = "m_beefcafe_1a2b.jpg",
-            PosterSource = PosterSource.Manual,
-            ProviderPin = "anilist:154587",
-            SortOrder = 7
-        });
+        await db.SetFolderCustomTitleAsync(@"D:\Media\Anime\Frieren", "Frieren: Beyond Journey's End");
+        await db.SetFolderPosterAsync(@"D:\Media\Anime\Frieren", "m_beefcafe_1a2b.jpg", PosterSource.Manual);
+        await db.SetFolderProviderPinAsync(@"D:\Media\Anime\Frieren", "anilist:154587");
 
         // Roll the stored table back to an older shape that predates provider_pin and sort_order,
         // keeping the row. Re-initialising must then add those columns around the existing data.
@@ -136,17 +96,13 @@ public sealed class FolderMetadataTests
         // nothing about) still has to preserve the rows by copying them into the new shape.
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
-        {
-            Path = @"D:\Media\Anime\Gachiakuta",
-            CustomTitle = "Gachiakuta",
-            PosterFile = "m_0badf00d_2c3d.png",
-            PosterSource = PosterSource.Manual,
-            SortOrder = 2
-        });
+        await db.SetFolderCustomTitleAsync(@"D:\Media\Anime\Gachiakuta", "Gachiakuta");
+        await db.SetFolderPosterAsync(@"D:\Media\Anime\Gachiakuta", "m_0badf00d_2c3d.png", PosterSource.Manual);
 
         using (SqliteConnection connection = OpenRaw(fixture.DirectoryPath))
         {
+            // Nothing in the app writes sort_order yet, so it is seeded directly.
+            Execute(connection, @"UPDATE folder_metadata SET sort_order = 2 WHERE path = 'D:\Media\Anime\Gachiakuta';");
             Execute(connection, "ALTER TABLE folder_metadata ADD COLUMN retired_column TEXT;");
         }
 
@@ -227,14 +183,8 @@ public sealed class FolderMetadataTests
         // A database from before poster_url existed: the column is added in place, around the user's own titles.
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
-        {
-            Path = @"D:\Media\Anime\Lantern Hours",
-            CustomTitle = "The Lantern Hours",
-            PosterFile = "m_7777_aa.jpg",
-            PosterSource = PosterSource.Manual,
-            PosterUrl = "https://img.example/lantern.jpg"
-        });
+        await db.SetFolderCustomTitleAsync(@"D:\Media\Anime\Lantern Hours", "The Lantern Hours");
+        await db.SetFolderPosterAsync(@"D:\Media\Anime\Lantern Hours", "m_7777_aa.jpg", PosterSource.Manual, "https://img.example/lantern.jpg");
         using (SqliteConnection connection = OpenRaw(fixture.DirectoryPath))
         {
             Execute(connection, "ALTER TABLE folder_metadata DROP COLUMN poster_url;");
@@ -303,15 +253,14 @@ public sealed class FolderMetadataTests
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
         const string path = @"D:\Media\Anime\Frieren";
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto
+        await db.SetFolderCustomTitleAsync(path, "Frieren: Beyond Journey's End");
+        await db.SetFolderPosterAsync(path, "m_bbbb_02.png", PosterSource.Manual);
+        await db.SetFolderProviderPinAsync(path, "anilist:154587");
+        using (SqliteConnection connection = OpenRaw(fixture.DirectoryPath))
         {
-            Path = path,
-            CustomTitle = "Frieren: Beyond Journey's End",
-            PosterFile = "m_bbbb_02.png",
-            PosterSource = PosterSource.Manual,
-            ProviderPin = "anilist:154587",
-            SortOrder = 7
-        });
+            // Nothing in the app writes sort_order yet, so it is seeded directly.
+            Execute(connection, @"UPDATE folder_metadata SET sort_order = 7 WHERE path = 'D:\Media\Anime\Frieren';");
+        }
 
         await db.ClearManualFolderPosterAsync(path);
 
@@ -418,7 +367,7 @@ public sealed class FolderMetadataTests
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateServiceAsync(fixture.DirectoryPath);
         const string path = @"D:\Media\Anime\Suzume";
-        await db.SaveFolderMetadataAsync(new FolderMetadataDto { Path = path, CustomTitle = "Suzume" });
+        await db.SetFolderCustomTitleAsync(path, "Suzume");
 
         await db.DeleteFolderMetadataAsync(path);
 

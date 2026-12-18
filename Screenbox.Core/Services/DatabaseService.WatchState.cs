@@ -34,22 +34,6 @@ public sealed partial class DatabaseService
     }
 
     /// <inheritdoc/>
-    public async Task<WatchStateDto?> LoadWatchStateAsync(string location)
-    {
-        await EnsureInitializedAsync();
-        using var connection = CreateConnection();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT location, completed, last_played, duration_ticks, last_position_ticks, original_location
-            FROM watch_state WHERE location = @loc;
-            """;
-        cmd.Parameters.AddWithValue("@loc", location);
-
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        return reader.Read() ? ReadRow(reader) : null;
-    }
-
-    /// <inheritdoc/>
     public async Task<List<WatchStateDto>> ListWatchStateAsync()
     {
         await EnsureInitializedAsync();
@@ -61,17 +45,6 @@ public sealed partial class DatabaseService
         using SqliteDataReader reader = cmd.ExecuteReader();
         while (reader.Read()) result.Add(ReadRow(reader));
         return result;
-    }
-
-    /// <inheritdoc/>
-    public async Task DeleteWatchStateAsync(string location)
-    {
-        await EnsureInitializedAsync();
-        using var connection = CreateConnection();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = "DELETE FROM watch_state WHERE location = @loc;";
-        cmd.Parameters.AddWithValue("@loc", location);
-        cmd.ExecuteNonQuery();
     }
 
     private static WatchStateDto ReadRow(SqliteDataReader reader) => new()

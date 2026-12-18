@@ -129,7 +129,7 @@ public sealed class WatchStateServiceTests
         await Assert.That(service.IsWatched(loc)).IsTrue();
         await Assert.That(service.GetContinueWatching(25)).IsEmpty();
 
-        WatchStateDto? row = await db.LoadWatchStateAsync(loc.ToUpperInvariant());
+        WatchStateDto? row = (await db.ListWatchStateAsync()).SingleOrDefault(s => s.Location == loc.ToUpperInvariant());
         await Assert.That(row).IsNotNull();
         await Assert.That(row!.LastPosition).IsEqualTo(TimeSpan.FromMinutes(5));
         await Assert.That(row.Duration).IsEqualTo(TimeSpan.FromMinutes(20));

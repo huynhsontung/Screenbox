@@ -30,11 +30,4 @@ public sealed class FakeFolderStatsService : IFolderStatsService
 
     /// <inheritdoc/>
     public Task<FolderStats> GetAsync(string folderPath) => Task.FromResult(default(FolderStats));
-
-    /// <inheritdoc/>
-    public bool TryGetCached(string folderPath, out FolderStats stats)
-    {
-        stats = default;
-        return false;
-    }
 }

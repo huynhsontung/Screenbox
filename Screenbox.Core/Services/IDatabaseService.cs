@@ -51,14 +51,6 @@ public interface IDatabaseService
     /// <summary>Deletes a playlist and cascades to its items.</summary>
     Task DeletePlaylistAsync(string id);
 
-    /// <summary>
-    /// Saves durable, user-authored metadata for a single folder, replacing the whole row.
-    /// Prefer <see cref="SetFolderPosterAsync"/> or <see cref="SetFolderCustomTitleAsync"/> when
-    /// only some columns are owned by the caller: a full-row write built from a stale read
-    /// silently discards whatever another writer changed in the meantime.
-    /// </summary>
-    Task SaveFolderMetadataAsync(FolderMetadataDto metadata);
-
     /// <summary>Loads folder metadata, or null when the folder has none.</summary>
     Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path);
 
@@ -109,7 +101,7 @@ public interface IDatabaseService
 
     /// <summary>
     /// Saves disposable, refetchable online-metadata cache for a single folder, replacing the whole
-    /// row. Unlike <see cref="SaveFolderMetadataAsync"/>, nothing here is user-authored, so the
+    /// row. Unlike the folder rows <see cref="SetFolderPosterAsync"/> writes, nothing here is user-authored, so the
     /// backing table is dropped and recreated on schema drift rather than migrated in place.
     /// </summary>
     Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache);
@@ -117,23 +109,11 @@ public interface IDatabaseService
     /// <summary>Loads a folder's scrape cache entry, or null when the folder has none.</summary>
     Task<FolderScrapeCacheDto?> LoadScrapeCacheAsync(string path);
 
-    /// <summary>
-    /// Empties the entire scrape cache table. This never touches <c>folder_metadata</c>, which holds
-    /// the durable, user-authored data (custom titles, manual posters) that a scrape must not clobber.
-    /// </summary>
-    Task ClearScrapeCacheAsync();
-
     /// <summary>Saves durable watched state for a media location.</summary>
     Task SaveWatchStateAsync(WatchStateDto state);
 
-    /// <summary>Loads watched state, or null when the location has none.</summary>
-    Task<WatchStateDto?> LoadWatchStateAsync(string location);
-
     /// <summary>Lists all watched state rows.</summary>
     Task<List<WatchStateDto>> ListWatchStateAsync();
-
-    /// <summary>Removes watched state for a location.</summary>
-    Task DeleteWatchStateAsync(string location);
 
     /// <summary>Returns aggregate media statistics for a library folder.</summary>
     Task<FolderStats> GetFolderStatsAsync(string folderPath);

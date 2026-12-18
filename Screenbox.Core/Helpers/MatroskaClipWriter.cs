@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using static Screenbox.Core.Helpers.MatroskaIds;
 
 namespace Screenbox.Core.Helpers;
 
@@ -46,38 +47,18 @@ public enum ClipOutcome
 /// </remarks>
 public static partial class MatroskaClipWriter
 {
-    private const uint EbmlHeaderId = 0x1A45DFA3;
     private const uint DocTypeId = 0x4282;
-    private const uint SegmentId = 0x18538067;
-    private const uint SeekHeadId = 0x114D9B74;
     private const uint SeekId = 0x4DBB;
     private const uint SeekIdId = 0x53AB;
     private const uint SeekPositionId = 0x53AC;
-    private const uint InfoId = 0x1549A966;
-    private const uint TimestampScaleId = 0x2AD7B1;
     private const uint DurationId = 0x4489;
     private const uint TitleId = 0x7BA9;
     private const uint MuxingAppId = 0x4D80;
     private const uint WritingAppId = 0x5741;
-    private const uint TracksId = 0x1654AE6B;
-    private const uint TrackEntryId = 0xAE;
-    private const uint TrackNumberId = 0xD7;
-    private const uint TrackTypeId = 0x83;
-    private const uint CodecIdId = 0x86;
-    private const uint FlagDefaultId = 0x88;
-    private const uint DefaultDurationId = 0x23E383;
-    private const uint AttachmentsId = 0x1941A469;
     private const uint AttachedFileId = 0x61A7;
     private const uint FileNameId = 0x466E;
     private const uint FileMimeTypeId = 0x4660;
-    private const uint ClusterId = 0x1F43B675;
-    private const uint ClusterTimestampId = 0xE7;
-    private const uint SimpleBlockId = 0xA3;
-    private const uint BlockGroupId = 0xA0;
-    private const uint BlockId = 0xA1;
     private const uint ReferenceBlockId = 0xFB;
-    private const uint BlockDurationId = 0x9B;
-    private const uint CuesId = 0x1C53BB6B;
     private const uint CuePointId = 0xBB;
     private const uint CueTimeId = 0xB3;
     private const uint CueTrackPositionsId = 0xB7;
@@ -765,14 +746,6 @@ public static partial class MatroskaClipWriter
             stream.Position = end;
         }
 
-        public void PatchDouble(long at, double value)
-        {
-            long end = Position;
-            Span<byte> bytes = stackalloc byte[8];
-            BinaryPrimitives.WriteDoubleBigEndian(bytes, value);
-            stream.Position = at;
-            Raw(bytes);
-            stream.Position = end;
-        }
+        public void PatchDouble(long at, double value) => Patch(at, BitConverter.DoubleToInt64Bits(value));
     }
 }

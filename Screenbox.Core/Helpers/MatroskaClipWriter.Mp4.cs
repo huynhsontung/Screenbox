@@ -6,14 +6,12 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using static Screenbox.Core.Helpers.MatroskaIds;
 
 namespace Screenbox.Core.Helpers;
 
 public static partial class MatroskaClipWriter
 {
-    private const uint CodecPrivateId = 0x63A2;
-    private const uint LanguageId = 0x22B59C;
-    private const uint ContentEncodingsId = 0x6D80;
     private const uint VideoId = 0xE0;
     private const uint PixelWidthId = 0xB0;
     private const uint PixelHeightId = 0xBA;

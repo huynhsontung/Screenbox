@@ -364,7 +364,7 @@
                                 XYFocusKeyboardNavigation="Enabled">
                                 <RadioButton
                                     AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeEmber}"
-                                    Checked="EmberThemeButton_Checked"
+                                    Checked="ThemeButton_Checked"
                                     Content="{x:Bind strings:Resources.ColourThemeEmber}"
                                     GroupName="ColourTheme"
                                     IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 0), Mode=OneWay}"
@@ -375,7 +375,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeMatinee}"
-                                    Checked="MatineeThemeButton_Checked"
+                                    Checked="ThemeButton_Checked"
                                     Content="{x:Bind strings:Resources.ColourThemeMatinee}"
                                     GroupName="ColourTheme"
                                     IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 1), Mode=OneWay}"
@@ -386,7 +386,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeSilverScreen}"
-                                    Checked="SilverScreenThemeButton_Checked"
+                                    Checked="ThemeButton_Checked"
                                     Content="{x:Bind strings:Resources.ColourThemeSilverScreen}"
                                     GroupName="ColourTheme"
                                     IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 2), Mode=OneWay}"
@@ -397,7 +397,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeTidepool}"
-                                    Checked="TidepoolThemeButton_Checked"
+                                    Checked="ThemeButton_Checked"
                                     Content="{x:Bind strings:Resources.ColourThemeTidepool}"
                                     GroupName="ColourTheme"
                                     IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 3), Mode=OneWay}"
@@ -408,7 +408,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeMosslight}"
-                                    Checked="MosslightThemeButton_Checked"
+                                    Checked="ThemeButton_Checked"
                                     Content="{x:Bind strings:Resources.ColourThemeMosslight}"
                                     GroupName="ColourTheme"
                                     IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 4), Mode=OneWay}"
@@ -419,7 +419,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     AutomationProperties.Name="{x:Bind strings:Resources.ColourThemeAfterglow}"
-                                    Checked="AfterglowThemeButton_Checked"
+                                    Checked="ThemeButton_Checked"
                                     Content="{x:Bind strings:Resources.ColourThemeAfterglow}"
                                     GroupName="ColourTheme"
                                     IsChecked="{x:Bind IsOption(ViewModel.ColourTheme, 5), Mode=OneWay}"

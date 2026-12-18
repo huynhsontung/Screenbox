@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Core;
@@ -9,7 +8,6 @@ using Screenbox.Helpers;
 using Windows.UI.Text;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Navigation;
 using NavigationView = Microsoft.UI.Xaml.Controls.NavigationView;
@@ -38,13 +36,15 @@ public sealed partial class VideosPage : Page, IContentFrame
     private static readonly FontWeight SelectedTabWeight = new() { Weight = 800 };
 
     private readonly Dictionary<string, Type> _pages;
-    private FolderViewPageViewModel? _observedFolders;
+    private readonly LibraryFolderHeader _header;
 
     public VideosPage()
     {
         this.InitializeComponent();
         DataContext = Ioc.Default.GetRequiredService<VideosPageViewModel>();
         Common = Ioc.Default.GetRequiredService<CommonViewModel>();
+        _header = new LibraryFolderHeader(ContentFrame, FolderCountText, FolderCountShortText, FolderCountHost,
+            HeaderNewCategoryButton, () => ViewModel.HasVideos);
 
         _pages = new Dictionary<string, Type>
         {
@@ -60,7 +60,7 @@ public sealed partial class VideosPage : Page, IContentFrame
         {
             ContentFrame.SetNavigationState(navigationState);
             UpdateSelectedNavItem(ContentSourcePageType);
-            ObserveFolderCount();
+            _header.Observe();
         }
         else
         {
@@ -79,7 +79,7 @@ public sealed partial class VideosPage : Page, IContentFrame
             page.ViewModel.OnNavigatedFrom();
         }
 
-        StopObservingFolderCount();
+        _header.Stop();
     }
 
     public void GoBack()
@@ -134,81 +134,12 @@ public sealed partial class VideosPage : Page, IContentFrame
             UpdateSelectedNavItem(e.SourcePageType);
         }
 
-        ObserveFolderCount();
-    }
-
-    /// <summary>
-    /// Follows the folder page in the frame, which is what knows how many folders the library has. The other tab has
-    /// no folders to count, so the figure goes away with it.
-    /// </summary>
-    private void ObserveFolderCount()
-    {
-        FolderViewPageViewModel? folders = (ContentFrame.Content as FolderViewPage)?.ViewModel;
-        if (!ReferenceEquals(folders, _observedFolders))
-        {
-            StopObservingFolderCount();
-            _observedFolders = folders;
-            if (folders is not null)
-            {
-                folders.PropertyChanged += ObservedFolders_OnPropertyChanged;
-            }
-        }
-
-        UpdateFolderCount();
-        UpdateNewCategoryButton();
-    }
-
-    private void StopObservingFolderCount()
-    {
-        if (_observedFolders is not null)
-        {
-            _observedFolders.PropertyChanged -= ObservedFolders_OnPropertyChanged;
-            _observedFolders = null;
-        }
-    }
-
-    private void ObservedFolders_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(FolderViewPageViewModel.FolderCount))
-        {
-            UpdateFolderCount();
-        }
-        else if (e.PropertyName == nameof(FolderViewPageViewModel.IsCategoryRoot))
-        {
-            UpdateNewCategoryButton();
-        }
-    }
-
-    /// <summary>Categories only sort the library's own folders, so the button shows only on that list.</summary>
-    private void UpdateNewCategoryButton()
-    {
-        HeaderNewCategoryButton.Visibility = _observedFolders?.IsCategoryRoot == true && ViewModel.HasVideos
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        _header.Observe();
     }
 
     private async void HeaderNewCategoryButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (ContentFrame.Content is FolderViewPage page)
-        {
-            await page.ShowNewCategoryDialogAsync();
-        }
-    }
-
-    private void UpdateFolderCount()
-    {
-        if (_observedFolders?.FolderCount is { } count and > 0)
-        {
-            string label = Strings.Resources.FoldersCount(count);
-            FolderCountText.Text = label;
-            FolderCountShortText.Text = ItemLabelHelper.FormatCount(count);
-            AutomationProperties.SetName(FolderCountShortText, label);
-            FolderCountHost.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            FolderCountHost.Visibility = Visibility.Collapsed;
-        }
+        await _header.ShowNewCategoryDialogAsync();
     }
 
     private void UpdateSelectedNavItem(Type sourcePageType)

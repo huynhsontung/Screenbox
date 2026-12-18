@@ -40,7 +40,6 @@ public class PlaylistServiceTests
         public Task<List<MediaPlaybackProgress>> LoadPlaybackProgressAsync() => throw new NotImplementedException();
         public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100) => throw new NotImplementedException();
         public Task UpsertRecentEntryAsync(RecentEntryDto entry, string? replaceEntryId = null, int maxEntries = 100) => throw new NotImplementedException();
-        public Task SaveFolderMetadataAsync(FolderMetadataDto metadata) => Task.CompletedTask;
         public Task<FolderMetadataDto?> LoadFolderMetadataAsync(string path) => Task.FromResult<FolderMetadataDto?>(null);
         public Task<List<FolderMetadataDto>> ListFolderMetadataAsync() => Task.FromResult(new List<FolderMetadataDto>());
         public Task<string?> SetFolderPosterAsync(string path, string posterFile, PosterSource source, string? posterUrl = null) => Task.FromResult<string?>(null);
@@ -50,11 +49,8 @@ public class PlaylistServiceTests
         public Task DeleteFolderMetadataAsync(string path) => Task.CompletedTask;
         public Task SaveScrapeCacheAsync(FolderScrapeCacheDto cache) => Task.CompletedTask;
         public Task<FolderScrapeCacheDto?> LoadScrapeCacheAsync(string path) => Task.FromResult<FolderScrapeCacheDto?>(null);
-        public Task ClearScrapeCacheAsync() => Task.CompletedTask;
         public Task SaveWatchStateAsync(WatchStateDto state) => Task.CompletedTask;
-        public Task<WatchStateDto?> LoadWatchStateAsync(string location) => Task.FromResult<WatchStateDto?>(null);
         public Task<List<WatchStateDto>> ListWatchStateAsync() => Task.FromResult(new List<WatchStateDto>());
-        public Task DeleteWatchStateAsync(string location) => Task.CompletedTask;
         public Task<FolderStats> GetFolderStatsAsync(string folderPath) => Task.FromResult(default(FolderStats));
         public Task DeleteRecentEntryAsync(string id) => throw new NotImplementedException();
         public Task ClearRecentEntriesAsync() => throw new NotImplementedException();

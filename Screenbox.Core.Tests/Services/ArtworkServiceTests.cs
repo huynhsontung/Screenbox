@@ -220,9 +220,8 @@ public sealed class ArtworkServiceTests
             new FakeMetadataProviderFactory(provider), settings, db, new FakeArtworkService(),
             NullLogger<MetadataScrapeCoordinator>.Instance);
 
-        MetadataMatch? match = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
-        await Assert.That(match).IsNotNull();
-        await Assert.That(match!.PosterUrl).IsNotNull()
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("1")
             .Because("The guard this test exercises only matters when a scrape genuinely found a poster to (almost) act on.");
 
         var artworkService = new ArtworkService(db, NullLogger<ArtworkService>.Instance);

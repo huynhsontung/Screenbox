@@ -55,12 +55,7 @@ public sealed partial class ArtworkService : IArtworkService, IDisposable
     // Lazily created on first scraped-poster download, exactly like IMetadataProviderFactory's own
     // HttpClient: nothing network-capable exists until the user has opted in AND explicitly run a
     // scan, never merely because ArtworkService (an always-registered singleton) was constructed.
-    private readonly object _httpClientLock = new();
-    private HttpClient? _httpClient;
-
-    // Null in production, where the client is built over its own default handler. Tests hand in a
-    // handler that answers from memory, so nothing they exercise can reach the network.
-    private readonly HttpMessageHandler? _httpMessageHandler;
+    private readonly Lazy<HttpClient> _httpClient;
 
     public ArtworkService(IDatabaseService databaseService, ILogger<ArtworkService> logger)
         : this(databaseService, logger, httpMessageHandler: null)
@@ -77,7 +72,12 @@ public sealed partial class ArtworkService : IArtworkService, IDisposable
     {
         _databaseService = databaseService;
         _logger = logger;
-        _httpMessageHandler = httpMessageHandler;
+
+        // The handler is null in production, where the client is built over its own default handler. Tests hand in a
+        // handler that answers from memory, so nothing they exercise can reach the network.
+        _httpClient = new(() => httpMessageHandler is { } handler
+            ? new HttpClient(handler, disposeHandler: false) { Timeout = PosterDownloadTimeout }
+            : new HttpClient { Timeout = PosterDownloadTimeout });
     }
 
     /// <summary>
@@ -398,7 +398,7 @@ public sealed partial class ArtworkService : IArtworkService, IDisposable
             return null;
         }
 
-        HttpClient client = GetOrCreateHttpClient();
+        HttpClient client = _httpClient.Value;
         using HttpResponseMessage response =
             await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode)
@@ -425,22 +425,7 @@ public sealed partial class ArtworkService : IArtworkService, IDisposable
     /// failing its download - both return <see langword="false"/>, so the result alone cannot
     /// tell them apart.
     /// </summary>
-    internal bool HasCreatedHttpClient => _httpClient is not null;
-
-    private HttpClient GetOrCreateHttpClient()
-    {
-        if (_httpClient is { } existing)
-        {
-            return existing;
-        }
-
-        lock (_httpClientLock)
-        {
-            return _httpClient ??= _httpMessageHandler is { } handler
-                ? new HttpClient(handler, disposeHandler: false) { Timeout = PosterDownloadTimeout }
-                : new HttpClient { Timeout = PosterDownloadTimeout };
-        }
-    }
+    internal bool HasCreatedHttpClient => _httpClient.IsValueCreated;
 
     private static string GetExtensionFromUrl(string posterUrl)
     {
@@ -654,5 +639,8 @@ public sealed partial class ArtworkService : IArtworkService, IDisposable
     }
 
     /// <inheritdoc/>
-    public void Dispose() => _httpClient?.Dispose();
+    public void Dispose()
+    {
+        if (_httpClient.IsValueCreated) _httpClient.Value.Dispose();
+    }
 }

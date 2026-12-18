@@ -21,7 +21,7 @@ public sealed class MetadataScrapeCoordinatorTests
     // delay, precisely so the rest of the suite never has to sleep for it. A FakeArtworkService
     // keeps a fresh match's poster download from ever reaching a real HttpClient - see its own
     // doc comment. The one test that must prove the real Manual-poster guard end-to-end
-    // (ScrapeFolderAsync_NeverOverwritesAManualPosterOrCustomTitle) builds its own coordinator with
+    // (ScrapeLibraryAsync_FirstScrapeNeverOverwritesAManualPosterOrCustomTitle) builds its own coordinator with
     // a real ArtworkService instead of using this helper.
     private static MetadataScrapeCoordinator CreateCoordinator(
         LibrarySettingsContext settings, IMetadataProviderFactory factory, IDatabaseService database) =>
@@ -47,38 +47,25 @@ public sealed class MetadataScrapeCoordinatorTests
     // ------------------------------------------------------------------
 
     [Test]
-    public async Task ScrapeFolderAsync_MakesNoProviderCallWhenDisabled()
+    public async Task ScrapeLibraryAsync_MakesNoProviderCallWhenDisabled()
     {
         // The feature is opt-in. With the master toggle off, nothing may reach a provider.
         var provider = new FakeMetadataProvider("counting-fake");
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
         var coordinator = CreateCoordinator(settings, provider);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(@"D:\Anime\Dan Da Dan", "Dan Da Dan", default);
+        await coordinator.ScrapeLibraryAsync(null, default);
 
-        await Assert.That(result).IsNull();
         await Assert.That(provider.CallCount).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task ScrapeFolderAsync_DoesNotEvenConstructAProviderWhenDisabled()
-    {
-        // Not calling a provider is not enough. A provider's constructor allocates an HttpClient,
-        // and the guarantee the user accepted is that nothing network-capable comes into existence
-        // until they opt in. Providers are obtained lazily through a factory so construction itself
-        // is gated - GetEnabledProviders() is the one call that (in the real factory) builds them.
-        var factory = new FakeMetadataProviderFactory();
-        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
-        var coordinator = CreateCoordinatorWithFactory(settings, factory);
-
-        await coordinator.ScrapeFolderAsync(@"D:\Anime\Dan Da Dan", "Dan Da Dan", default);
-
-        await Assert.That(factory.ConstructionCount).IsEqualTo(0);
     }
 
     [Test]
     public async Task ScrapeLibraryAsync_Disabled_MakesNoProviderCalls()
     {
+        // Not calling a provider is not enough. A provider's constructor allocates an HttpClient,
+        // and the guarantee the user accepted is that nothing network-capable comes into existence
+        // until they opt in. Providers are obtained lazily through a factory so construction itself
+        // is gated - GetEnabledProviders() is the one call that (in the real factory) builds them.
         var factory = new FakeMetadataProviderFactory();
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = false };
         var coordinator = CreateCoordinatorWithFactory(settings, factory);
@@ -89,70 +76,16 @@ public sealed class MetadataScrapeCoordinatorTests
     }
 
     // ------------------------------------------------------------------
-    // Cache short-circuit.
-    // ------------------------------------------------------------------
-
-    [Test]
-    public async Task ScrapeFolderAsync_CachedResult_ShortCircuitsWithoutCallingAProvider()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
-        const string path = @"D:\Anime\Dan Da Dan";
-
-        // Simulates a folder a previous (real) scrape already resolved.
-        await db.SetFolderCustomTitleAsync(path, "Dan Da Dan");
-        await db.SaveScrapeCacheAsync(new FolderScrapeCacheDto
-        {
-            Path = path,
-            Provider = "anilist",
-            ProviderId = "171018",
-            Synopsis = "A high-school romantic comedy about the occult.",
-            Year = 2024,
-            LastScraped = DateTimeOffset.UtcNow
-        });
-
-        var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("171018", "Dan Da Dan", null, 2024, null)]);
-        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
-        var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
-
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
-
-        await Assert.That(provider.CallCount).IsEqualTo(0);
-        await Assert.That(result).IsNotNull();
-        await Assert.That(result!.ProviderId).IsEqualTo("171018");
-        await Assert.That(result.Title).IsEqualTo("Dan Da Dan");
-    }
-
-    [Test]
-    public async Task ScrapeFolderAsync_CachedNoMatch_ShortCircuitsAndStaysNull()
-    {
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
-        const string path = @"D:\Anime\hayase-cache";
-
-        // A prior scrape already checked this folder and found nothing worth keeping.
-        await db.SaveScrapeCacheAsync(new FolderScrapeCacheDto { Path = path, LastScraped = DateTimeOffset.UtcNow });
-
-        var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Whatever", null, null, null)]);
-        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
-        var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
-
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "hayase-cache", CancellationToken.None);
-
-        await Assert.That(result).IsNull();
-        await Assert.That(provider.CallCount).IsEqualTo(0);
-    }
-
-    // ------------------------------------------------------------------
     // Provider selection and ordering.
     // ------------------------------------------------------------------
 
     [Test]
-    public async Task ScrapeFolderAsync_DisabledProviderIsSkippedWhileEnabledProviderStillRuns()
+    public async Task ScrapeLibraryAsync_DisabledProviderIsSkippedWhileEnabledProviderStillRuns()
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Dan Da Dan";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         // Stands in for a provider whose settings flag is off: the real factory would never include
         // it in the list it hands the coordinator in the first place.
@@ -161,54 +94,56 @@ public sealed class MetadataScrapeCoordinatorTests
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(enabledProvider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
         await Assert.That(disabledProvider.CallCount).IsEqualTo(0);
         await Assert.That(enabledProvider.CallCount).IsEqualTo(1);
-        await Assert.That(result).IsNotNull();
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("1");
     }
 
     [Test]
-    public async Task ScrapeFolderAsync_TriesProvidersInOrder_FirstAcceptedMatchWins()
+    public async Task ScrapeLibraryAsync_TriesProvidersInOrder_FirstAcceptedMatchWins()
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Dan Da Dan";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         var firstProvider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Dan Da Dan", null, 2024, null)]);
         var secondProvider = new FakeMetadataProvider("jikan", [new MetadataMatch("2", "Dan Da Dan", null, 2024, null)]);
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(firstProvider, secondProvider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
         await Assert.That(firstProvider.CallCount).IsEqualTo(1);
         await Assert.That(secondProvider.CallCount).IsEqualTo(0)
             .Because("The first provider's candidate already cleared the acceptance threshold - a later provider is never consulted once one has been accepted.");
-        await Assert.That(result!.ProviderId).IsEqualTo("1");
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("1");
     }
 
     [Test]
-    public async Task ScrapeFolderAsync_FirstProviderReturnsEmpty_FallsThroughToNextProvider()
+    public async Task ScrapeLibraryAsync_FirstProviderReturnsEmpty_FallsThroughToNextProvider()
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Dan Da Dan";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         var firstProvider = new FakeMetadataProvider("anilist");
         var secondProvider = new FakeMetadataProvider("jikan", [new MetadataMatch("2", "Dan Da Dan", null, 2024, null)]);
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(firstProvider, secondProvider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
         await Assert.That(firstProvider.CallCount).IsEqualTo(1);
         await Assert.That(secondProvider.CallCount).IsEqualTo(1);
-        await Assert.That(result!.ProviderId).IsEqualTo("2");
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("2");
     }
 
     [Test]
-    public async Task ScrapeFolderAsync_FirstProviderOnlyWeakCandidates_FallsThroughToNextProvider()
+    public async Task ScrapeLibraryAsync_FirstProviderOnlyWeakCandidates_FallsThroughToNextProvider()
     {
         // The behavioural fix this test locks in: a provider that answers with candidates - just
         // none of them good enough to accept - must be treated exactly like a provider that
@@ -218,9 +153,10 @@ public sealed class MetadataScrapeCoordinatorTests
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Dan Da Dan";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         // Every candidate here scores well below MetadataMatchScorer.AcceptThreshold against the
-        // "Dan Da Dan" query (see ScrapeFolderAsync_NoGoodCandidate_RecordsNoMatchRatherThanThrowing
+        // "Dan Da Dan" query (see ScrapeLibraryAsync_NoGoodCandidate_RecordsNoMatchRatherThanThrowing
         // for the same pairing used to establish that).
         var weakProvider = new FakeMetadataProvider("anilist",
         [
@@ -231,13 +167,12 @@ public sealed class MetadataScrapeCoordinatorTests
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(weakProvider, goodProvider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
         await Assert.That(weakProvider.CallCount).IsEqualTo(1);
         await Assert.That(goodProvider.CallCount).IsEqualTo(1)
             .Because("AniList's only candidates scored below threshold - the same as an empty result set - so Jikan must still be consulted.");
-        await Assert.That(result).IsNotNull();
-        await Assert.That(result!.ProviderId).IsEqualTo("2")
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("2")
             .Because("The first ACCEPTED match wins, not the first non-empty result set.");
     }
 
@@ -246,22 +181,22 @@ public sealed class MetadataScrapeCoordinatorTests
     // ------------------------------------------------------------------
 
     [Test]
-    public async Task ScrapeFolderAsync_BareSeasonFolder_FallsBackToParentFolderName()
+    public async Task ScrapeLibraryAsync_BareSeasonFolder_FallsBackToParentFolderName()
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Jujutsu Kaisen\Season 1";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("1", "Jujutsu Kaisen", null, 2020, null)]);
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Season 1", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
         await Assert.That(provider.LastQuery).IsEqualTo("Jujutsu Kaisen")
             .Because("\"Season 1\" normalizes to empty; the coordinator must search the parent folder's name instead.");
-        await Assert.That(result).IsNotNull();
-        await Assert.That(result!.Title).IsEqualTo("Jujutsu Kaisen");
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("1");
     }
 
     // ------------------------------------------------------------------
@@ -269,11 +204,12 @@ public sealed class MetadataScrapeCoordinatorTests
     // ------------------------------------------------------------------
 
     [Test]
-    public async Task ScrapeFolderAsync_NoGoodCandidate_RecordsNoMatchRatherThanThrowing()
+    public async Task ScrapeLibraryAsync_NoGoodCandidate_RecordsNoMatchRatherThanThrowing()
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\hayase-cache";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         // hayase-cache is a real, non-series folder in this library. The provider still returns
         // something (a fuzzy search rarely returns literally nothing), but it must not be accepted.
@@ -282,19 +218,13 @@ public sealed class MetadataScrapeCoordinatorTests
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "hayase-cache", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
-        await Assert.That(result).IsNull();
-
+        await Assert.That(provider.CallCount).IsEqualTo(1);
         FolderScrapeCacheDto? cache = await db.LoadScrapeCacheAsync(path);
         await Assert.That(cache).IsNotNull()
-            .Because("A checked-and-rejected folder must still be recorded so it is not re-queried forever.");
+            .Because("A checked-and-rejected folder must still be recorded as a no-match.");
         await Assert.That(cache!.Provider).IsNull();
-
-        // The no-match must itself be cached: a second call must not hit the provider again.
-        MetadataMatch? secondResult = await coordinator.ScrapeFolderAsync(path, "hayase-cache", CancellationToken.None);
-        await Assert.That(secondResult).IsNull();
-        await Assert.That(provider.CallCount).IsEqualTo(1);
     }
 
     // ------------------------------------------------------------------
@@ -304,11 +234,12 @@ public sealed class MetadataScrapeCoordinatorTests
     // ------------------------------------------------------------------
 
     [Test]
-    public async Task ScrapeFolderAsync_NoExistingTitle_LeavesCustomTitleUntouched()
+    public async Task ScrapeLibraryAsync_NoExistingTitle_LeavesCustomTitleUntouched()
     {
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Dan Da Dan";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         // The provider's title differs from the folder name in the ways real ones do: stylised
         // capitals and a trailing full stop. Writing it into custom_title would turn a lookup into
@@ -318,23 +249,21 @@ public sealed class MetadataScrapeCoordinatorTests
         var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
         var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
-        await Assert.That(result).IsNotNull()
+        // What a scrape does keep lives in the disposable cache, where cache data belongs.
+        FolderScrapeCacheDto? cache = await db.LoadScrapeCacheAsync(path);
+        await Assert.That(cache?.ProviderId).IsEqualTo("1")
             .Because("The scrape must genuinely have matched, otherwise an untouched title proves nothing.");
 
         FolderMetadataDto? metadata = await db.LoadFolderMetadataAsync(path);
         await Assert.That(metadata?.CustomTitle).IsNull();
-
-        // What a scrape does keep lives in the disposable cache, where cache data belongs.
-        FolderScrapeCacheDto? cache = await db.LoadScrapeCacheAsync(path);
-        await Assert.That(cache).IsNotNull();
         await Assert.That(cache!.Synopsis).IsEqualTo("synopsis");
         await Assert.That(cache.Year).IsEqualTo(2024);
     }
 
     [Test]
-    public async Task ScrapeFolderAsync_SeasonFolderSearchedViaParent_KeepsItsOwnNameButReceivesThePoster()
+    public async Task ScrapeLibraryAsync_SeasonFolderSearchedViaParent_KeepsItsOwnNameButReceivesThePoster()
     {
         // "Season 1" has no searchable name of its own, so it is searched under its parent's name.
         // The series result must reach the season folder only as artwork - never as a title, or
@@ -342,6 +271,7 @@ public sealed class MetadataScrapeCoordinatorTests
         using var fixture = new TestDirectoryFixture();
         DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
         const string path = @"D:\Anime\Jujutsu Kaisen\Season 1";
+        await db.SetFolderCustomTitleAsync(path, null);
 
         var provider = new FakeMetadataProvider("anilist",
             [new MetadataMatch("1", "JUJUTSU KAISEN", "synopsis", 2020, "https://example.com/jjk.jpg")]);
@@ -351,9 +281,8 @@ public sealed class MetadataScrapeCoordinatorTests
             new FakeMetadataProviderFactory(provider), settings, db, artwork,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Season 1", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
-        await Assert.That(result).IsNotNull();
         await Assert.That(provider.LastQuery).IsEqualTo("Jujutsu Kaisen")
             .Because("A bare season folder is still searched, under its parent's name.");
         await Assert.That(artwork.LastFolderPath).IsEqualTo(path)
@@ -366,7 +295,7 @@ public sealed class MetadataScrapeCoordinatorTests
     }
 
     [Test]
-    public async Task ScrapeFolderAsync_SpecialsFolder_MakesNoProviderCallAndRecordsNothing()
+    public async Task ScrapeLibraryAsync_SpecialsFolder_MakesNoProviderCallAndRecordsNothing()
     {
         // A specials folder is not a series, and SeriesNameNormalizer says so by normalizing it to
         // empty. Falling back to the parent's name for it would apply the parent series' result to
@@ -383,14 +312,17 @@ public sealed class MetadataScrapeCoordinatorTests
         var coordinator = new MetadataScrapeCoordinator(
             factory, settings, db, artwork, NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
-        foreach (string name in new[] { "NCOP & NCED", "Extras", "Specials", "NCOP", "NCED", "OAD", "OVA", "Bonus" })
+        string[] names = ["NCOP & NCED", "Extras", "Specials", "NCOP", "NCED", "OAD", "OVA", "Bonus"];
+        foreach (string name in names)
         {
-            string path = @"D:\Anime\Jujutsu Kaisen\" + name;
+            await db.SetFolderCustomTitleAsync(@"D:\Anime\Jujutsu Kaisen\" + name, null);
+        }
 
-            MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, name, CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
-            await Assert.That(result).IsNull();
-            await Assert.That(await db.LoadScrapeCacheAsync(path)).IsNull()
+        foreach (string name in names)
+        {
+            await Assert.That(await db.LoadScrapeCacheAsync(@"D:\Anime\Jujutsu Kaisen\" + name)).IsNull()
                 .Because($"'{name}' must not even be recorded as a no-match: nothing about it was checked.");
         }
 
@@ -398,30 +330,6 @@ public sealed class MetadataScrapeCoordinatorTests
         await Assert.That(factory.ConstructionCount).IsEqualTo(0)
             .Because("Not even a provider lookup - the factory is where providers are constructed.");
         await Assert.That(artwork.SetScrapedPosterCallCount).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task ScrapeFolderAsync_SpecialsFolderWithLeftoverCacheRow_IsStillNotScraped()
-    {
-        // An earlier build did fall back to the parent for specials folders, so a library scanned
-        // by it holds a matched cache row for "NCOP & NCED". That row must not resurface as a match
-        // for a folder that is not a series.
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
-        const string path = @"D:\Anime\Jujutsu Kaisen\NCOP & NCED";
-
-        await db.SaveScrapeCacheAsync(new FolderScrapeCacheDto
-        {
-            Path = path, Provider = "anilist", ProviderId = "113415", Synopsis = "x", LastScraped = DateTimeOffset.UtcNow
-        });
-
-        var provider = new FakeMetadataProvider("anilist");
-        var settings = new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true };
-        var coordinator = CreateCoordinator(settings, new FakeMetadataProviderFactory(provider), db);
-
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "NCOP & NCED", CancellationToken.None);
-
-        await Assert.That(result).IsNull();
     }
 
     [Test]
@@ -448,7 +356,7 @@ public sealed class MetadataScrapeCoordinatorTests
     }
 
     [Test]
-    public async Task ScrapeFolderAsync_NeverOverwritesAManualPosterOrCustomTitle()
+    public async Task ScrapeLibraryAsync_FirstScrapeNeverOverwritesAManualPosterOrCustomTitle()
     {
         // folder_metadata is durable user data. A scrape may fill blanks, never clobber choices.
         // This is the guarantee the whole phase rests on, so - unlike every other test in this
@@ -475,11 +383,10 @@ public sealed class MetadataScrapeCoordinatorTests
             new FakeMetadataProviderFactory(provider), settings, db, artworkService,
             NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
 
-        MetadataMatch? result = await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
+        await coordinator.ScrapeLibraryAsync(null, CancellationToken.None);
 
-        await Assert.That(result).IsNotNull().Because("The scrape itself must still succeed and be cached.");
-        await Assert.That(result!.PosterUrl).IsNotNull()
-            .Because("The guard this test exercises only matters when a scrape genuinely found a poster to (almost) act on.");
+        await Assert.That((await db.LoadScrapeCacheAsync(path))?.ProviderId).IsEqualTo("1")
+            .Because("The scrape itself must still succeed and be cached, with a poster to (almost) act on.");
 
         // The poster half of this test cannot be proven by the row alone: with the Manual guard
         // deleted, the download to this placeholder URL simply fails, the row is never written, and
@@ -572,7 +479,6 @@ public sealed class MetadataScrapeCoordinatorTests
         await coordinator.PinMatchAsync(path, new FoundMatch(new MetadataMatch("42", "Lantern Hours", null, 2017, null), "jikan"), default);
 
         await coordinator.ScrapeLibraryAsync(null, default);
-        await coordinator.ScrapeFolderAsync(path, "Lantern Hours", default);
 
         await Assert.That(provider.CallCount).IsEqualTo(0);
         await Assert.That(artwork.SetScrapedPosterCallCount).IsEqualTo(0);
@@ -709,8 +615,7 @@ public sealed class MetadataScrapeCoordinatorTests
     // ------------------------------------------------------------------
     // The explicit library scan REFRESHES. The scrape cache records which title matched but not the
     // poster's URL, so a scan that trusted it could never replace artwork it had already scraped -
-    // however small that artwork was. ScrapeFolderAsync, which nothing user-initiated calls, still
-    // trusts the cache (see ScrapeFolderAsync_CachedResult_ShortCircuitsWithoutCallingAProvider).
+    // however small that artwork was.
     // ------------------------------------------------------------------
 
     private static Task SeedCachedMatchAsync(DatabaseService db, string path, string synopsis) =>
@@ -892,7 +797,7 @@ public sealed class MetadataScrapeCoordinatorTests
     public async Task ScrapeLibraryAsync_RefreshNeverOverwritesAManualPosterOrCustomTitle()
     {
         // The Manual-poster guarantee, proven for the refreshing scan against the REAL artwork
-        // write path (as ScrapeFolderAsync_NeverOverwritesAManualPosterOrCustomTitle does for a first
+        // write path (as ScrapeLibraryAsync_FirstScrapeNeverOverwritesAManualPosterOrCustomTitle does for a first
         // scrape). The folder IS searched again - the provider call count shows the scan really
         // refreshed rather than skipping it - so it is the guard that holds the poster. The poster
         // URL is a refused local port: should the guard ever fail, nothing leaves the machine.
@@ -919,27 +824,5 @@ public sealed class MetadataScrapeCoordinatorTests
         await Assert.That(persisted!.CustomTitle).IsEqualTo("My Custom Title");
         await Assert.That(persisted.PosterFile).IsEqualTo("manual-poster.jpg");
         await Assert.That(persisted.PosterSource).IsEqualTo(PosterSource.Manual);
-    }
-
-    [Test]
-    public async Task ScrapeFolderAsync_CachedMatch_IsStillTrustedAndNotRefreshed()
-    {
-        // The refresh belongs to the explicit library scan alone. A single-folder scrape keeps its
-        // short-circuit, so nothing that merely looks a folder up ever costs a request.
-        using var fixture = new TestDirectoryFixture();
-        DatabaseService db = await CreateDatabaseAsync(fixture.DirectoryPath);
-        const string path = @"D:\Anime\Dan Da Dan";
-        await SeedCachedMatchAsync(db, path, "synopsis");
-
-        var provider = new FakeMetadataProvider("anilist", [new MetadataMatch("171018", "Dan Da Dan", null, 2024, "https://example.com/p.jpg")]);
-        var artwork = new FakeArtworkService();
-        var coordinator = new MetadataScrapeCoordinator(
-            new FakeMetadataProviderFactory(provider), new LibrarySettingsContext(new MemorySettingsStorage()) { MetadataEnabled = true }, db, artwork,
-            NullLogger<MetadataScrapeCoordinator>.Instance, TimeSpan.Zero);
-
-        await coordinator.ScrapeFolderAsync(path, "Dan Da Dan", CancellationToken.None);
-
-        await Assert.That(provider.CallCount).IsEqualTo(0);
-        await Assert.That(artwork.SetScrapedPosterCallCount).IsEqualTo(0);
     }
 }
