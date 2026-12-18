@@ -110,6 +110,14 @@ public sealed class PlayerControlsViewModelTests
 
         viewModel.IsMinimal = true;
         await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Default);
+
+        viewModel.IsMinimal = false;
+        general.PlayBarSize = PlayBarSizeOption.Large;
+        viewModel.BarWidth = 750;
+        await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Large);
+        viewModel.BarWidth = 749;
+        await Assert.That(viewModel.BarSize).IsEqualTo(PlayBarSizeOption.Default);
+        await Assert.That(viewModel.BarLayout).IsEqualTo(PlayBarLayout.Small);
     }
 
     [Test]

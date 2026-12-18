@@ -65,6 +65,9 @@ public sealed partial class PlayerControls : UserControl
     private const double PausedPlayRadius = 28;
     private const double PlayingPlayRadius = 16;
 
+    // A FontIcon's own size when none is set, which Play's icon has at 100%.
+    private const double PlayIconSize = 20;
+
     // What the Expressive bar or the Bar size has changed, with the Standard bar's values to put back.
     private readonly Dictionary<(DependencyObject Target, DependencyProperty Property), object> _standardValues = [];
     private bool _isExpressiveApplied;
@@ -386,6 +389,7 @@ public sealed partial class PlayerControls : UserControl
         Set(PlayPauseButton, HeightProperty, S(56));
         Set(PlayPauseButton, MarginProperty, isTight || isClipping ? default : new Thickness(S(6), 0, S(6), 0));
         Set(PlayPauseButton, CornerRadiusProperty, new CornerRadius(_playRadius.Value));
+        SetIconSize(PlayPauseButton.Content, S(PlayIconSize));
         _playRadius.MoveTo(S(ViewModel.IsPlaying ? PlayingPlayRadius : PausedPlayRadius), wasExpressive);
 
         // While clipping, the volume slider sits in its button's flyout, which leaves room for the marks' times.
@@ -440,6 +444,7 @@ public sealed partial class PlayerControls : UserControl
 
         SetIconSize(AudioAndCaptionIcon, iconSize);
         SetIconSize(VolumeControl.VolumeIcon, iconSize);
+        SetIconSize(PlayPauseButton.Content, S(PlayIconSize));
         Set(PlayPauseButton, WidthProperty, S(PlayPauseButton.Width));
         Set(PlayPauseButton, HeightProperty, S(PlayPauseButton.Height));
         Set(VolumeControl, WidthProperty, S(VolumeControl.Width));

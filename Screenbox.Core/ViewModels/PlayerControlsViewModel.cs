@@ -329,7 +329,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     private void UpdateBarLayout()
     {
         bool isSmallPlayer = IsCompact || IsMinimal;
-        BarSize = isSmallPlayer ? PlayBarSizeOption.Default : _generalSettings.PlayBarSize;
+        BarSize = isSmallPlayer ? PlayBarSizeOption.Default : PlayBarLayouts.GetSize(_generalSettings.PlayBarSize, BarWidth);
         BarLayout = PlayBarLayouts.Get(_generalSettings.PlayBarStyle, isSmallPlayer, BarWidth, PlayBarLayouts.GetScale(BarSize));
     }
 

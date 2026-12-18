@@ -638,14 +638,17 @@
                                 </muxc:RadioButtons.Resources>
                                 <RadioButton
                                     MinWidth="84"
+                                    HorizontalAlignment="Stretch"
                                     Content="75%"
                                     Style="{StaticResource AccentSwatchRadioButtonStyle}" />
                                 <RadioButton
                                     MinWidth="84"
+                                    HorizontalAlignment="Stretch"
                                     Content="90%"
                                     Style="{StaticResource AccentSwatchRadioButtonStyle}" />
                                 <RadioButton
                                     MinWidth="84"
+                                    HorizontalAlignment="Stretch"
                                     AutomationProperties.Name="{x:Bind strings:Resources.PlayBarSizeDefaultName}"
                                     Style="{StaticResource AccentSwatchRadioButtonStyle}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -655,6 +658,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     MinWidth="84"
+                                    HorizontalAlignment="Stretch"
                                     Content="125%"
                                     Style="{StaticResource AccentSwatchRadioButtonStyle}" />
                             </muxc:RadioButtons>

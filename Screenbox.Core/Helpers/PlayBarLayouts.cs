@@ -40,6 +40,10 @@ public static class PlayBarLayouts
         _ => 1
     };
 
+    /// <summary>Gets the size the bar has room for: a bar larger than 100% goes back to 100% where even its fewest buttons would not fit.</summary>
+    public static PlayBarSizeOption GetSize(PlayBarSizeOption size, double width) =>
+        width / GetScale(size) < SmallMinWidth && GetScale(size) > 1 ? PlayBarSizeOption.Default : size;
+
     /// <summary>Gets the size of the bar's icons. They change less than the buttons, so a smaller button has less space round its icon.</summary>
     /// <param name="size">The Bar size setting.</param>
     /// <param name="isExpressive">Whether the bar is the Expressive one, whose icons are 18 px rather than 20.</param>
