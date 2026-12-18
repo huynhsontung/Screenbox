@@ -67,6 +67,19 @@ public sealed class MatroskaClipWriterTests
         await Assert.That(MatroskaClipWriter.FindStart(Source(), TimeSpan.Zero)).IsEqualTo(TimeSpan.Zero);
     }
 
+    /// <summary>A clip has Cues, so this finds the keyframes through them rather than by walking the clusters.</summary>
+    [Test]
+    public async Task FindStart_FindsTheSameKeyframesThroughTheCues()
+    {
+        MemoryStream clip = new();
+        MatroskaClipWriter.Write(Source(), clip, TimeSpan.Zero, TimeSpan.FromSeconds(10), English, null);
+
+        await Assert.That(MatroskaClipWriter.FindStart(clip, TimeSpan.FromSeconds(5.3))).IsEqualTo(TimeSpan.FromSeconds(4));
+        await Assert.That(MatroskaClipWriter.FindStart(clip, TimeSpan.FromSeconds(6))).IsEqualTo(TimeSpan.FromSeconds(6));
+        await Assert.That(MatroskaClipWriter.FindStart(clip, TimeSpan.FromSeconds(9.9))).IsEqualTo(TimeSpan.FromSeconds(8));
+        await Assert.That(MatroskaClipWriter.FindStart(clip, TimeSpan.Zero)).IsEqualTo(TimeSpan.Zero);
+    }
+
     [Test]
     public async Task Write_CopiesEveryFrameFromTheKeyframeToMarkOut_AndStartsAtZero()
     {
