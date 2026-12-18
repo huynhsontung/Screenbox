@@ -342,8 +342,8 @@
     </UserControl.Resources>
 
     <Grid
-        Margin="{x:Bind controls:PlayerControls.GetBarMargin(ViewModel.BarLayout), Mode=OneWay}"
-        Padding="{x:Bind controls:PlayerControls.GetBarPadding(ViewModel.BarLayout, Padding), Mode=OneWay}"
+        Margin="{x:Bind controls:PlayerControls.GetBarMargin(ViewModel.BarLayout, ViewModel.BarSize), Mode=OneWay}"
+        Padding="{x:Bind controls:PlayerControls.GetBarPadding(ViewModel.BarLayout, Padding, ViewModel.BarSize), Mode=OneWay}"
         Background="{x:Bind Background, Mode=OneWay}"
         BackgroundTransition="{x:Bind BackgroundTransition, Mode=OneWay}"
         KeyTipPlacementMode="Top">
@@ -366,7 +366,7 @@
             Grid.RowSpan="3"
             Grid.Column="0"
             Grid.ColumnSpan="2"
-            Margin="{x:Bind controls:PlayerControls.GetSurfaceMargin(ViewModel.BarLayout), Mode=OneWay}"
+            Margin="{x:Bind controls:PlayerControls.GetSurfaceMargin(ViewModel.BarLayout, ViewModel.BarSize), Mode=OneWay}"
             IsHitTestVisible="False"
             Visibility="Collapsed">
             <Border
@@ -580,7 +580,7 @@
                         AccessKey="{x:Bind strings:KeyboardResources.PlayerPreviousKey}"
                         AutomationProperties.Name="{x:Bind PreviousButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
                         Command="{x:Bind ViewModel.PreviousCommand}"
-                        CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:False), Mode=OneWay}"
+                        CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, ViewModel.BarSize, x:False), Mode=OneWay}"
                         Style="{StaticResource PlayerButtonStyle}"
                         Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                         <FontIcon Glyph="&#xE892;" />
@@ -599,7 +599,7 @@
                         AccessKey="{x:Bind strings:KeyboardResources.PlayerNextKey}"
                         AutomationProperties.Name="{x:Bind NextButton.(extensions:AcceleratorService.ToolTip), Mode=OneWay}"
                         Command="{x:Bind ViewModel.NextCommand}"
-                        CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:True), Mode=OneWay}"
+                        CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, ViewModel.BarSize, x:True), Mode=OneWay}"
                         Style="{StaticResource PlayerButtonStyle}"
                         Visibility="{x:Bind controls:PlayerControls.HideWhen(Clip.IsClipping), Mode=OneWay}">
                         <FontIcon Glyph="&#xE893;" />
@@ -624,7 +624,7 @@
                     x:Name="MarkInButton"
                     AutomationProperties.Name="{x:Bind strings:Resources.ClipMarkIn}"
                     Command="{x:Bind Clip.SetMarkInCommand}"
-                    CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:False), Mode=OneWay}"
+                    CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, ViewModel.BarSize, x:False), Mode=OneWay}"
                     IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
                     Style="{StaticResource PlayerButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind MarkInHint}">
@@ -634,7 +634,7 @@
                     x:Name="MarkOutButton"
                     AutomationProperties.Name="{x:Bind strings:Resources.ClipMarkOut}"
                     Command="{x:Bind Clip.SetMarkOutCommand}"
-                    CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, x:True), Mode=OneWay}"
+                    CornerRadius="{x:Bind controls:PlayerControls.GetPairCorners(ViewModel.BarLayout, ViewModel.BarSize, x:True), Mode=OneWay}"
                     IsEnabled="{x:Bind Clip.CanMark, Mode=OneWay}"
                     Style="{StaticResource PlayerButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind MarkOutHint}">

@@ -54,7 +54,11 @@
                         Margin="28,0,0,30"
                         VerticalAlignment="Bottom"
                         Orientation="Horizontal"
+                        RenderTransformOrigin="0,1"
                         Spacing="22">
+                        <StackPanel.RenderTransform>
+                            <ScaleTransform ScaleX="{x:Bind BarScale, Mode=OneWay}" ScaleY="{x:Bind BarScale, Mode=OneWay}" />
+                        </StackPanel.RenderTransform>
                         <FontIcon
                             FontSize="20"
                             Foreground="{ThemeResource EmberOnArtBrush}"
@@ -132,7 +136,11 @@
                         Margin="32,0,0,28"
                         VerticalAlignment="Bottom"
                         Orientation="Horizontal"
+                        RenderTransformOrigin="0,1"
                         Spacing="22">
+                        <StackPanel.RenderTransform>
+                            <ScaleTransform ScaleX="{x:Bind BarScale, Mode=OneWay}" ScaleY="{x:Bind BarScale, Mode=OneWay}" />
+                        </StackPanel.RenderTransform>
                         <Grid>
                             <Border CornerRadius="28">
                                 <Border.Background>

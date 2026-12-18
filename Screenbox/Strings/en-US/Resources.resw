@@ -1432,6 +1432,18 @@
   <data name="ButtonShapeSquare" xml:space="preserve">
     <value>Square</value>
   </data>
+  <data name="SettingsPlayBarSizeHeader" xml:space="preserve">
+    <value>Bar size</value>
+  </data>
+  <data name="SettingsPlayBarSizeDescription" xml:space="preserve">
+    <value>How large the play bar's buttons are</value>
+  </data>
+  <data name="PlayBarSizeDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="PlayBarSizeDefaultName" xml:space="preserve">
+    <value>100%, default</value>
+  </data>
   <data name="SettingsPlayBarHeader" xml:space="preserve">
     <value>Play bar</value>
   </data>

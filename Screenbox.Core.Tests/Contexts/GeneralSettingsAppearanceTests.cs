@@ -22,8 +22,22 @@ public sealed class GeneralSettingsAppearanceTests
         await Assert.That(settings.BackgroundGlow).IsTrue();
         await Assert.That(settings.ButtonShape).IsEqualTo(ButtonShapeOption.Standard);
         await Assert.That(settings.PlayBarStyle).IsEqualTo(PlayBarStyle.Standard);
+        await Assert.That(settings.PlayBarSize).IsEqualTo(PlayBarSizeOption.Default);
         await Assert.That(settings.FollowWindowsMotion).IsTrue();
         await Assert.That(settings.ReduceMotion).IsFalse();
+    }
+
+    /// <summary>Settings are stored by number, so these numbers must never move.</summary>
+    [Test]
+    [Arguments(0, PlayBarSizeOption.Smallest)]
+    [Arguments(1, PlayBarSizeOption.Small)]
+    [Arguments(2, PlayBarSizeOption.Default)]
+    [Arguments(3, PlayBarSizeOption.Large)]
+    public async Task StoredPlayBarSize_KeepsItsMeaning(int stored, PlayBarSizeOption expected)
+    {
+        GeneralSettingsContext settings = new(new SettingsStorage(new PropertySet { ["Appearance/PlayBarSize"] = stored }));
+
+        await Assert.That(settings.PlayBarSize).IsEqualTo(expected);
     }
 
     /// <summary>Settings are stored by number, so these numbers must never move.</summary>

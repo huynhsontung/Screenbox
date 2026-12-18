@@ -626,6 +626,46 @@
 
                         <ctc:SettingsCard
                             Margin="{StaticResource SettingsCardMargin}"
+                            Description="{x:Bind strings:Resources.SettingsPlayBarSizeDescription}"
+                            Header="{x:Bind strings:Resources.SettingsPlayBarSizeHeader}"
+                            HeaderIcon="{ui:FontIcon Glyph=&#xE740;}">
+                            <muxc:RadioButtons
+                                AutomationProperties.Name="{x:Bind strings:Resources.SettingsPlayBarSizeHeader}"
+                                MaxColumns="4"
+                                SelectedIndex="{x:Bind ViewModel.PlayBarSize, Mode=TwoWay}">
+                                <muxc:RadioButtons.Resources>
+                                    <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double>
+                                </muxc:RadioButtons.Resources>
+                                <RadioButton
+                                    MinWidth="84"
+                                    HorizontalAlignment="Stretch"
+                                    Content="75%"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                                <RadioButton
+                                    MinWidth="84"
+                                    HorizontalAlignment="Stretch"
+                                    Content="90%"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                                <RadioButton
+                                    MinWidth="84"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.Name="{x:Bind strings:Resources.PlayBarSizeDefaultName}"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="100%" />
+                                        <TextBlock Foreground="{ThemeResource EmberTextMutedBrush}" Text="{x:Bind strings:Resources.PlayBarSizeDefault}" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton
+                                    MinWidth="84"
+                                    HorizontalAlignment="Stretch"
+                                    Content="125%"
+                                    Style="{StaticResource AccentSwatchRadioButtonStyle}" />
+                            </muxc:RadioButtons>
+                        </ctc:SettingsCard>
+
+                        <ctc:SettingsCard
+                            Margin="{StaticResource SettingsCardMargin}"
                             Description="{x:Bind strings:Resources.SettingsTileSizeDescription}"
                             Header="{x:Bind strings:Resources.SettingsTileSizeHeader}"
                             HeaderIcon="{ui:FontIcon Glyph=&#xF0E2;}">
@@ -746,7 +786,10 @@
                                 LineHeight="22"
                                 Text="{x:Bind strings:Resources.AllVideos}" />
                         </StackPanel>
-                        <controls:PlayBarPreview Margin="0,20,0,0" IsExpressive="{x:Bind IsOption(ViewModel.PlayBarStyle, 1), Mode=OneWay}" />
+                        <controls:PlayBarPreview
+                            Margin="0,20,0,0"
+                            BarScale="{x:Bind GetBarScale(ViewModel.PlayBarSize), Mode=OneWay}"
+                            IsExpressive="{x:Bind IsOption(ViewModel.PlayBarStyle, 1), Mode=OneWay}" />
                         <TextBlock
                             Margin="0,20,0,0"
                             Foreground="{ThemeResource EmberTextMutedBrush}"

@@ -21,6 +21,7 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
     private const string ColourThemeKey = "Appearance/ColourTheme";
     private const string ButtonShapeKey = "Appearance/ButtonShape";
     private const string PlayBarStyleKey = "Appearance/PlayBarStyle";
+    private const string PlayBarSizeKey = "Appearance/PlayBarSize";
     private const string FollowWindowsMotionKey = "Appearance/FollowWindowsMotion";
     private const string ReduceMotionKey = "Appearance/ReduceMotion";
     private const string DiscordEnabledKey = "Discord/Enabled";
@@ -79,6 +80,12 @@ public sealed partial class GeneralSettingsContext : SettingsContextBase<General
     {
         get => Get(PlayBarStyleKey, PlayBarStyle.Standard);
         set => Set(PlayBarStyleKey, value);
+    }
+
+    public PlayBarSizeOption PlayBarSize
+    {
+        get => Get(PlayBarSizeKey, PlayBarSizeOption.Default);
+        set => Set(PlayBarSizeKey, value);
     }
 
     /// <summary>Whether the app animates only when Windows does. While it is on, <see cref="ReduceMotion"/> plays no part.</summary>

@@ -61,6 +61,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     /// <summary>Gets or sets the play bar's look, as the index of a <see cref="Enums.PlayBarStyle"/>.</summary>
     [ObservableProperty] public partial int PlayBarStyle { get; set; }
 
+    /// <summary>Gets or sets how large the play bar's buttons are, as the index of a <see cref="PlayBarSizeOption"/>.</summary>
+    [ObservableProperty] public partial int PlayBarSize { get; set; }
+
     [ObservableProperty] public partial bool FollowWindowsMotion { get; set; }
     [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool SearchRemovableStorage { get; set; }
@@ -198,6 +201,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         ColourTheme = (int)GeneralSettings.ColourTheme;
         ButtonShape = (int)GeneralSettings.ButtonShape;
         PlayBarStyle = (int)GeneralSettings.PlayBarStyle;
+        PlayBarSize = (int)GeneralSettings.PlayBarSize;
         FollowWindowsMotion = GeneralSettings.FollowWindowsMotion;
         ReduceMotion = GeneralSettings.ReduceMotion;
         MetadataEnabled = LibrarySettings.MetadataEnabled;
@@ -281,6 +285,12 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         GeneralSettings.PlayBarStyle = (PlayBarStyle)value;
     }
 
+    partial void OnPlayBarSizeChanged(int value)
+    {
+        if (value < 0) return;
+        GeneralSettings.PlayBarSize = (PlayBarSizeOption)value;
+    }
+
     partial void OnFollowWindowsMotionChanged(bool value) => GeneralSettings.FollowWindowsMotion = value;
 
     partial void OnReduceMotionChanged(bool value) => GeneralSettings.ReduceMotion = value;
@@ -293,6 +303,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         AccentMode = (int)AccentOption.Theme;
         ButtonShape = (int)ButtonShapeOption.Standard;
         PlayBarStyle = (int)Enums.PlayBarStyle.Standard;
+        PlayBarSize = (int)PlayBarSizeOption.Default;
         FollowWindowsMotion = true;
         ReduceMotion = false;
         CustomAccent = string.Empty;

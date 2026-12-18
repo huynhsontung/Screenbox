@@ -65,8 +65,12 @@ public sealed partial class PlayerControls : UserControl
     private const double PausedPlayRadius = 28;
     private const double PlayingPlayRadius = 16;
 
-    // What the Expressive bar has changed, with the Standard bar's values to put back.
+    // A FontIcon's own size when none is set, which Play's icon has at 100%.
+    private const double PlayIconSize = 20;
+
+    // What the Expressive bar or the Bar size has changed, with the Standard bar's values to put back.
     private readonly Dictionary<(DependencyObject Target, DependencyProperty Property), object> _standardValues = [];
+    private bool _isExpressiveApplied;
     private readonly ValueTween _playRadius;
     private Flyout? _castFlyout;
 
@@ -195,26 +199,32 @@ public sealed partial class PlayerControls : UserControl
     private bool IsExpressive => ViewModel.BarLayout != PlayBarLayout.Standard;
 
     /// <summary>The space round the Expressive bar, which floats. The Standard bar fills its row.</summary>
-    public static Thickness GetBarMargin(PlayBarLayout layout) => layout switch
+    public static Thickness GetBarMargin(PlayBarLayout layout, PlayBarSizeOption size) => layout switch
     {
         PlayBarLayout.Standard => default,
-        PlayBarLayout.Small or PlayBarLayout.Tiny => new Thickness(8, 12, 8, 8),
-        _ => new Thickness(16, 12, 16, 16)
+        PlayBarLayout.Small or PlayBarLayout.Tiny => Scale(new Thickness(8, 12, 8, 8), size),
+        _ => Scale(new Thickness(16, 12, 16, 16), size)
     };
 
     /// <summary>The space inside the bar, its 1 px edge included. The page sets the Standard bar's.</summary>
-    public static Thickness GetBarPadding(PlayBarLayout layout, Thickness standard) => layout switch
+    public static Thickness GetBarPadding(PlayBarLayout layout, Thickness standard, PlayBarSizeOption size) => layout switch
     {
         PlayBarLayout.Standard => standard,
-        PlayBarLayout.Small or PlayBarLayout.Tiny => new Thickness(9, 11, 9, 9),
-        _ => new Thickness(15, 11, 15, 15)
+        PlayBarLayout.Small or PlayBarLayout.Tiny => Scale(new Thickness(9, 11, 9, 9), size),
+        _ => Scale(new Thickness(15, 11, 15, 15), size)
     };
 
     /// <summary>Takes the Expressive bar's surface back out to the bar's edges, past the padding.</summary>
-    public static Thickness GetSurfaceMargin(PlayBarLayout layout)
+    public static Thickness GetSurfaceMargin(PlayBarLayout layout, PlayBarSizeOption size)
     {
-        Thickness padding = GetBarPadding(layout, default);
+        Thickness padding = GetBarPadding(layout, default, size);
         return new Thickness(-padding.Left, -padding.Top, -padding.Right, -padding.Bottom);
+    }
+
+    private static Thickness Scale(Thickness value, PlayBarSizeOption size)
+    {
+        double scale = PlayBarLayouts.GetScale(size);
+        return new Thickness(Math.Round(value.Left * scale), Math.Round(value.Top * scale), Math.Round(value.Right * scale), Math.Round(value.Bottom * scale));
     }
 
     public static int GetPlayColumn(PlayBarLayout layout) => layout == PlayBarLayout.Standard ? 0 : 1;
@@ -228,9 +238,9 @@ public sealed partial class PlayerControls : UserControl
     }
 
     /// <summary>The corners of two buttons that sit together: round on the outside in the Standard bar, pills in the Expressive one.</summary>
-    public static CornerRadius GetPairCorners(PlayBarLayout layout, bool isSecond)
+    public static CornerRadius GetPairCorners(PlayBarLayout layout, PlayBarSizeOption size, bool isSecond)
     {
-        if (layout != PlayBarLayout.Standard) return new CornerRadius(24);
+        if (layout != PlayBarLayout.Standard) return new CornerRadius(Math.Round(24 * PlayBarLayouts.GetScale(size)));
         double radius = AppearanceResources.ControlRadius;
         return isSecond ? new CornerRadius(0, radius, radius, 0) : new CornerRadius(radius, 0, 0, radius);
     }
@@ -249,7 +259,7 @@ public sealed partial class PlayerControls : UserControl
     {
         if (IsExpressive) return;
         double width = ViewModel.IsMinimal ? ViewModel.BarWidth : double.PositiveInfinity;
-        TimeDisplay.SetFigure(null, width >= 420);
+        TimeDisplay.SetFigure(null, width >= 420, PlayBarLayouts.GetScale(ViewModel.BarSize));
 
         // Picture in picture hides Shuffle with a visual state, which a value set here would undo.
         if (!ViewModel.IsCompact) ShuffleButton.Visibility = ShowWhen(width >= 340 && !Clip.IsClipping);
@@ -258,7 +268,7 @@ public sealed partial class PlayerControls : UserControl
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlayerControlsViewModel.BarLayout) or nameof(PlayerControlsViewModel.IsPlaying)
-            or nameof(PlayerControlsViewModel.PlayerShowChapters))
+            or nameof(PlayerControlsViewModel.PlayerShowChapters) or nameof(PlayerControlsViewModel.BarSize))
         {
             UpdateBar();
         }
@@ -289,10 +299,15 @@ public sealed partial class PlayerControls : UserControl
         double width = ViewModel.BarWidth;
         LimitedAudioNote.Visibility = ShowWhen(Clip.HasLimitedAudio && (!IsExpressive || PlayBarLayouts.ShowsLimitedAudioWords(width)));
         SeekBar.SetExpressive(IsExpressive, ViewModel.IsPlaying, isClipping);
-        bool wasExpressive = _standardValues.Count > 0;
-        if (!IsExpressive)
+        PlayBarSizeOption size = ViewModel.BarSize;
+        double scale = PlayBarLayouts.GetScale(size);
+        double S(double value) => Math.Round(value * scale);
+        bool wasExpressive = _isExpressiveApplied;
+        _isExpressiveApplied = IsExpressive;
+
+        // The Standard bar starts again from its own values each time; the Expressive bar only when it first appears.
+        if (!IsExpressive || !wasExpressive)
         {
-            if (!wasExpressive) return;
             foreach (((DependencyObject target, DependencyProperty property), object value) in _standardValues)
             {
                 if (value == DependencyProperty.UnsetValue) target.ClearValue(property);
@@ -300,13 +315,18 @@ public sealed partial class PlayerControls : UserControl
             }
 
             _standardValues.Clear();
+        }
+
+        if (!IsExpressive)
+        {
+            if (scale != 1) ScaleStandardBar(size);
             UpdateMiniPlayer();
             return;
         }
 
         bool isTight = layout is PlayBarLayout.Small or PlayBarLayout.Tiny;
         Set(BarSurface, VisibilityProperty, Visibility.Visible);
-        Set(AdaptiveHiddenControlSizeTrigger, ControlSizeTrigger.MaxWidthProperty, PlayBarLayouts.MediumMinWidth);
+        Set(AdaptiveHiddenControlSizeTrigger, ControlSizeTrigger.MaxWidthProperty, S(PlayBarLayouts.MediumMinWidth));
 
         // Groups
         Thickness groupPadding = isTight ? default : new Thickness(4, 0, 4, 0);
@@ -318,8 +338,9 @@ public sealed partial class PlayerControls : UserControl
                      (WindowGroup, WindowFill, WindowButtons)
                  })
         {
-            Set(group, HeightProperty, 56d);
+            Set(group, HeightProperty, S(56));
             Set(fill, VisibilityProperty, Visibility.Visible);
+            Set(fill, Border.CornerRadiusProperty, new CornerRadius(S(28)));
             Set(buttons, MarginProperty, groupPadding);
         }
 
@@ -328,10 +349,10 @@ public sealed partial class PlayerControls : UserControl
 
         foreach (StackPanel buttons in new[] { VolumeButtons, TrackButtons, WindowButtons })
         {
-            Set(buttons, StackPanel.SpacingProperty, isTight ? 0d : 2d);
+            Set(buttons, StackPanel.SpacingProperty, isTight || scale < 0.9 ? 0d : 2d);
         }
 
-        Set(SecondaryControls, StackPanel.SpacingProperty, isTight ? 4d : 8d);
+        Set(SecondaryControls, StackPanel.SpacingProperty, S(isTight ? 4 : 8));
 
         // A group with nothing left in it goes too.
         Set(TrackGroup, VisibilityProperty, ShowWhen(!isClipping));
@@ -340,25 +361,23 @@ public sealed partial class PlayerControls : UserControl
         // Buttons
         object buttonStyle = Resources["PlayBarButtonStyle"];
         object toggleStyle = Resources["PlayBarToggleButtonStyle"];
-        foreach (Button button in new[]
+        double iconSize = PlayBarLayouts.GetIconSize(size, true);
+        foreach (ButtonBase button in new ButtonBase[]
                  {
                      PreviousButton, NextButton, VolumeButton, AudioAndCaptionButton, CompactOverlayButton,
-                     FullscreenButton, MoreButton
+                     FullscreenButton, MoreButton, ShuffleButton, RepeatButton
                  })
         {
-            Set(button, StyleProperty, buttonStyle);
+            Set(button, StyleProperty, button is ToggleButton ? toggleStyle : buttonStyle);
             Set(button, MarginProperty, default(Thickness));
-            SetIconSize(button.Content);
+            Set(button, WidthProperty, S(48));
+            Set(button, HeightProperty, S(48));
+            // Previous and Next take their corners from GetPairCorners.
+            if (button != PreviousButton && button != NextButton) Set(button, CornerRadiusProperty, new CornerRadius(S(24)));
+            SetIconSize(button.Content, iconSize);
         }
 
-        foreach (ToggleButton button in new[] { ShuffleButton, RepeatButton })
-        {
-            Set(button, StyleProperty, toggleStyle);
-            Set(button, MarginProperty, default(Thickness));
-            SetIconSize(button.Content);
-        }
-
-        SetIconSize(AudioAndCaptionIcon);
+        SetIconSize(AudioAndCaptionIcon, iconSize);
         Set(TrackWarningBadge, MarginProperty, new Thickness(0, 0, 7, 7));
 
         // Tab follows the order on screen.
@@ -366,20 +385,24 @@ public sealed partial class PlayerControls : UserControl
         Set(PlayPauseButton, TabIndexProperty, 1);
         Set(NextButton, TabIndexProperty, 2);
 
-        Set(PlayPauseButton, WidthProperty, 84d);
-        Set(PlayPauseButton, HeightProperty, 56d);
-        Set(PlayPauseButton, MarginProperty, isTight || isClipping ? default : new Thickness(6, 0, 6, 0));
+        Set(PlayPauseButton, WidthProperty, S(84));
+        Set(PlayPauseButton, HeightProperty, S(56));
+        Set(PlayPauseButton, MarginProperty, isTight || isClipping ? default : new Thickness(S(6), 0, S(6), 0));
         Set(PlayPauseButton, CornerRadiusProperty, new CornerRadius(_playRadius.Value));
-        _playRadius.MoveTo(ViewModel.IsPlaying ? PlayingPlayRadius : PausedPlayRadius, wasExpressive);
+        SetIconSize(PlayPauseButton.Content, S(PlayIconSize));
+        _playRadius.MoveTo(S(ViewModel.IsPlaying ? PlayingPlayRadius : PausedPlayRadius), wasExpressive);
 
         // While clipping, the volume slider sits in its button's flyout, which leaves room for the marks' times.
         bool hasSlider = layout == PlayBarLayout.Wide && !isClipping;
         Set(VolumeButton, VisibilityProperty, ShowWhen(!hasSlider));
         Set(VolumeControl, VisibilityProperty, ShowWhen(hasSlider));
         Set(VolumeControl, VolumeControl.VolumeToggleButtonStyleProperty, toggleStyle);
-        Set(VolumeControl, WidthProperty, 156d);
+        Set(VolumeControl, WidthProperty, S(156));
         Set(VolumeControl, MarginProperty, new Thickness(0, 0, 10, 0));
-        SetIconSize(VolumeControl.VolumeIcon);
+        Set(VolumeControl.VolumeToggleButton, WidthProperty, S(48));
+        Set(VolumeControl.VolumeToggleButton, HeightProperty, S(48));
+        Set(VolumeControl.VolumeToggleButton, CornerRadiusProperty, new CornerRadius(S(24)));
+        SetIconSize(VolumeControl.VolumeIcon, iconSize);
 
         // Time and chapter
         bool hasChapter = GetChapterVisibility(
@@ -387,29 +410,60 @@ public sealed partial class PlayerControls : UserControl
         bool hasLength = !isClipping && layout != PlayBarLayout.Tiny && !(layout == PlayBarLayout.Small && hasChapter);
         // An hour or more takes two more figures, which the narrowest bar only has room for at a smaller size.
         bool isLong = SeekBar.ViewModel.Length >= TimeSpan.FromHours(1).TotalMilliseconds;
-        TimeDisplay.SetFigure(layout switch { PlayBarLayout.Tiny => isLong ? 22 : 28, PlayBarLayout.Small => 32, _ => 40 }, hasLength);
+        TimeDisplay.SetFigure(S(layout switch { PlayBarLayout.Tiny => isLong ? 22 : 28, PlayBarLayout.Small => 32, _ => 40 }), hasLength);
         Set(TimeDisplay, MarginProperty, new Thickness(isTight ? 8 : 10, 0, 0, 0));
         Set(TimeDisplay, VisibilityProperty, ShowWhen(!isClipping || layout != PlayBarLayout.Tiny));
         Set(ChaptersMenuItem, VisibilityProperty, ShowWhen(layout == PlayBarLayout.Tiny && !isClipping
             && ViewModel.PlayerShowChapters && SeekBar.ViewModel.Chapters.Count > 0));
         Set(ChapterButton, StyleProperty, buttonStyle);
         Set(ChapterButton, PaddingProperty, new Thickness(12, 0, 12, 1));
+        Set(ChapterButton, HeightProperty, S(48));
+        Set(ChapterButton, CornerRadiusProperty, new CornerRadius(S(24)));
 
-        UpdateClipControls(width, isTight);
+        UpdateClipControls(width, isTight, scale);
+    }
+
+    /// <summary>Resizes the Standard bar's buttons for the Bar size setting. Its icons change less than the buttons.</summary>
+    private void ScaleStandardBar(PlayBarSizeOption size)
+    {
+        double scale = PlayBarLayouts.GetScale(size);
+        double S(double value) => Math.Round(value * scale);
+        double iconSize = PlayBarLayouts.GetIconSize(size, false);
+        foreach (ButtonBase button in new ButtonBase[]
+                 {
+                     PreviousButton, NextButton, VolumeButton, AudioAndCaptionButton, CompactOverlayButton, FullscreenButton,
+                     MoreButton, ShuffleButton, RepeatButton, VolumeControl.VolumeToggleButton, MarkInButton, MarkOutButton,
+                     CancelClipButton, ChapterButton, SaveClipButton, ConvertAudioButton
+                 })
+        {
+            // Buttons sized by their words keep an automatic width.
+            if (!double.IsNaN(button.Width)) Set(button, WidthProperty, S(button.Width));
+            Set(button, HeightProperty, S(button.Height));
+            SetIconSize(button.Content, iconSize);
+        }
+
+        SetIconSize(AudioAndCaptionIcon, iconSize);
+        SetIconSize(VolumeControl.VolumeIcon, iconSize);
+        SetIconSize(PlayPauseButton.Content, S(PlayIconSize));
+        Set(PlayPauseButton, WidthProperty, S(PlayPauseButton.Width));
+        Set(PlayPauseButton, HeightProperty, S(PlayPauseButton.Height));
+        Set(VolumeControl, WidthProperty, S(VolumeControl.Width));
+        Set(AdaptiveHiddenControlSizeTrigger, ControlSizeTrigger.MaxWidthProperty, S(AdaptiveHiddenControlSizeTrigger.MaxWidth));
     }
 
     /// <summary>Dresses the clipping controls for the Expressive bar.</summary>
-    private void UpdateClipControls(double width, bool isTight)
+    private void UpdateClipControls(double width, bool isTight, double scale)
     {
-        bool hasWords = PlayBarLayouts.ShowsClipWords(width, Clip.HasLimitedAudio);
-        bool hasConvertWords = PlayBarLayouts.ShowsConvertWords(width);
+        double S(double value) => Math.Round(value * scale);
+        bool hasWords = PlayBarLayouts.ShowsClipWords(width / scale, Clip.HasLimitedAudio);
+        bool hasConvertWords = PlayBarLayouts.ShowsConvertWords(width / scale);
         double gap = isTight ? 4 : 8;
         Thickness wordPadding = new(20, 0, 20, 0);
 
         Set(ClipBand, MarginProperty, new Thickness(8, 0, 8, 4));
         foreach (Rectangle band in new[] { BandFill, BandOutline })
         {
-            Set(band, HeightProperty, 34d);
+            Set(band, HeightProperty, S(34));
             Set(band, Rectangle.RadiusXProperty, 12d);
             Set(band, Rectangle.RadiusYProperty, 12d);
         }
@@ -436,26 +490,35 @@ public sealed partial class PlayerControls : UserControl
         {
             Set(button, StyleProperty, outlineStyle);
             Set(button, MarginProperty, default(Thickness));
+            Set(button, HeightProperty, S(48));
+            Set(button, MinWidthProperty, S(48));
+            if (button == CancelClipButton) Set(button, CornerRadiusProperty, new CornerRadius(S(24)));
             Set(button, PaddingProperty, hasWords ? wordPadding : default);
             Set(button, ContentControl.ContentProperty, hasWords ? words : icon);
         }
 
         Set(SaveClipButton, StyleProperty, Resources["PlayBarAccentButtonStyle"]);
+        Set(SaveClipButton, HeightProperty, S(48));
+        Set(SaveClipButton, MinWidthProperty, S(48));
+        Set(SaveClipButton, CornerRadiusProperty, new CornerRadius(S(24)));
         Set(SaveClipButton, PaddingProperty, hasWords ? wordPadding : default);
         Set(SaveClipIcon, VisibilityProperty, ShowWhen(!hasWords));
         Set(SaveClipText, VisibilityProperty, ShowWhen(hasWords));
         Set(SaveClipText, TextBlock.TextProperty, Strings.Resources.ClipSave);
 
         Set(ConvertAudioButton, StyleProperty, Resources["PlayBarOutlineToggleButtonStyle"]);
+        Set(ConvertAudioButton, HeightProperty, S(48));
+        Set(ConvertAudioButton, MinWidthProperty, S(48));
+        Set(ConvertAudioButton, CornerRadiusProperty, new CornerRadius(S(24)));
         Set(ConvertAudioButton, PaddingProperty, hasConvertWords ? wordPadding : new Thickness(8, 0, 8, 0));
         Set(ConvertAudioText, VisibilityProperty, ShowWhen(hasConvertWords));
         Set(ConvertAudioIcon, VisibilityProperty, ShowWhen(!hasConvertWords));
     }
 
     [DynamicWindowsRuntimeCast(typeof(FontIcon))]
-    private void SetIconSize(object? content)
+    private void SetIconSize(object? content, double size)
     {
-        if (content is FontIcon icon) Set(icon, FontIcon.FontSizeProperty, 18d);
+        if (content is FontIcon icon) Set(icon, FontIcon.FontSizeProperty, size);
     }
 
     /// <summary>Changes a property for the Expressive bar, and remembers the Standard bar's value the first time.</summary>
