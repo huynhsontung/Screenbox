@@ -20,6 +20,4 @@ public sealed partial class PlaylistItemViewModel : ObservableObject, IMediaCont
         ArgumentNullException.ThrowIfNull(media);
         Media = media;
     }
-
-    public override string ToString() => Media.ToString();
 }

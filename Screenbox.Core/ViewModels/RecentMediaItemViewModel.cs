@@ -65,6 +65,4 @@ public sealed partial class RecentMediaItemViewModel : ObservableRecipient,
         IsMediaActive = isActive;
         IsPlaying = isActive && state.IsPlaying;
     }
-
-    public override string ToString() => Media.ToString();
 }
