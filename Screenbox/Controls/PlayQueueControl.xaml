@@ -235,7 +235,7 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:QueueItemViewModel">
                     <controls:MediaListViewItem
-                        AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Media.Name, Media.Caption)}"
+                        AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Media.Name, Media.Caption), Mode=OneWay}"
                         IsIconVisible="True"
                         PlayCommand="{StaticResource PlaySingleCommand}" />
                 </DataTemplate>

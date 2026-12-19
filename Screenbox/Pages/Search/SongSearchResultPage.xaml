@@ -75,7 +75,7 @@
             Style="{StaticResource MediaListViewStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:MediaViewModel">
-                    <controls:MediaListViewItem AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption)}" PlayCommand="{StaticResource PlaySongCommand}" />
+                    <controls:MediaListViewItem AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleName(Name, Caption), Mode=OneWay}" PlayCommand="{StaticResource PlaySongCommand}" />
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>
