@@ -150,7 +150,7 @@ public class M3uPlaylistMediaSource : FileMediaSource, IExpandableMediaSource
     {
         const string prefix = "#EXTINF:";
         var body = line.Substring(prefix.Length);
-        var commaIndex = body.IndexOf(',');
+        var commaIndex = IndexOfTitleSeparator(body);
         if (commaIndex < 0)
             return (string.Empty, default);
 
@@ -168,5 +168,29 @@ public class M3uPlaylistMediaSource : FileMediaSource, IExpandableMediaSource
         }
 
         return (string.IsNullOrEmpty(title) ? string.Empty : title, duration);
+    }
+
+    /// <summary>
+    /// Finds the comma that separates the duration and attributes from the title,
+    /// skipping commas inside quoted attribute values (e.g. <c>group-title="News, World"</c>).
+    /// </summary>
+    private static int IndexOfTitleSeparator(string body)
+    {
+        bool inQuotes = false;
+        for (int i = 0; i < body.Length; i++)
+        {
+            char c = body[i];
+            if (c == '"')
+            {
+                inQuotes = !inQuotes;
+            }
+            else if (c == ',' && !inQuotes)
+            {
+                return i;
+            }
+        }
+
+        // Unbalanced quotes: fall back to the first comma
+        return body.IndexOf(',');
     }
 }

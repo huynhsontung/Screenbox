@@ -129,6 +129,31 @@ public class MediaSourceTests
     }
 
     [Test]
+    public async Task M3uPlaylistMediaSource_ExpandAsync_IgnoresCommasInQuotedExtInfAttributes()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.m3u8");
+        try
+        {
+            await File.WriteAllTextAsync(tempFile, "#EXTM3U\n#EXTINF:-1 tvg-logo=\"https://example.com/w_100,h_100/logo.png\" group-title=\"News, World\",World News HD\nhttps://example.com/live/news.m3u8\n#EXTINF:120 tvg-name=\"Song\",Artist, The - Song\nhttps://example.com/song.mp3");
+            var source = (M3uPlaylistMediaSource)_factory.Create(tempFile);
+            var items = await source.ExpandAsync();
+
+            await Assert.That(items.Count).IsEqualTo(2);
+            await Assert.That(items[0].Title).IsEqualTo("World News HD");
+            await Assert.That(items[0].Duration).IsNull();
+            await Assert.That(items[1].Title).IsEqualTo("Artist, The - Song");
+            await Assert.That(items[1].Duration).IsEqualTo(TimeSpan.FromSeconds(120));
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
     public async Task M3uPlaylistMediaSource_ExpandAsync_HlsStreamManifest_ReturnsEmptyForDirectPlayback()
     {
         string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.m3u8");
