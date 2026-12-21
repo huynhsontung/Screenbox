@@ -568,21 +568,25 @@ public sealed partial class PlayerPage : Page
             PlaybackCommandKind.Scale when value is double scale => Strings.Resources.ScaleStatus($"{scale * 100:0.##}%"),
             PlaybackCommandKind.Subtitle when value is string label => Strings.Resources.SubtitleStatus(label),
             PlaybackCommandKind.SubtitleOff => Strings.Resources.SubtitleStatus(Strings.Resources.None),
-            PlaybackCommandKind.VideoRotate when value is int degrees => Strings.Resources.VideoRotationStatusMessage(degrees),
-            PlaybackCommandKind.VideoFlip when value is (bool horizontal, bool vertical)
-                => Strings.Resources.VideoFlipStatusMessage(GetVideoFlipStatusValue(horizontal, vertical)),
-            PlaybackCommandKind.VideoTransformReset => Strings.Resources.VideoTransformResetStatusMessage,
+            PlaybackCommandKind.VideoTransform when value is VideoTransform transform
+                => GetVideoTransformStatusMessage(transform),
+            PlaybackCommandKind.VideoSettingsReset => Strings.Resources.VideoSettingsResetStatusMessage,
             _ when value is string str => str,
             _ => string.Empty,
         };
     }
 
-    private static string GetVideoFlipStatusValue(bool horizontal, bool vertical) => (horizontal, vertical) switch
+    private static string GetVideoTransformStatusMessage(VideoTransform transform) => transform switch
     {
-        (true, true) => Strings.Resources.VideoFlipBoth,
-        (true, false) => Strings.Resources.VideoFlipHorizontal,
-        (false, true) => Strings.Resources.VideoFlipVertical,
-        (false, false) => Strings.Resources.None,
+        VideoTransform.Normal => Strings.Resources.VideoTransformStatusMessage(Strings.Resources.None),
+        VideoTransform.Rotate90 => Strings.Resources.VideoTransformRotationStatusMessage(90),
+        VideoTransform.Rotate180 => Strings.Resources.VideoTransformRotationStatusMessage(180),
+        VideoTransform.Rotate270 => Strings.Resources.VideoTransformRotationStatusMessage(270),
+        VideoTransform.FlipHorizontal => Strings.Resources.VideoTransformStatusMessage(Strings.Resources.FlipHorizontal),
+        VideoTransform.FlipVertical => Strings.Resources.VideoTransformStatusMessage(Strings.Resources.FlipVertical),
+        VideoTransform.Transpose => Strings.Resources.VideoTransformRotationAndFlipStatusMessage(90, Strings.Resources.FlipHorizontal),
+        VideoTransform.AntiTranspose => Strings.Resources.VideoTransformRotationAndFlipStatusMessage(90, Strings.Resources.FlipVertical),
+        _ => string.Empty,
     };
 
     private HorizontalAlignment GetBadgeHorizontalAlignment(PlaybackCommandKind kind)
