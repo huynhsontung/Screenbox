@@ -31,7 +31,7 @@ public sealed partial class VlcNetworkBrowserBackend : INetworkBrowserBackend
     [GeneratedRegex("""<a\b(?<attrs>(?:"[^"]*"|'[^']*'|[^>"'])*)>""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AnchorTagRegex();
 
-    [GeneratedRegex("""(?<name>[a-zA-Z0-9:-]+)(?:\s*=\s*(?:"(?<val>[^"]*)"|'(?<val>[^']*)'|(?<val>[^\s>]+)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""(?<![a-zA-Z0-9_.:-])(?<name>[a-zA-Z0-9_.:-]+)(?:\s*=\s*(?:"(?<val>[^"]*)"|'(?<val>[^']*)'|(?<val>[^\s>]+)))?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HtmlAttributeRegex();
 
     public VlcNetworkBrowserBackend(ILogger<VlcNetworkBrowserBackend> logger)

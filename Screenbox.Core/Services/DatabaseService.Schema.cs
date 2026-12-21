@@ -74,6 +74,7 @@ public sealed partial class DatabaseService
         connection.Open();
 
         ExecuteNonQuery(connection, "PRAGMA journal_mode=WAL;");
+        VerifyDatabaseIntegrity(connection);
         ExecuteNonQuery(connection, "PRAGMA foreign_keys=OFF;");
 
         bool migrationComplete;
@@ -148,6 +149,17 @@ public sealed partial class DatabaseService
     private static bool IsDatabaseCorrupt(SqliteException ex)
     {
         return ex.SqliteErrorCode is SqliteCorruptErrorCode or SqliteNotADbErrorCode;
+    }
+
+    private static void VerifyDatabaseIntegrity(SqliteConnection connection)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "PRAGMA quick_check(1);";
+        object? result = cmd.ExecuteScalar();
+        if (result is not string status || !string.Equals(status, "ok", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SqliteException($"SQLite quick_check failed: {result ?? "null"}", SqliteCorruptErrorCode);
+        }
     }
 
     private static void EnsureReplaceableTable(SqliteConnection connection, string tableName, string createSql, params string[] expectedColumns)

@@ -103,7 +103,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _storageDeviceRefreshTimer = _dispatcherQueue.CreateTimer();
 
-        if (SystemInformation.IsXbox)
+        if (_platformInfo.IsXbox)
         {
             _portableStorageDeviceWatcher = DeviceInformation.CreateWatcher(DeviceClass.PortableStorageDevice);
             _portableStorageDeviceWatcher.Updated += OnPortableStorageDeviceChanged;
@@ -138,7 +138,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
     partial void OnSearchRemovableStorageChanged(bool value)
     {
         LibrarySettings.SearchRemovableStorage = value;
-        if (SystemInformation.IsXbox && RemovableStorageFolders.Count > 0)
+        if (_platformInfo.IsXbox && RemovableStorageFolders.Count > 0)
         {
             _dispatcherQueue.TryEnqueue(async () => await RefreshLibrariesAsync());
         }
@@ -273,7 +273,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
 
     public void OnNavigatedFrom()
     {
-        if (SystemInformation.IsXbox)
+        if (_platformInfo.IsXbox)
             _portableStorageDeviceWatcher?.Stop();
     }
 
@@ -339,9 +339,9 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient
 
     private async Task UpdateRemovableStorageFoldersAsync()
     {
-        if (SystemInformation.IsXbox)
+        if (_platformInfo.IsXbox)
         {
-            if (SystemInformation.IsKnownFolderRequestAccessSupported)
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
             {
                 var accessStatus = await KnownFolders.RequestAccessAsync(KnownFolderId.RemovableDevices);
                 if (accessStatus != KnownFoldersAccessStatus.Allowed)

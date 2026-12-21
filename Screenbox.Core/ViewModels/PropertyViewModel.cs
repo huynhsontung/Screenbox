@@ -35,6 +35,7 @@ public sealed partial class PropertyViewModel : ObservableObject
     private readonly PlayerContext _playerContext;
     private readonly IPlayerService _playerService;
     private readonly IPlayQueueBufferManager _bufferManager;
+    private readonly IPlatformInfoService _platformInfo;
     private StorageFile? _mediaFile;
     private Uri? _mediaUri;
     private string? _mediaFilePath;
@@ -45,7 +46,8 @@ public sealed partial class PropertyViewModel : ObservableObject
         IPlaybackMetadataService playbackMetadataService,
         PlayerContext playerContext,
         IPlayerService playerService,
-        IPlayQueueBufferManager bufferManager)
+        IPlayQueueBufferManager bufferManager,
+        IPlatformInfoService platformInfo)
     {
         _filesService = filesService;
         _sourceMetadataService = sourceMetadataService;
@@ -53,6 +55,7 @@ public sealed partial class PropertyViewModel : ObservableObject
         _playerContext = playerContext;
         _playerService = playerService;
         _bufferManager = bufferManager;
+        _platformInfo = platformInfo;
     }
 
     /// <summary>
@@ -150,7 +153,7 @@ public sealed partial class PropertyViewModel : ObservableObject
                 _mediaFile = fileSource.StorageFile;
                 _mediaFilePath = fileSource.Path;
                 _mediaUri = null;
-                CanNavigateToFile = !SystemInformation.IsXbox;
+                CanNavigateToFile = !_platformInfo.IsXbox;
                 fileEntries.Add(new MediaMetadata(MediaProperty.FileType, fileSource.FileType));
                 if (_mediaFile != null)
                 {
@@ -163,7 +166,7 @@ public sealed partial class PropertyViewModel : ObservableObject
                 _mediaFile = null;
                 _mediaFilePath = null;
                 _mediaUri = uriSource.Uri;
-                CanNavigateToFile = !SystemInformation.IsXbox && uriSource.Uri.IsFile;
+                CanNavigateToFile = !_platformInfo.IsXbox && uriSource.Uri.IsFile;
                 break;
         }
 
@@ -176,7 +179,7 @@ public sealed partial class PropertyViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanNavigateToFile))]
     private void OpenFileLocation()
     {
-        if (SystemInformation.IsXbox) return;
+        if (_platformInfo.IsXbox) return;
 
         if (_mediaFile != null)
             _filesService.OpenFileLocationAsync(_mediaFile);

@@ -44,16 +44,18 @@ public sealed partial class LivelyWallpaperSelectorViewModel : ObservableRecipie
     private readonly ILivelyWallpaperService _wallpaperService;
     private readonly IFilesService _filesService;
     private readonly PlayerSettingsContext _playerSettings;
+    private readonly IPlatformInfoService _platformInfo;
     private readonly DispatcherQueue _dispatcherQueue;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LivelyWallpaperSelectorViewModel"/> class.
     /// </summary>
-    public LivelyWallpaperSelectorViewModel(ILivelyWallpaperService wallpaperService, IFilesService filesService, PlayerSettingsContext playerSettings)
+    public LivelyWallpaperSelectorViewModel(ILivelyWallpaperService wallpaperService, IFilesService filesService, PlayerSettingsContext playerSettings, IPlatformInfoService platformInfo)
     {
         _wallpaperService = wallpaperService;
         _filesService = filesService;
         _playerSettings = playerSettings;
+        _platformInfo = platformInfo;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         Messenger.Register<PropertyChangedMessage<LivelyWallpaperModel?>>(this);
@@ -93,7 +95,7 @@ public sealed partial class LivelyWallpaperSelectorViewModel : ObservableRecipie
     [RelayCommand]
     private async Task OpenWallpaperLocation(LivelyWallpaperModel model)
     {
-        if (SystemInformation.IsXbox) return;
+        if (_platformInfo.IsXbox) return;
 
         try
         {
@@ -110,7 +112,7 @@ public sealed partial class LivelyWallpaperSelectorViewModel : ObservableRecipie
     [RelayCommand]
     private async Task BrowseVisualizer()
     {
-        if (SystemInformation.IsXbox) return;
+        if (_platformInfo.IsXbox) return;
 
         IReadOnlyList<StorageFile>? files = await _filesService.PickMultipleFilesAsync(".zip");
         if (files is null || files.Count == 0)

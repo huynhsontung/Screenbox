@@ -118,6 +118,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     private readonly PlayerContext _playerContext;
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly IPlayerFocusService _playerFocusService;
+    private readonly IPlatformInfoService _platformInfo;
     private volatile bool _visibilityOverride;
     private int _visibilityOverrideVersion;
     private bool _resizeNext;
@@ -132,7 +133,8 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         IMediaThumbnailService thumbnailService,
         PlayerContext playerContext,
         INavigationService navigationService, MediaViewModelFactory mediaFactory,
-        IPlayerFocusService playerFocusService)
+        IPlayerFocusService playerFocusService,
+        IPlatformInfoService platformInfo)
     {
         _windowService = windowService;
         _playerSettings = playerSettings;
@@ -144,6 +146,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
         _playerContext = playerContext;
         _mediaFactory = mediaFactory;
         _playerFocusService = playerFocusService;
+        _platformInfo = platformInfo;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _openingTimer = _dispatcherQueue.CreateTimer();
         _controlsVisibilityTimer = _dispatcherQueue.CreateTimer();
@@ -184,7 +187,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     public void Receive(VisualizerChangedMessage message)
     {
         if (message.Path is null) return;
-        ShowVisualizer = !SystemInformation.IsXbox && AudioOnly && !string.IsNullOrEmpty(message.Path);
+        ShowVisualizer = !_platformInfo.IsXbox && AudioOnly && !string.IsNullOrEmpty(message.Path);
     }
 
     public void Receive(TogglePlayerVisibilityMessage message)
@@ -682,7 +685,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     /// <param name="currentSize">The size of the current window.</param>
     public void HandleResizeKey(VirtualKey key, VirtualKeyModifiers modifiers, Size currentSize)
     {
-        if (SystemInformation.IsXbox || MediaPlayer is null)
+        if (_platformInfo.IsXbox || MediaPlayer is null)
             return;
 
         var videoSize = new Size(MediaPlayer.NaturalVideoWidth, MediaPlayer.NaturalVideoHeight);
@@ -725,7 +728,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     public void HiddenButtonOnClick()
     {
         ControlsHidden = false;
-        if (SystemInformation.IsDesktop)
+        if (_platformInfo.IsDesktop)
         {
             // On Desktop, user expect Space to pause without needing to see the controls
             Messenger.Send(new TogglePlayPauseMessage(true));
@@ -874,7 +877,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
     {
         Media = current;
         AudioOnly = current == null || current.MediaType == MediaPlaybackType.Music;
-        ShowVisualizer = !SystemInformation.IsXbox && current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
+        ShowVisualizer = !_platformInfo.IsXbox && current != null && AudioOnly && !string.IsNullOrEmpty(_playerSettings.LivelyActivePath);
         if (current != null)
         {
             // Auto-resize player window
@@ -930,7 +933,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private void OnNaturalVideoSizeChanged(IMediaPlayer sender, EventArgs args)
     {
-        if (SystemInformation.IsXbox || (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always)) return;
+        if (_platformInfo.IsXbox || (!_resizeNext && _playerSettings.AutoResize != PlayerAutoResizeOption.Always)) return;
         _resizeNext = false;
 
         _dispatcherQueue.TryEnqueue(() =>
@@ -948,7 +951,7 @@ public sealed partial class PlayerPageViewModel : ObservableRecipient,
 
     private double? ResizeWindow(Size desiredSize, double scalar = 1)
     {
-        if (SystemInformation.IsXbox || scalar < 0 || _windowService.ViewMode != WindowViewMode.Default) return null;
+        if (_platformInfo.IsXbox || scalar < 0 || _windowService.ViewMode != WindowViewMode.Default) return null;
         double actualScalar = _windowService.ResizeWindow(desiredSize, scalar);
         return actualScalar > 0 ? actualScalar : null;
     }

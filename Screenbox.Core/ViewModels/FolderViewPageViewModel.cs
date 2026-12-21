@@ -41,6 +41,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     private readonly IFilesService _filesService;
     private readonly INavigationService _navigationService;
     private readonly StorageItemViewModelFactory _storageVmFactory;
+    private readonly IPlatformInfoService _platformInfo;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _loadingTimer;
     private readonly List<MediaViewModel> _playableItems = [];
@@ -48,11 +49,12 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     private object? _source;
 
     public FolderViewPageViewModel(IFilesService filesService, INavigationService navigationService,
-        StorageItemViewModelFactory storageVmFactory)
+        StorageItemViewModelFactory storageVmFactory, IPlatformInfoService platformInfo)
     {
         _filesService = filesService;
         _storageVmFactory = storageVmFactory;
         _navigationService = navigationService;
+        _platformInfo = platformInfo;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _loadingTimer = _dispatcherQueue.CreateTimer();
 
@@ -118,7 +120,7 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
                 // VideosPage needs to serialize navigation state so it cannot set nav data
                 try
                 {
-                    BreadcrumbLocations = [SystemInformation.IsXbox ? KnownFolders.RemovableDevices : KnownFolders.VideosLibrary];
+                    BreadcrumbLocations = [_platformInfo.IsXbox ? KnownFolders.RemovableDevices : KnownFolders.VideosLibrary];
                     Breadcrumbs = [BreadcrumbLocations[0].DisplayName];
                     NavData = new NavigationMetadata(typeof(VideosPageViewModel), BreadcrumbLocations);
                     await FetchFolderContentAsync(BreadcrumbLocations[0]);

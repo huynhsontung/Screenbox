@@ -239,6 +239,14 @@ public sealed partial class PlayerPage : Page, IRecipient<TenFootModeChangedMess
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (!WeakReferenceMessenger.Default.IsRegistered<TenFootModeChangedMessage>(this))
+        {
+            WeakReferenceMessenger.Default.Register(this);
+        }
+
+        UpdateBackgroundAcrylicOpacity(ActualTheme);
+        UpdateMiniPlayerMargin();
+        UpdateTenFootSurfaces();
         _playerFocusService.InputPaneVisibilityChanged -= PlayerFocusService_OnInputPaneVisibilityChanged;
         _playerFocusService.InputPaneVisibilityChanged += PlayerFocusService_OnInputPaneVisibilityChanged;
 

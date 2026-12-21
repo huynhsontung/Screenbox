@@ -36,7 +36,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     /// </summary>
     public PlayQueueContext PlayQueue { get; }
 
-    public bool ShouldBeAdaptive => !IsCompact && SystemInformation.IsDesktop;
+    public bool ShouldBeAdaptive => !IsCompact && _platformInfo.IsDesktop;
 
     /// <summary>
     /// Gets a value that indicates whether the current playback item has exactly one subtitle track.
@@ -73,6 +73,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
     private readonly PlayerContext _playerContext;
     private readonly IFilesService _filesService;
     private readonly IPlayQueueCoordinator _coordinator;
+    private readonly IPlatformInfoService _platformInfo;
 
     private Size _aspectRatio;
 
@@ -82,7 +83,8 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         IPlayQueueCoordinator coordinator,
         PlayerSettingsContext playerSettings,
         IWindowService windowService,
-        PlayerContext playerContext)
+        PlayerContext playerContext,
+        IPlatformInfoService platformInfo)
     {
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _windowService = windowService;
@@ -90,6 +92,7 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         _playerContext = playerContext;
         _filesService = filesService;
         _coordinator = coordinator;
+        _platformInfo = platformInfo;
         IsAdvancedModeActive = playerSettings.AdvancedMode;
         IsMinimal = true;
         IsDisplayingRemainingTime = playerSettings.ShowRemainingTime;
@@ -364,10 +367,12 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.AspectRatio, value: aspect).ShowMessage());
     }
 
-    [RelayCommand]
+    private bool CanToggleCompactLayout() => !_platformInfo.IsXbox;
+
+    [RelayCommand(CanExecute = nameof(CanToggleCompactLayout))]
     private async Task ToggleCompactLayoutAsync()
     {
-        if (SystemInformation.IsXbox) return;
+        if (_platformInfo.IsXbox) return;
         if (IsCompact)
         {
             await _windowService.TryExitCompactLayoutAsync();
@@ -383,10 +388,12 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         }
     }
 
-    [RelayCommand]
+    private bool CanToggleFullscreen() => !_platformInfo.IsXbox;
+
+    [RelayCommand(CanExecute = nameof(CanToggleFullscreen))]
     private void ToggleFullscreen()
     {
-        if (SystemInformation.IsXbox || IsCompact) return;
+        if (_platformInfo.IsXbox || IsCompact) return;
         if (IsFullscreen)
         {
             _windowService.ExitFullScreen();
@@ -410,14 +417,16 @@ public sealed partial class PlayerControlsViewModel : ObservableRecipient,
         }
     }
 
+    private bool CanSaveSnapshot() => HasVideo && !_platformInfo.IsXbox;
+
     /// <summary>
     /// Saves a snapshot of the current video frame to the configured folder, falling back
     /// to the Pictures library when the folder is not set or cannot be accessed.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(HasVideo))]
+    [RelayCommand(CanExecute = nameof(CanSaveSnapshot))]
     private async Task SaveSnapshotAsync()
     {
-        if (SystemInformation.IsXbox) return;
+        if (_platformInfo.IsXbox) return;
         if (MediaPlayer?.PlaybackState is not (MediaPlaybackState.Paused or MediaPlaybackState.Playing)) return;
         try
         {
