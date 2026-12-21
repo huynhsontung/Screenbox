@@ -138,21 +138,21 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         }
 
         VideoTransform = next;
-        ApplyVideoTransform(PlaybackCommandKind.VideoRotate, degrees);
+        ApplyVideoTransform(showOsd: true);
     }
 
     [RelayCommand]
     private void FlipVideoHorizontal()
     {
         VideoTransform = VideoTransformHelper.FlipHorizontal(VideoTransform);
-        ApplyVideoTransform(PlaybackCommandKind.VideoFlipHorizontal);
+        ApplyVideoTransform(showOsd: true);
     }
 
     [RelayCommand]
     private void FlipVideoVertical()
     {
         VideoTransform = VideoTransformHelper.FlipVertical(VideoTransform);
-        ApplyVideoTransform(PlaybackCommandKind.VideoFlipVertical);
+        ApplyVideoTransform(showOsd: true);
     }
 
     [RelayCommand]
@@ -214,16 +214,16 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         }
 
         VideoTransform = VideoTransform.Normal;
-        ApplyVideoTransform(osdKind: null);
+        ApplyVideoTransform(showOsd: false);
     }
 
-    private void ApplyVideoTransform(PlaybackCommandKind? osdKind, object? osdValue = null)
+    private void ApplyVideoTransform(bool showOsd)
     {
         Messenger.Send(new ChangeVideoTransformMessage(VideoTransform));
 
-        if (osdKind is { } kind)
+        if (showOsd)
         {
-            Messenger.Send(new PlayerOsdUpdateMessage(kind, value: osdValue).ShowMessage());
+            Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.VideoTransform, value: VideoTransform).ShowMessage());
         }
     }
 
