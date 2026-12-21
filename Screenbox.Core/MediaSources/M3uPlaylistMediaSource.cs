@@ -191,6 +191,6 @@ public class M3uPlaylistMediaSource : FileMediaSource, IExpandableMediaSource
         }
 
         // Unbalanced quotes: fall back to the first comma
-        return body.IndexOf(',');
+        return inQuotes ? body.IndexOf(',') : -1;
     }
 }

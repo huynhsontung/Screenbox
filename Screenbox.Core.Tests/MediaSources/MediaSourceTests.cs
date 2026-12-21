@@ -154,6 +154,31 @@ public class MediaSourceTests
     }
 
     [Test]
+    public async Task M3uPlaylistMediaSource_ExpandAsync_HandlesQuotedExtInfEdgeCases()
+    {
+        string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.m3u8");
+        try
+        {
+            await File.WriteAllTextAsync(tempFile, "#EXTM3U\n#EXTINF:-1 group-title=\"News, World\"\nhttps://example.com/no-title.m3u8\n#EXTINF:90 tvg-name=\"Unclosed,Fallback Title\nhttps://example.com/unbalanced.mp3");
+            var source = (M3uPlaylistMediaSource)_factory.Create(tempFile);
+            var items = await source.ExpandAsync();
+
+            await Assert.That(items.Count).IsEqualTo(2);
+            await Assert.That(items[0].Title).IsNull();
+            await Assert.That(items[0].Duration).IsNull();
+            await Assert.That(items[1].Title).IsEqualTo("Fallback Title");
+            await Assert.That(items[1].Duration).IsEqualTo(TimeSpan.FromSeconds(90));
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
     public async Task M3uPlaylistMediaSource_ExpandAsync_HlsStreamManifest_ReturnsEmptyForDirectPlayback()
     {
         string tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.m3u8");
