@@ -953,6 +953,161 @@ public sealed class DatabaseServiceTests
         await Assert.That(keptPlaylist).IsNotNull();
     }
 
+    [Test]
+    public async Task InitializeAsync_PartiallyCorruptDatabase_SalvagesNetworkSourcesSafely()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await initialDbService.InitializeAsync();
+
+        var expectedTimestamp = new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
+        await initialDbService.UpsertNetworkSourceAsync(
+            new NetworkSource("nas_pinned", "Living Room NAS", NetworkProtocol.Smb, "192.168.1.50", "movies", 445, "mediauser", true, expectedTimestamp));
+        await initialDbService.UpsertNetworkSourceAsync(
+            new NetworkSource("dav_unpinned", "Cloud WebDAV", NetworkProtocol.WebDav, "dav.local", "files", 8080, null, false, expectedTimestamp.AddMinutes(-5)));
+        SqliteConnection.ClearAllPools();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        int pageSize;
+        int mediaRecordsRootPage;
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            ExecuteNonQuery(connection, "PRAGMA journal_mode=DELETE;");
+            ExecuteNonQuery(connection, """
+                INSERT INTO network_sources (id, name, protocol, host, share_or_path, port, username, is_pinned, last_accessed)
+                VALUES ('bad_proto_port', 'Damaged Source', 999, 'nas2.local', 'share', 99999, 'user2', 0, -1);
+                """);
+            ExecuteNonQuery(connection, "DROP TABLE media_records;");
+            ExecuteNonQuery(connection, "CREATE TABLE media_records (path TEXT PRIMARY KEY, payload TEXT);");
+
+            using var insertCmd = connection.CreateCommand();
+            insertCmd.CommandText = "INSERT INTO media_records (path, payload) VALUES (@path, @payload);";
+            var pathParam = insertCmd.Parameters.Add("@path", SqliteType.Text);
+            var payloadParam = insertCmd.Parameters.Add("@payload", SqliteType.Text);
+            string payload = new('x', 1000);
+            for (int i = 0; i < 30; i++)
+            {
+                pathParam.Value = $@"C:\Media\dummy_ns_{i}.mp4";
+                payloadParam.Value = payload;
+                insertCmd.ExecuteNonQuery();
+            }
+
+            pageSize = (int)ReadScalarInt64(connection, "PRAGMA page_size;");
+            mediaRecordsRootPage = (int)ReadScalarInt64(connection, "SELECT rootpage FROM sqlite_master WHERE type='table' AND name='media_records';");
+        }
+
+        SqliteConnection.ClearAllPools();
+        await CorruptDatabasePagesAsync(dbPath, pageSize, mediaRecordsRootPage - 1);
+
+        var recoveredDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await recoveredDbService.InitializeAsync();
+
+        await Assert.That(File.Exists(dbPath + ".corrupt")).IsTrue();
+
+        using (var verifyConnection = OpenNonPooledConnection(dbPath))
+        {
+            using var pragmaCmd = verifyConnection.CreateCommand();
+            pragmaCmd.CommandText = "PRAGMA table_info(network_sources);";
+            using var reader = pragmaCmd.ExecuteReader();
+            var columns = new List<string>();
+            while (reader.Read())
+            {
+                columns.Add(reader.GetString(1));
+            }
+
+            await Assert.That(columns.Any(c => c.Contains("password", StringComparison.OrdinalIgnoreCase) || c.Contains("secret", StringComparison.OrdinalIgnoreCase))).IsFalse();
+        }
+
+        List<NetworkSource> salvaged = await recoveredDbService.ListNetworkSourcesAsync();
+        await Assert.That(salvaged.Count).IsEqualTo(3);
+
+        NetworkSource? nas = salvaged.FirstOrDefault(s => s.Id == "nas_pinned");
+        await Assert.That(nas).IsNotNull();
+        await Assert.That(nas!.IsPinned).IsTrue();
+        await Assert.That(nas.Protocol).IsEqualTo(NetworkProtocol.Smb);
+        await Assert.That(nas.Port).IsEqualTo(445);
+        await Assert.That(nas.Username).IsEqualTo("mediauser");
+        await Assert.That(nas.LastAccessedUtc.UtcTicks).IsEqualTo(expectedTimestamp.UtcTicks);
+
+        NetworkSource? dav = salvaged.FirstOrDefault(s => s.Id == "dav_unpinned");
+        await Assert.That(dav).IsNotNull();
+        await Assert.That(dav!.Protocol).IsEqualTo(NetworkProtocol.WebDav);
+        await Assert.That(dav.Port).IsEqualTo(8080);
+
+        NetworkSource? normalized = salvaged.FirstOrDefault(s => s.Id == "bad_proto_port");
+        await Assert.That(normalized).IsNotNull();
+        await Assert.That(normalized!.Protocol).IsEqualTo(NetworkProtocol.Smb);
+        await Assert.That(normalized.Port).IsNull();
+    }
+
+    [Test]
+    public async Task InitializeAsync_CorruptNetworkSourcesLeafPageWithoutSchemaDrift_RecoversAndSalvagesRows()
+    {
+        using var fixture = new TestDirectoryFixture();
+        var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await initialDbService.InitializeAsync();
+
+        var baseTime = new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero);
+        for (int i = 0; i < 60; i++)
+        {
+            await initialDbService.UpsertNetworkSourceAsync(new NetworkSource(
+                $"ns_{i:D2}",
+                $"Network Source {i:D2} " + new string('N', 400),
+                NetworkProtocol.Smb,
+                $"nas{i:D2}.local",
+                $"share_{i:D2}",
+                445,
+                $"user_{i:D2}",
+                i == 0,
+                baseTime.AddMinutes(-i)));
+        }
+
+        SqliteConnection.ClearAllPools();
+
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        int pageSize;
+        int networkSourcesRootPage;
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            ExecuteNonQuery(connection, "PRAGMA journal_mode=DELETE;");
+            pageSize = (int)ReadScalarInt64(connection, "PRAGMA page_size;");
+            networkSourcesRootPage = (int)ReadScalarInt64(connection, "SELECT rootpage FROM sqlite_master WHERE type='table' AND name='network_sources';");
+        }
+
+        SqliteConnection.ClearAllPools();
+
+        byte[] dbBytes = await File.ReadAllBytesAsync(dbPath);
+        int ns00PageIndex = FindPageIndexContaining(dbBytes, pageSize, "Network Source 00 ");
+        int ns59PageIndex = FindPageIndexContaining(dbBytes, pageSize, "Network Source 59 ");
+        await Assert.That(ns00PageIndex).IsGreaterThan(0);
+        await Assert.That(ns59PageIndex).IsGreaterThan(0);
+        await Assert.That(ns59PageIndex).IsNotEqualTo(networkSourcesRootPage - 1);
+        await Assert.That(ns59PageIndex).IsNotEqualTo(ns00PageIndex);
+
+        await CorruptDatabasePagesAsync(dbPath, pageSize, ns59PageIndex);
+
+        var recoveredDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await recoveredDbService.InitializeAsync();
+
+        await Assert.That(File.Exists(dbPath + ".corrupt")).IsTrue();
+
+        List<NetworkSource> salvaged = await recoveredDbService.ListNetworkSourcesAsync();
+        await Assert.That(salvaged.Count).IsGreaterThan(0);
+        await Assert.That(salvaged.Any(s => s.Id == "ns_00")).IsTrue();
+    }
+
     private static SqliteConnection OpenNonPooledConnection(string dbPath)
     {
         string connectionString = new SqliteConnectionStringBuilder

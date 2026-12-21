@@ -1,17 +1,23 @@
+using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Coordinators;
+using Screenbox.Core.Enums;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
+using Screenbox.Core.Playback;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
 using Windows.Foundation.Collections;
+using Windows.Media;
+using Windows.Media.Playback;
 
 namespace Screenbox.Core.Tests.Services;
 
-public class ServiceHelpersTests
+public partial class ServiceHelpersTests
 {
     [Test]
     public async Task PopulateCoreServices_RegistersSourceAndPlaybackMetadataServices()
@@ -127,26 +133,66 @@ public class ServiceHelpersTests
         services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
         services.AddSingleton<INavigationService>(new Helpers.RecordingNavigationService());
         services.AddSingleton<IWindowService>(new Helpers.StubWindowService());
+        using var smtcService = new NoOpSmtcService();
+        services.AddSingleton<ISystemMediaTransportControlsService>(smtcService);
 
         using ServiceProvider provider = services.BuildServiceProvider();
 
         IPlayerFocusService focusService = provider.GetRequiredService<IPlayerFocusService>();
-        MainPageViewModel mainPage = provider.GetRequiredService<MainPageViewModel>();
-        PlayerQuickOptionsViewModel quickOptions = provider.GetRequiredService<PlayerQuickOptionsViewModel>();
-        PlayerPageViewModel playerPage = provider.GetRequiredService<PlayerPageViewModel>();
+        MainPageViewModel? mainPage = null;
+        PlayerQuickOptionsViewModel? quickOptions = null;
+        PlayerPageViewModel? playerPage = null;
+        PlayerControlsViewModel? playerControls = null;
+        FolderViewPageViewModel? folderView = null;
+        FolderListViewPageViewModel? folderListView = null;
+        SettingsPageViewModel? settingsPage = null;
 
         try
         {
+            mainPage = provider.GetRequiredService<MainPageViewModel>();
+            quickOptions = provider.GetRequiredService<PlayerQuickOptionsViewModel>();
+            playerPage = provider.GetRequiredService<PlayerPageViewModel>();
+            playerControls = provider.GetRequiredService<PlayerControlsViewModel>();
+            folderView = provider.GetRequiredService<FolderViewPageViewModel>();
+            folderListView = provider.GetRequiredService<FolderListViewPageViewModel>();
+            settingsPage = provider.GetRequiredService<SettingsPageViewModel>();
+
             await Assert.That(focusService).IsTypeOf<DefaultPlayerFocusService>();
             await Assert.That(mainPage).IsNotNull();
             await Assert.That(quickOptions).IsNotNull();
             await Assert.That(playerPage).IsNotNull();
+            await Assert.That(playerControls).IsNotNull();
+            await Assert.That(folderView).IsNotNull();
+            await Assert.That(folderListView).IsNotNull();
+            await Assert.That(settingsPage).IsNotNull();
         }
         finally
         {
-            WeakReferenceMessenger.Default.UnregisterAll(mainPage);
-            WeakReferenceMessenger.Default.UnregisterAll(quickOptions);
-            WeakReferenceMessenger.Default.UnregisterAll(playerPage);
+            if (mainPage is not null) WeakReferenceMessenger.Default.UnregisterAll(mainPage);
+            if (quickOptions is not null) WeakReferenceMessenger.Default.UnregisterAll(quickOptions);
+            if (playerPage is not null) WeakReferenceMessenger.Default.UnregisterAll(playerPage);
+            if (playerControls is not null) WeakReferenceMessenger.Default.UnregisterAll(playerControls);
+            if (folderView is not null) WeakReferenceMessenger.Default.UnregisterAll(folderView);
+            if (folderListView is not null) WeakReferenceMessenger.Default.UnregisterAll(folderListView);
+            if (settingsPage is not null) WeakReferenceMessenger.Default.UnregisterAll(settingsPage);
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<CommonViewModel>());
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<GamepadHintsViewModel>());
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<PlaybackSessionViewModel>());
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<VolumeViewModel>());
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<IPlayQueueCoordinator>());
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<IPlaybackProgressTracker>());
+            WeakReferenceMessenger.Default.UnregisterAll(provider.GetRequiredService<IRecentMediaCoordinator>());
         }
+    }
+
+    private sealed partial class NoOpSmtcService : ISystemMediaTransportControlsService, IDisposable
+    {
+        private readonly MediaPlayer _winRtPlayer = new();
+        public SystemMediaTransportControls TransportControls => _winRtPlayer.SystemMediaTransportControls;
+        public void UpdatePlaybackPosition(TimeSpan position, TimeSpan startTime, TimeSpan endTime) { }
+        public void UpdatePlaybackStatus(MediaPlaybackState state) { }
+        public Task UpdateTransportControlsDisplayAsync(MediaViewModel? item) => Task.CompletedTask;
+        public void ClosePlayback() { }
+        public void Dispose() => _winRtPlayer.Dispose();
     }
 }

@@ -3,14 +3,19 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Coordinators;
 using Screenbox.Core.Enums;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Playback;
+using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
 using Windows.Foundation;
+using Windows.Foundation.Collections;
 using Windows.Media.Playback;
 using Windows.System;
 
@@ -19,7 +24,7 @@ namespace Screenbox.Core.Tests.ViewModels;
 [NotInParallel("DefaultMessenger")]
 public sealed class PlayerControlsViewModelTests
 {
-    private static (PlayerControlsViewModel ViewModel, PlayQueueContext PlayQueue, TestMediaPlayer MediaPlayer, TestPlaybackItem PlaybackItem, StubWindowService WindowService, WindowContext WindowContext) CreateViewModel()
+    private static (PlayerControlsViewModel ViewModel, PlayQueueContext PlayQueue, TestMediaPlayer MediaPlayer, TestPlaybackItem PlaybackItem, RecordingFilesService FilesService, StubWindowService WindowService, WindowContext WindowContext) CreateViewModel(bool isXbox = false)
     {
         var playQueue = new PlayQueueContext();
         var filesService = new RecordingFilesService();
@@ -31,6 +36,7 @@ public sealed class PlayerControlsViewModelTests
         var playbackItem = new TestPlaybackItem(new UriMediaSource(new Uri("https://example.com/movie.mp4")));
         mediaPlayer.PlaybackItem = playbackItem;
         var playerContext = new PlayerContext { MediaPlayer = mediaPlayer };
+        var platformInfo = new StubPlatformInfoService(isXbox);
 
         var vm = new PlayerControlsViewModel(
             playQueue,
@@ -38,15 +44,16 @@ public sealed class PlayerControlsViewModelTests
             coordinator,
             playerSettings,
             windowService,
-            playerContext);
+            playerContext,
+            platformInfo);
 
-        return (vm, playQueue, mediaPlayer, playbackItem, windowService, windowContext);
+        return (vm, playQueue, mediaPlayer, playbackItem, filesService, windowService, windowContext);
     }
 
     [Test]
     public async Task HandlePlaybackStateToggleKey_RequiresHasActiveItem()
     {
-        (PlayerControlsViewModel vm, _, _, _, _, _) = CreateViewModel();
+        (PlayerControlsViewModel vm, _, _, _, _, _, _) = CreateViewModel();
         List<TogglePlayPauseMessage> messages = [];
         object recipient = new();
         WeakReferenceMessenger.Default.Register<TogglePlayPauseMessage>(recipient, (_, msg) => messages.Add(msg));
@@ -72,7 +79,7 @@ public sealed class PlayerControlsViewModelTests
     [Test]
     public async Task HandleTrackNavigationKey_RoutesPreviousAndNextWithOsdBadge()
     {
-        (PlayerControlsViewModel vm, _, _, _, _, _) = CreateViewModel();
+        (PlayerControlsViewModel vm, _, _, _, _, _, _) = CreateViewModel();
         List<TrackNavigationMessage> navMessages = [];
         List<PlayerOsdUpdateMessage> osdMessages = [];
         object recipient = new();
@@ -112,7 +119,7 @@ public sealed class PlayerControlsViewModelTests
     [Test]
     public async Task HandleSubtitleToggleKey_SingleAndMultipleTracks_TogglesAndCycles()
     {
-        (PlayerControlsViewModel vm, _, _, TestPlaybackItem playbackItem, _, _) = CreateViewModel();
+        (PlayerControlsViewModel vm, _, _, TestPlaybackItem playbackItem, _, _, _) = CreateViewModel();
         List<PlayerOsdUpdateMessage> osdMessages = [];
         object recipient = new();
         WeakReferenceMessenger.Default.Register<PlayerOsdUpdateMessage>(recipient, (_, msg) => osdMessages.Add(msg));
@@ -156,7 +163,7 @@ public sealed class PlayerControlsViewModelTests
     [Test]
     public async Task SetAspectRatioCommand_ValidAndInvalidInputs_SendsExpectedMessages()
     {
-        (PlayerControlsViewModel vm, _, _, _, _, _) = CreateViewModel();
+        (PlayerControlsViewModel vm, _, _, _, _, _, _) = CreateViewModel();
         List<Size> aspectRatios = [];
         List<PlayerOsdUpdateMessage> osdMessages = [];
         object recipient = new();
@@ -191,7 +198,7 @@ public sealed class PlayerControlsViewModelTests
     [Test]
     public async Task ToggleFullscreenAndPlayPauseCommands_RespectStateGuards()
     {
-        (PlayerControlsViewModel vm, _, TestMediaPlayer mediaPlayer, _, StubWindowService windowService, WindowContext windowContext) = CreateViewModel();
+        (PlayerControlsViewModel vm, _, TestMediaPlayer mediaPlayer, _, _, StubWindowService windowService, WindowContext windowContext) = CreateViewModel();
 
         try
         {
@@ -226,6 +233,111 @@ public sealed class PlayerControlsViewModelTests
         {
             WeakReferenceMessenger.Default.UnregisterAll(vm);
             WeakReferenceMessenger.Default.UnregisterAll(windowContext);
+        }
+    }
+
+    [Test]
+    public async Task XboxPlatform_DisablesShouldBeAdaptiveSaveSnapshotCompactAndFullscreen()
+    {
+        (PlayerControlsViewModel vm, _, TestMediaPlayer mediaPlayer, _, RecordingFilesService filesService, StubWindowService windowService, WindowContext windowContext) = CreateViewModel(isXbox: true);
+
+        try
+        {
+            vm.HasVideo = true;
+            vm.HasActiveItem = true;
+            mediaPlayer.PlaybackState = MediaPlaybackState.Playing;
+
+            await Assert.That(vm.ShouldBeAdaptive).IsFalse();
+            await Assert.That(vm.SaveSnapshotCommand.CanExecute(null)).IsFalse();
+            await Assert.That(vm.ToggleCompactLayoutCommand.CanExecute(null)).IsFalse();
+            await Assert.That(vm.ToggleFullscreenCommand.CanExecute(null)).IsFalse();
+
+            await vm.SaveSnapshotCommand.ExecuteAsync(null);
+            await vm.ToggleCompactLayoutCommand.ExecuteAsync(null);
+            vm.ToggleFullscreenCommand.Execute(null);
+
+            await Assert.That(filesService.SaveSnapshotCalls).IsEmpty();
+            await Assert.That(windowService.EnterCompactSizes).IsEmpty();
+            await Assert.That(windowService.ExitCompactCount).IsEqualTo(0);
+            await Assert.That(windowService.EnterFullScreenCount).IsEqualTo(0);
+            await Assert.That(windowService.ExitFullScreenCount).IsEqualTo(0);
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(windowContext);
+        }
+    }
+
+    [Test]
+    public async Task DesktopPlatform_EnablesShouldBeAdaptiveAndCompactAndSnapshotGuards()
+    {
+        (PlayerControlsViewModel vm, _, _, _, _, StubWindowService windowService, WindowContext windowContext) = CreateViewModel(isXbox: false);
+
+        try
+        {
+            await Assert.That(vm.ShouldBeAdaptive).IsTrue();
+
+            vm.IsCompact = true;
+            await Assert.That(vm.ShouldBeAdaptive).IsFalse();
+
+            vm.IsCompact = false;
+            vm.HasVideo = true;
+            await Assert.That(vm.SaveSnapshotCommand.CanExecute(null)).IsTrue();
+            await Assert.That(vm.ToggleCompactLayoutCommand.CanExecute(null)).IsTrue();
+
+            await vm.ToggleCompactLayoutCommand.ExecuteAsync(null);
+            await Assert.That(windowService.EnterCompactSizes).HasSingleItem();
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(windowContext);
+        }
+    }
+
+    [Test]
+    public async Task PopulateCoreServices_WithXboxPlatformInfo_GatesPlayerControlsBehavior()
+    {
+        var filesService = new RecordingFilesService();
+        var windowService = new StubWindowService();
+        var mediaPlayer = new TestMediaPlayer { PlaybackState = MediaPlaybackState.Playing };
+
+        var services = new ServiceCollection();
+        ServiceHelpers.PopulateCoreServices(services);
+        services.AddLogging();
+        services.AddSingleton<ISettingsStorage>(new SettingsStorage(new PropertySet()));
+        services.AddSingleton<IPlatformInfoService>(new StubPlatformInfoService(isXbox: true));
+        services.AddSingleton<IFilesService>(filesService);
+        services.AddSingleton<IWindowService>(windowService);
+        services.AddSingleton<IPlayQueueCoordinator>(new StubPlayQueueCoordinator());
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        provider.GetRequiredService<PlayerContext>().MediaPlayer = mediaPlayer;
+
+        PlayerControlsViewModel? vm = null;
+        try
+        {
+            vm = provider.GetRequiredService<PlayerControlsViewModel>();
+            vm.HasVideo = true;
+            vm.HasActiveItem = true;
+
+            await Assert.That(vm.ShouldBeAdaptive).IsFalse();
+            await Assert.That(vm.SaveSnapshotCommand.CanExecute(null)).IsFalse();
+            await Assert.That(vm.ToggleCompactLayoutCommand.CanExecute(null)).IsFalse();
+            await Assert.That(vm.ToggleFullscreenCommand.CanExecute(null)).IsFalse();
+
+            await vm.SaveSnapshotCommand.ExecuteAsync(null);
+            await vm.ToggleCompactLayoutCommand.ExecuteAsync(null);
+            vm.ToggleFullscreenCommand.Execute(null);
+
+            await Assert.That(filesService.SaveSnapshotCalls).IsEmpty();
+            await Assert.That(windowService.EnterCompactSizes).IsEmpty();
+            await Assert.That(windowService.EnterFullScreenCount).IsEqualTo(0);
+        }
+        finally
+        {
+            if (vm is not null) WeakReferenceMessenger.Default.UnregisterAll(vm);
         }
     }
 }

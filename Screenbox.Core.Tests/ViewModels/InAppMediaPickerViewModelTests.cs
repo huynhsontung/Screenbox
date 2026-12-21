@@ -376,4 +376,93 @@ public sealed class InAppMediaPickerViewModelTests
         await Assert.That(vm.Entries).HasSingleItem();
         await Assert.That(vm.Entries[0].MediaItem).IsSameReferenceAs(media);
     }
+
+    [Test]
+    public async Task NetworkError_TabSwitchCancellation_AndInaccessibleOpenFolder_HandleSafely()
+    {
+        await using var dispatcher = DispatcherQueueTestHelper.CreateDedicatedDispatcher();
+        (InAppMediaPickerViewModel vm, StubRemovableStorageService usb, StubNetworkSourceService network, LibraryContext libraryContext) =
+            await dispatcher.RunAsync(CreateViewModel);
+
+        usb.Drives = (RemovableDriveInfo[])
+        [
+            new RemovableDriveInfo("Locked USB", @"E:\", Folder: null, SupportedItemCount: 0, IsAccessible: false)
+        ];
+
+        await vm.InitializeAsync(new InAppPickerRequest(
+            InAppPickerMode.OpenFolder,
+            Array.Empty<string>(),
+            AllowMultiple: false,
+            InitialTab: InAppPickerSourceTab.UsbDevices));
+
+        await Assert.That(vm.ShowUsbPermissionGuidance).IsTrue();
+        await Assert.That(vm.Entries).IsEmpty();
+        await Assert.That(vm.CanSelectCurrentFolder).IsFalse();
+        await Assert.That(vm.CanConfirm).IsFalse();
+        await Assert.That(await vm.BuildResultAsync()).IsNull();
+
+        NetworkSource failingSource = await network.AddOrUpdateSourceAsync(new NetworkSourceInput(
+            "nas-fail",
+            "Unreachable NAS",
+            NetworkProtocol.Smb,
+            "192.168.1.99",
+            "videos",
+            null,
+            null,
+            null,
+            IsPinned: false));
+
+        network.BrowseHandler = _ => NetworkBrowseResult.Failure(NetworkBrowseErrorKind.Unreachable, "Host unreachable");
+
+        await vm.InitializeAsync(new InAppPickerRequest(
+            InAppPickerMode.OpenFiles,
+            FilesHelpers.SupportedFormats,
+            AllowMultiple: false,
+            InitialTab: InAppPickerSourceTab.Network));
+
+        await Assert.That(vm.Entries).HasSingleItem();
+        await vm.ActivateEntryCommand.ExecuteAsync(vm.Entries[0]);
+
+        await Assert.That(vm.HasError).IsTrue();
+        await Assert.That(vm.ErrorMessage).IsEqualTo("Host unreachable");
+        await Assert.That(vm.IsEmpty).IsFalse();
+
+        var browseStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var browseCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        network.AsyncBrowseHandler = async (_, token) =>
+        {
+            browseStarted.TrySetResult();
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10), token);
+            }
+            catch (OperationCanceledException)
+            {
+                browseCanceled.TrySetResult();
+                throw;
+            }
+
+            return NetworkBrowseResult.Success(
+            (BrowseEntry[])[
+                new BrowseEntry("stale.mkv", ".mkv", BrowseEntryKind.MediaFile, NetworkProtocol.Smb, new Uri("smb://192.168.1.99/videos/stale.mkv"), null, null, failingSource.Id, MediaPlaybackType.Video, true, false)
+            ]);
+        };
+
+        var libraryMedia = new MediaViewModel(new UriMediaSource(new Uri("https://example.com/lib.mp4"))) { Name = "Library Clip" };
+        libraryContext.Videos = new VideosLibrary((MediaViewModel[])[libraryMedia]);
+
+        await vm.SelectTabCommand.ExecuteAsync(InAppPickerSourceTab.Network);
+        Task inFlightBrowse = vm.ActivateEntryCommand.ExecuteAsync(vm.Entries[0]);
+        await browseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await vm.SelectTabCommand.ExecuteAsync(InAppPickerSourceTab.Library);
+        await browseCanceled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await inFlightBrowse;
+
+        await Assert.That(vm.SelectedTab).IsEqualTo(InAppPickerSourceTab.Library);
+        await Assert.That(vm.IsLoading).IsFalse();
+        await Assert.That(vm.HasError).IsFalse();
+        await Assert.That(vm.Entries).HasSingleItem();
+        await Assert.That(vm.Entries[0].LibraryCategory).IsEqualTo(InAppPickerLibraryCategory.Videos);
+    }
 }

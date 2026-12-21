@@ -81,4 +81,9 @@ public partial class TestMediaPlayer : IMediaPlayer
         PlaybackItem = newItem;
         PlaybackItemChanged?.Invoke(this, new ValueChangedEventArgs<IPlaybackItem?>(newItem, oldItem));
     }
+
+    public void RaiseMediaFailed()
+    {
+        MediaFailed?.Invoke(this, EventArgs.Empty);
+    }
 }

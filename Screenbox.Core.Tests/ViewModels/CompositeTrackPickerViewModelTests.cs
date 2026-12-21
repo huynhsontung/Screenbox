@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Messaging;
 using Screenbox.Core.Contexts;
 using Screenbox.Core.Enums;
+using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Messages;
@@ -296,5 +297,88 @@ public sealed class CompositeTrackPickerViewModelTests
             WeakReferenceMessenger.Default.UnregisterAll(vm);
             WeakReferenceMessenger.Default.UnregisterAll(recipient);
         }
+    }
+
+    [Test]
+    public async Task AddSubtitleCommand_WhenNetworkEntryHasNullUriOrNonSubtitleFilter_IgnoresCleanly()
+    {
+        (CompositeTrackPickerViewModel vm, _, _, _, _, _, TestPlaybackItem playbackItem) = CreateViewModel(isXbox: true);
+        var nullUriEntry = new BrowseEntry(
+            "missing.srt",
+            ".srt",
+            BrowseEntryKind.MediaFile,
+            NetworkProtocol.Smb,
+            null,
+            null,
+            null,
+            "src1",
+            MediaPlaybackType.Unknown,
+            false,
+            false);
+
+        List<NotificationMessage> notifications = [];
+        object recipient = new();
+        WeakReferenceMessenger.Default.Register<InAppPickerRequestMessage>(
+            recipient,
+            (_, msg) => msg.Reply(InAppPickerResult.FromFiles((StorageFile[])[], (BrowseEntry[])[nullUriEntry])));
+        WeakReferenceMessenger.Default.Register<NotificationMessage>(recipient, (_, msg) => notifications.Add(msg));
+
+        try
+        {
+            await vm.AddSubtitleCommand.ExecuteAsync(null);
+
+            await Assert.That(playbackItem.SubtitleTrackList.AddExternalSubtitleCalls).IsEmpty();
+            await Assert.That(playbackItem.SubtitleTrackList.AddExternalSubtitleUriCalls).IsEmpty();
+            await Assert.That(notifications).IsEmpty();
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(vm);
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+
+        await using var dispatcher = DispatcherQueueTestHelper.CreateDedicatedDispatcher();
+        var pickerMessenger = new StrongReferenceMessenger();
+        var usbService = new StubRemovableStorageService();
+        var networkService = new StubNetworkSourceService(pickerMessenger);
+        var libraryContext = new LibraryContext();
+        var playerContext = new PlayerContext();
+        var filesService = new RecordingFilesService();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), libraryContext);
+        InAppMediaPickerViewModel pickerVm = await dispatcher.RunAsync(() => new InAppMediaPickerViewModel(
+            usbService,
+            networkService,
+            libraryContext,
+            playerContext,
+            mediaFactory,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<InAppMediaPickerViewModel>.Instance,
+            pickerMessenger));
+
+        await networkService.AddOrUpdateSourceAsync(new NetworkSourceInput(
+            "src-filter",
+            "NAS",
+            NetworkProtocol.Smb,
+            "192.168.1.40",
+            "media",
+            null,
+            null,
+            null,
+            IsPinned: false));
+        networkService.BrowseHandler = _ => NetworkBrowseResult.Success(
+        (BrowseEntry[])[
+            new BrowseEntry("movie.mkv", ".mkv", BrowseEntryKind.MediaFile, NetworkProtocol.Smb, new Uri("smb://192.168.1.40/media/movie.mkv"), null, null, "src-filter", MediaPlaybackType.Video, true, false),
+            new BrowseEntry("notes.txt", ".txt", BrowseEntryKind.MediaFile, NetworkProtocol.Smb, new Uri("smb://192.168.1.40/media/notes.txt"), null, null, "src-filter", MediaPlaybackType.Unknown, false, false)
+        ]);
+
+        await pickerVm.InitializeAsync(new InAppPickerRequest(
+            InAppPickerMode.PickSubtitle,
+            FilesHelpers.SupportedSubtitleFormats,
+            AllowMultiple: false,
+            InitialTab: InAppPickerSourceTab.Network));
+        await pickerVm.ActivateEntryCommand.ExecuteAsync(pickerVm.Entries[0]);
+
+        await Assert.That(pickerVm.Entries).IsEmpty();
+        await Assert.That(pickerVm.CanConfirm).IsFalse();
+        await Assert.That(await pickerVm.BuildResultAsync()).IsNull();
     }
 }

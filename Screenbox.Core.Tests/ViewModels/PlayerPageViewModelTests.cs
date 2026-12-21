@@ -13,7 +13,9 @@ using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.Tests.Helpers;
 using Screenbox.Core.ViewModels;
+using Windows.Foundation;
 using Windows.Media.Playback;
+using Windows.System;
 using Windows.UI.Xaml.Controls;
 
 namespace Screenbox.Core.Tests.ViewModels;
@@ -53,7 +55,8 @@ public sealed class PlayerPageViewModelTests
             playerContext,
             navigationService,
             mediaFactory,
-            focusService);
+            focusService,
+            platformInfo);
 
         return (vm, windowService, playerSettings, focusService, mediaPlayer, recipient);
     }
@@ -226,6 +229,122 @@ public sealed class PlayerPageViewModelTests
         {
             WeakReferenceMessenger.Default.UnregisterAll(vm);
             WeakReferenceMessenger.Default.UnregisterAll(recipient);
+        }
+    }
+
+    [Test]
+    public async Task TryHideControls_AudioOnlyShowVisualizerAndQuickOptionsInteractionGuards_BehaveCorrectly()
+    {
+        await using var dispatcher = DispatcherQueueTestHelper.CreateDedicatedDispatcher();
+        PlayerPageViewModel? vm = null;
+        PlayerSettingsContext? playerSettings = null;
+        object? recipient = null;
+
+        try
+        {
+            (vm, _, playerSettings, _, _, recipient) = await dispatcher.RunAsync(() => CreateViewModel(isXbox: false));
+            playerSettings.ShowControls = true;
+            playerSettings.ControlsHideDelay = 1;
+            playerSettings.LivelyActivePath = string.Empty;
+
+            var audioSource = new UriMediaSource(new Uri("https://example.com/song.mp3"));
+            var audioItem = new MediaViewModel(audioSource, new MediaInfo(Screenbox.Core.Enums.MediaPlaybackType.Music));
+            WeakReferenceMessenger.Default.Send(new QueueCurrentItemChangedMessage(audioItem));
+            await dispatcher.FlushAsync();
+
+            await Assert.That(vm.AudioOnly).IsTrue();
+            await Assert.That(vm.ShowVisualizer).IsFalse();
+
+            await dispatcher.RunAsync(() =>
+            {
+                vm.PlayerVisibility = PlayerVisibilityState.Visible;
+                vm.IsPlaying = true;
+                vm.ControlsHidden = false;
+            });
+            await Assert.That(vm.TryHideControls(skipFocusCheck: true, userInitiated: true)).IsFalse();
+            await Assert.That(vm.ControlsHidden).IsFalse();
+
+            var videoItem = new MediaViewModel(
+                new UriMediaSource(new Uri("https://example.com/video.mp4")),
+                new MediaInfo(Screenbox.Core.Enums.MediaPlaybackType.Video));
+            WeakReferenceMessenger.Default.Send(new QueueCurrentItemChangedMessage(videoItem));
+            await dispatcher.FlushAsync();
+            await Assert.That(vm.AudioOnly).IsFalse();
+
+            WeakReferenceMessenger.Default.Send(new PlayerQuickOptionsVisibilityChangedMessage(true));
+            await Assert.That(vm.IsQuickOptionsOpen).IsTrue();
+
+            await dispatcher.RunAsync(() => vm.NotifyControlsInteraction());
+            await Task.Delay(1200);
+            await dispatcher.FlushAsync();
+            await Assert.That(vm.ControlsHidden).IsFalse();
+        }
+        finally
+        {
+            if (vm is not null)
+            {
+                WeakReferenceMessenger.Default.UnregisterAll(vm);
+            }
+
+            if (recipient is not null)
+            {
+                WeakReferenceMessenger.Default.UnregisterAll(recipient);
+            }
+        }
+    }
+
+    [Test]
+    public async Task XboxPlatform_DisablesVisualizerWithLivelyPathAndIgnoresResizeKey()
+    {
+        await using var dispatcher = DispatcherQueueTestHelper.CreateDedicatedDispatcher();
+        PlayerPageViewModel? xboxVm = null;
+        object? xboxRecipient = null;
+
+        try
+        {
+            (xboxVm, StubWindowService xboxWindow, PlayerSettingsContext xboxPlayerSettings, _, TestMediaPlayer xboxPlayer, xboxRecipient) =
+                await dispatcher.RunAsync(() => CreateViewModel(isXbox: true));
+            xboxPlayer.NaturalVideoWidth = 1920;
+            xboxPlayer.NaturalVideoHeight = 1080;
+            xboxPlayerSettings.LivelyActivePath = @"C:\viz\preset";
+
+            await dispatcher.RunAsync(() => xboxVm.AudioOnly = true);
+            WeakReferenceMessenger.Default.Send(new VisualizerChangedMessage(@"C:\viz\preset"));
+            await Assert.That(xboxVm.ShowVisualizer).IsFalse();
+
+            var audioItem = new MediaViewModel(
+                new UriMediaSource(new Uri("https://example.com/song.mp3")),
+                new MediaInfo(Screenbox.Core.Enums.MediaPlaybackType.Music));
+            WeakReferenceMessenger.Default.Send(new QueueCurrentItemChangedMessage(audioItem));
+            await dispatcher.FlushAsync();
+            await Assert.That(xboxVm.AudioOnly).IsTrue();
+            await Assert.That(xboxVm.ShowVisualizer).IsFalse();
+
+            await dispatcher.RunAsync(() => xboxVm.HandleResizeKey(VirtualKey.Number1, VirtualKeyModifiers.None, new Size(1280, 720)));
+            await Assert.That(xboxWindow.ResizeCalls).IsEmpty();
+        }
+        finally
+        {
+            if (xboxVm is not null) WeakReferenceMessenger.Default.UnregisterAll(xboxVm);
+            if (xboxRecipient is not null) WeakReferenceMessenger.Default.UnregisterAll(xboxRecipient);
+        }
+
+        PlayerPageViewModel? desktopVm = null;
+        object? desktopRecipient = null;
+
+        try
+        {
+            (desktopVm, _, PlayerSettingsContext desktopPlayerSettings, _, _, desktopRecipient) =
+                await dispatcher.RunAsync(() => CreateViewModel(isXbox: false));
+            desktopPlayerSettings.LivelyActivePath = @"C:\viz\preset";
+            await dispatcher.RunAsync(() => desktopVm.AudioOnly = true);
+            WeakReferenceMessenger.Default.Send(new VisualizerChangedMessage(@"C:\viz\preset"));
+            await Assert.That(desktopVm.ShowVisualizer).IsTrue();
+        }
+        finally
+        {
+            if (desktopVm is not null) WeakReferenceMessenger.Default.UnregisterAll(desktopVm);
+            if (desktopRecipient is not null) WeakReferenceMessenger.Default.UnregisterAll(desktopRecipient);
         }
     }
 }

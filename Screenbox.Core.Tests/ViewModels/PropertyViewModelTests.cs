@@ -124,7 +124,8 @@ public partial class PropertyViewModelTests
             playbackMetadataService,
             CreatePlayerContextWithPlayer(),
             playerService,
-            new FakeBufferManager());
+            new FakeBufferManager(),
+            new StubPlatformInfoService());
 
         vm.UpdateProperties(media);
         await Assert.That(vm.MediaProperties.First(p => p.Key == MediaProperty.Title).Value).IsEqualTo(string.Empty);
@@ -171,7 +172,8 @@ public partial class PropertyViewModelTests
             playbackMetadataService,
             CreatePlayerContextWithPlayer(),
             playerService,
-            bufferManager);
+            bufferManager,
+            new StubPlatformInfoService());
 
         await vm.LoadPropertiesAsync(media);
 
@@ -196,7 +198,8 @@ public partial class PropertyViewModelTests
             new TestMetadataService(),
             CreatePlayerContextWithPlayer(),
             new FakePlayerService(),
-            new FakeBufferManager());
+            new FakeBufferManager(),
+            new StubPlatformInfoService());
 
         vm.UpdateProperties(media);
         int initialMediaCount = vm.MediaProperties.Count;
@@ -249,7 +252,8 @@ public partial class PropertyViewModelTests
             new TestMetadataService(new MediaInfo(MediaPlaybackType.Video, new MusicInfo(), vlcVideo)),
             CreatePlayerContextWithPlayer(),
             new FakePlayerService(),
-            new FakeBufferManager());
+            new FakeBufferManager(),
+            new StubPlatformInfoService());
 
         await vm.LoadPropertiesAsync(media);
 
@@ -269,7 +273,8 @@ public partial class PropertyViewModelTests
             new TestMetadataService(),
             CreatePlayerContextWithPlayer(),
             new FakePlayerService(),
-            new FakeBufferManager());
+            new FakeBufferManager(),
+            new StubPlatformInfoService());
 
         var httpMedia = new MediaViewModel(new UriMediaSource(new Uri("https://example.com/video.mp4")));
         vm.UpdateProperties(httpMedia);
@@ -290,6 +295,35 @@ public partial class PropertyViewModelTests
         vm.OpenFileLocationCommand.Execute(null);
         await Assert.That(filesService.OpenFileLocationPathCalls.Count).IsEqualTo(2);
         await Assert.That(filesService.OpenFileLocationPathCalls[1]).IsEqualTo(@"C:\videos\sample.mp4");
+    }
+
+    [Test]
+    public async Task OpenFileLocationCommand_OnXbox_DisablesNavigationAndSkipsFilesService()
+    {
+        var filesService = new RecordingFilesService();
+        var vm = new PropertyViewModel(
+            filesService,
+            CreateStorageMetadataService(),
+            new TestMetadataService(),
+            CreatePlayerContextWithPlayer(),
+            new FakePlayerService(),
+            new FakeBufferManager(),
+            new StubPlatformInfoService(isXbox: true));
+
+        var filePathMedia = new MediaViewModel(new FileMediaSource(@"C:\videos\sample.mp4"));
+        vm.UpdateProperties(filePathMedia);
+        await Assert.That(vm.CanNavigateToFile).IsFalse();
+        await Assert.That(vm.OpenFileLocationCommand.CanExecute(null)).IsFalse();
+        vm.OpenFileLocationCommand.Execute(null);
+
+        var fileUriMedia = new MediaViewModel(new UriMediaSource(new Uri("file:///C:/videos/movie.mp4")));
+        vm.UpdateProperties(fileUriMedia);
+        await Assert.That(vm.CanNavigateToFile).IsFalse();
+        await Assert.That(vm.OpenFileLocationCommand.CanExecute(null)).IsFalse();
+        vm.OpenFileLocationCommand.Execute(null);
+
+        await Assert.That(filesService.OpenFileLocationPathCalls).IsEmpty();
+        await Assert.That(filesService.OpenFileLocationFileCalls).IsEmpty();
     }
 
     private sealed class DummyFilesService : IFilesService

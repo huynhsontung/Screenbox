@@ -278,4 +278,49 @@ public sealed class VlcNetworkBrowserBackendTests
                 await Assert.That(result.Entries[0].Uri).IsEqualTo(new Uri(baseUri, "valid.srt"));
             });
     }
+
+    [Test]
+    public async Task BrowseUriAsync_HtmlDirectory_ExcludesUnderscoreAndDotPrefixedHrefAttributes()
+    {
+        await RunLoopbackServerAsync(
+            (method, _) =>
+            {
+                if (string.Equals(method, "PROPFIND", StringComparison.OrdinalIgnoreCase))
+                {
+                    return (405, "Method Not Allowed", "text/plain", string.Empty);
+                }
+
+                const string html = """
+                    <html>
+                      <body>
+                        <a data_href="https://other.test/bad.mkv" href="good.mkv">Good Movie</a>
+                        <a x.href="https://other.test/bad2.mkv" href="good2.mkv">Good Movie 2</a>
+                        <a data_href="only_bad.mkv">Bad Only</a>
+                      </body>
+                    </html>
+                    """;
+                return (200, "OK", "text/html; charset=utf-8", html);
+            },
+            expectedRequests: 2,
+            async baseUri =>
+            {
+                var backend = new VlcNetworkBrowserBackend(NullLogger<VlcNetworkBrowserBackend>.Instance);
+                NetworkBrowseResult result = await backend.BrowseUriAsync(
+                    baseUri,
+                    NetworkProtocol.Http,
+                    null,
+                    null,
+                    "src-html",
+                    mediaPlayer: null,
+                    TimeSpan.FromSeconds(5),
+                    (string[])[".mkv"]);
+
+                await Assert.That(result.IsSuccess).IsTrue();
+                await Assert.That(result.Entries.Count).IsEqualTo(2);
+                await Assert.That(result.Entries[0].Name).IsEqualTo("good.mkv");
+                await Assert.That(result.Entries[0].Uri).IsEqualTo(new Uri(baseUri, "good.mkv"));
+                await Assert.That(result.Entries[1].Name).IsEqualTo("good2.mkv");
+                await Assert.That(result.Entries[1].Uri).IsEqualTo(new Uri(baseUri, "good2.mkv"));
+            });
+    }
 }
