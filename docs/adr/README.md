@@ -19,3 +19,6 @@ Use [`template.md`](template.md) for new records and number files sequentially (
 | [0003](0003-ui-dispatcher-and-libvlc-threading-boundary.md) | UI DispatcherQueue vs. LibVLC Native Callback Threading | Accepted |
 | [0004](0004-canonical-media-viewmodel-and-container-wrappers.md) | Canonical MediaViewModel and Container Wrappers | Accepted |
 | [0005](0005-viewmodel-purity-injectable-io-and-split-metadata-services.md) | ViewModel Purity, Injectable I/O, and Split Metadata Services | Accepted |
+| [0006](0006-xbox-ten-foot-adaptive-ui-and-uwp-boundary.md) | Xbox Ten-Foot Adaptive UI and UWP Platform Boundary | Accepted |
+| [0007](0007-strict-zero-system-picker-and-in-app-picker-messenger.md) | Strict Zero-System-Picker Invariant and In-App Picker Messenger | Accepted |
+| [0008](0008-network-source-persistence-and-credential-vault.md) | Network Source Persistence and Credential Vault Boundary | Accepted |
