@@ -1,0 +1,74 @@
+name: Build symbol fonts
+
+on:
+  push:
+    paths:
+      - 'assets/fonts/**'
+      - 'scripts/Build-FontAssets.ps1'
+      - '.github/workflows/build-symbol-font.yml'
+  pull_request:
+    paths:
+      - 'assets/fonts/**'
+      - 'scripts/Build-FontAssets.ps1'
+      - '.github/workflows/build-symbol-font.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Enter a version (e.g., 23.06, default: current year and month)'
+        required: false
+        type: string
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install FontForge
+        run: |
+          winget install --id FontForge.FontForge --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+
+          if (-not (Get-Command "fontforge.exe" -ErrorAction SilentlyContinue)) {
+            $fontForgePath = (Get-ChildItem `
+              -Path @(
+                (Join-Path $env:ProgramFiles 'FontForgeBuilds'),
+                (Join-Path $env:LocalAppData 'Programs'),
+                (Join-Path $env:LocalAppData 'Microsoft\WinGet\Links')
+              ) `
+              -Filter fontforge.exe `
+              -File `
+              -Recurse |
+              Select-Object -First 1
+            ).DirectoryName
+
+            $fontForgePath >> $env:GITHUB_PATH
+          }
+
+      - name: Update font version
+        env:
+          FONT_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:FONT_VERSION) {
+            ./scripts/Update-FontVersion.ps1 -Version $env:FONT_VERSION
+          }
+          else {
+            ./scripts/Update-FontVersion.ps1
+          }
+
+      - name: Generate TrueType fonts
+        run: ./scripts/Build-FontAssets.ps1
+
+      - name: Upload Fluent symbol font
+        uses: actions/upload-artifact@v7
+        with:
+          path: assets/fonts/ScreenboxFluentIcons.ttf
+          archive: false
+
+      - name: Upload MDL2 symbol font
+        uses: actions/upload-artifact@v7
+        with:
+          path: assets/fonts/ScreenboxMDL2Assets.ttf
+          archive: false

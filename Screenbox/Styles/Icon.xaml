@@ -38,6 +38,8 @@
     <x:String x:Key="SpeedHighGlyph">&#xEC4A;</x:String>
     <x:String x:Key="AutoRacingGlyph">&#xEB24;</x:String>
     <x:String x:Key="ImageExportGlyph">&#xEE71;</x:String>
+    <x:String x:Key="FlipVerticalGlyph">&#xE300;</x:String>
+    <x:String x:Key="FlipHorizontalGlyph">&#xEF33;</x:String>
 
     <x:String x:Key="MoviesLibraryGlyph">&#xF00B7;</x:String>
     <x:String x:Key="MoviesLibraryMirroredGlyph">&#xF00B8;</x:String>
