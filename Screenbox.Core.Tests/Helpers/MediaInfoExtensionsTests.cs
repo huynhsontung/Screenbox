@@ -24,7 +24,10 @@ public class MediaInfoExtensionsTests
             TrackNumber = 4,
             Year = 2024,
             Duration = TimeSpan.FromMinutes(3),
-            Bitrate = 320_000
+            Bitrate = 320_000,
+            Codec = "FLAC",
+            SampleRate = 48_000,
+            Channels = 2
         };
 
         var sourceVideo = new VideoInfo
@@ -38,6 +41,8 @@ public class MediaInfoExtensionsTests
             Width = 1920,
             Height = 1080,
             Bitrate = 6_000_000,
+            Codec = "H.265 / HEVC",
+            FrameRate = 24000.0 / 1001.0,
             ShowName = "Source Show",
             Season = "Season 1",
             Episode = "Episode 2"
@@ -68,6 +73,9 @@ public class MediaInfoExtensionsTests
         await Assert.That(merged.MusicProperties.Year).IsEqualTo(2024U);
         await Assert.That(merged.MusicProperties.Duration).IsEqualTo(TimeSpan.FromMinutes(3));
         await Assert.That(merged.MusicProperties.Bitrate).IsEqualTo(320_000U);
+        await Assert.That(merged.MusicProperties.Codec).IsEqualTo("FLAC");
+        await Assert.That(merged.MusicProperties.SampleRate).IsEqualTo(48_000U);
+        await Assert.That(merged.MusicProperties.Channels).IsEqualTo(2U);
 
         await Assert.That(merged.VideoProperties.Title).IsEqualTo("Source Video");
         await Assert.That(merged.VideoProperties.Subtitle).IsEqualTo("Source Subtitle");
@@ -78,6 +86,8 @@ public class MediaInfoExtensionsTests
         await Assert.That(merged.VideoProperties.Width).IsEqualTo(1920U);
         await Assert.That(merged.VideoProperties.Height).IsEqualTo(1080U);
         await Assert.That(merged.VideoProperties.Bitrate).IsEqualTo(6_000_000U);
+        await Assert.That(merged.VideoProperties.Codec).IsEqualTo("H.265 / HEVC");
+        await Assert.That(merged.VideoProperties.FrameRate).IsEqualTo(24000.0 / 1001.0);
         await Assert.That(merged.VideoProperties.ShowName).IsEqualTo("Source Show");
         await Assert.That(merged.VideoProperties.Season).IsEqualTo("Season 1");
         await Assert.That(merged.VideoProperties.Episode).IsEqualTo("Episode 2");
@@ -91,7 +101,10 @@ public class MediaInfoExtensionsTests
             Title = "Target Song",
             Artist = "Target Artist",
             Album = "Target Album",
-            Bitrate = 256_000
+            Bitrate = 256_000,
+            Codec = "Opus",
+            SampleRate = 48_000,
+            Channels = 0
         };
 
         var targetVideo = new VideoInfo
@@ -101,7 +114,9 @@ public class MediaInfoExtensionsTests
             Writers = "Target Writer",
             Bitrate = 5_000_000,
             Width = 1920,
-            Height = 1080
+            Height = 1080,
+            Codec = "H.264 / AVC",
+            FrameRate = 0
         };
 
         var targetArtwork = new Uri("https://example.com/target.jpg");
@@ -118,7 +133,10 @@ public class MediaInfoExtensionsTests
             Artist = "Different Artist",
             Album = string.Empty,
             Genre = "Electronic",
-            Bitrate = 0
+            Bitrate = 0,
+            Codec = string.Empty,
+            SampleRate = 0,
+            Channels = 6
         };
 
         var sourceVideo = new VideoInfo
@@ -129,6 +147,8 @@ public class MediaInfoExtensionsTests
             Bitrate = 0,
             Width = 0,
             Height = 0,
+            Codec = string.Empty,
+            FrameRate = 60,
             ShowName = "Sci-Fi Show",
             Season = "Season 2",
             Episode = "Episode 5"
@@ -153,6 +173,9 @@ public class MediaInfoExtensionsTests
         await Assert.That(merged.MusicProperties.Album).IsEqualTo("Target Album");
         await Assert.That(merged.MusicProperties.Genre).IsEqualTo("Electronic");
         await Assert.That(merged.MusicProperties.Bitrate).IsEqualTo(256_000U);
+        await Assert.That(merged.MusicProperties.Codec).IsEqualTo("Opus");
+        await Assert.That(merged.MusicProperties.SampleRate).IsEqualTo(48_000U);
+        await Assert.That(merged.MusicProperties.Channels).IsEqualTo(6U);
 
         await Assert.That(merged.VideoProperties.Title).IsEqualTo("Target Movie");
         await Assert.That(merged.VideoProperties.Producers).IsEqualTo("Target Producer");
@@ -160,6 +183,8 @@ public class MediaInfoExtensionsTests
         await Assert.That(merged.VideoProperties.Bitrate).IsEqualTo(5_000_000U);
         await Assert.That(merged.VideoProperties.Width).IsEqualTo(1920U);
         await Assert.That(merged.VideoProperties.Height).IsEqualTo(1080U);
+        await Assert.That(merged.VideoProperties.Codec).IsEqualTo("H.264 / AVC");
+        await Assert.That(merged.VideoProperties.FrameRate).IsEqualTo(60);
         await Assert.That(merged.VideoProperties.ShowName).IsEqualTo("Sci-Fi Show");
         await Assert.That(merged.VideoProperties.Season).IsEqualTo("Season 2");
         await Assert.That(merged.VideoProperties.Episode).IsEqualTo("Episode 5");
