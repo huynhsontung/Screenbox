@@ -136,6 +136,7 @@ jobs:
       - name: Upload sideload app package artifact
         uses: actions/upload-artifact@v7
         with:
+          name: sideload-msixbundle
           path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/*.msixbundle
           archive: false
 
@@ -145,5 +146,94 @@ jobs:
       - name: Upload pre-install kit artifact
         uses: actions/upload-artifact@v7
         with:
+          name: pre-install-kit
           path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/Screenbox-PreInstallKit.zip
           archive: false
+
+  e2e-test:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          skip-lts-prepass: true
+
+      - name: Setup MSBuild.exe
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Download sideload app package
+        uses: actions/download-artifact@v8
+        with:
+          name: sideload-msixbundle
+          path: ${{ runner.temp }}\screenbox-pkg
+
+      - name: Download pre-install kit
+        uses: actions/download-artifact@v8
+        with:
+          name: pre-install-kit
+          path: ${{ runner.temp }}\screenbox-kit
+
+      - name: Install sideload package and certificate
+        shell: pwsh
+        run: |
+          $kitZip = Get-ChildItem "${{ runner.temp }}\screenbox-kit" -Filter "*.zip" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $kitDir = "${{ runner.temp }}\screenbox-kit-extracted"
+          Expand-Archive -Path $kitZip -DestinationPath $kitDir -Force
+
+          $cer = Get-ChildItem $kitDir -Filter "*.cer" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $cer) {
+            throw "No certificate (.cer) found in pre-install kit."
+          }
+          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
+
+          $bundle = Get-ChildItem "${{ runner.temp }}\screenbox-pkg" -Filter "*.msixbundle" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $bundle) {
+            throw "No .msixbundle found in downloaded artifact."
+          }
+
+          $deps = Get-ChildItem (Join-Path $kitDir "Dependencies\x64") -File -Include *.appx, *.msix -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          if ($deps) {
+            Add-AppxPackage -Path $bundle -DependencyPath $deps -ForceUpdateFromAnyVersion
+          }
+          else {
+            Add-AppxPackage -Path $bundle -ForceUpdateFromAnyVersion
+          }
+
+          $pkg = Get-AppxPackage -Name "18496Starpine.Screenbox.Dev" | Select-Object -First 1
+          if (-not $pkg) {
+            throw "Failed to locate installed package '18496Starpine.Screenbox.Dev'."
+          }
+          "SCREENBOX_E2E_AUMID=$($pkg.PackageFamilyName)!App" >> $env:GITHUB_ENV
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-e2e-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-e2e-
+
+      - name: Build E2E tests
+        run: msbuild Screenbox.E2E.Tests\Screenbox.E2E.Tests.csproj -p:Configuration=Release -p:Platform=x64 -p:OutDir=C:\E2ETestOutput\ -restore
+
+      - name: Run E2E tests
+        env:
+          SCREENBOX_E2E_ARTIFACTS_DIR: ${{ github.workspace }}\TestResults\E2E
+        run: C:\E2ETestOutput\Screenbox.E2E.Tests.exe
+
+      - name: Upload E2E failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failure-artifacts
+          path: TestResults/E2E
+          if-no-files-found: ignore
