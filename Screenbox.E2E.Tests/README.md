@@ -5,7 +5,9 @@ Black-box end-to-end smoke tests for the packaged **Screenbox** UWP app using **
 These tests launch the actual installed MSIX package (no mocks or in-process test host) to verify:
 - Cold launch displays the main navigation shell without crashing or showing `CriticalErrorInfo`.
 - Navigating between primary pages (`Settings`, `PlayQueue`, `Playlists`, `Home`) succeeds without crashing.
-- File activation (`IApplicationActivationManager.ActivateForFile`) opens `PlayerPage`, binds the media title, advances audio playback on a generated `.wav` fixture, toggles play/pause, and minimizes back to the shell.
+- Cold file activation (`IApplicationActivationManager.ActivateForFile`) opens `PlayerPage`, binds the media title, advances playback on generated `.wav` (audio) and `.avi` (uncompressed RGB video) fixtures, toggles play/pause, and minimizes back to the shell.
+- Warm file activation redirects to the running single instance and switches playback to the newly activated file.
+- Multi-file activation builds a play queue and advances to the next track via `NextButton`.
 
 ## Prerequisites
 

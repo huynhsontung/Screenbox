@@ -79,6 +79,31 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
     }
 
     /// <summary>
+    /// Activates Screenbox with multiple media files via <c>ActivateForFile</c> and waits for its window to appear.
+    /// </summary>
+    /// <param name="testName">The test name used for artifact file naming.</param>
+    /// <param name="filePaths">The paths to the media files to open.</param>
+    /// <param name="timeout">Optional startup timeout.</param>
+    /// <returns>An active <see cref="ScreenboxAppSession"/>.</returns>
+    public static Task<ScreenboxAppSession> LaunchWithFilesAsync(
+        string testName,
+        IReadOnlyList<string> filePaths,
+        TimeSpan? timeout = null)
+    {
+        return StartAsync(testName, package => AppActivator.LaunchWithFiles(package.Aumid, filePaths), timeout);
+    }
+
+    /// <summary>
+    /// Activates Screenbox with a media file without terminating the running instance,
+    /// exercising warm <c>OnFileActivated</c> single-instance redirection.
+    /// </summary>
+    /// <param name="filePath">The path to the media file to open.</param>
+    public void ActivateWithFile(string filePath)
+    {
+        _ = AppActivator.LaunchWithFile(_package.Aumid, filePath);
+    }
+
+    /// <summary>
     /// Ensures the Screenbox process is still running.
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown if the process has exited unexpectedly.</exception>

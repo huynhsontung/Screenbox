@@ -46,26 +46,93 @@ public static class AppActivator
         ArgumentException.ThrowIfNullOrWhiteSpace(aumid);
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-        string fullPath = Path.GetFullPath(filePath);
-        if (!File.Exists(fullPath))
+        return LaunchWithFiles(aumid, (string[])[filePath]);
+    }
+
+    /// <summary>
+    /// Activates a packaged application with multiple files via a single <c>IShellItemArray</c>,
+    /// without modifying system default file associations.
+    /// </summary>
+    /// <param name="aumid">The Application User Model ID of the target app.</param>
+    /// <param name="filePaths">The full paths to existing files to activate.</param>
+    /// <returns>The activated process ID.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="filePaths"/> is empty.</exception>
+    /// <exception cref="FileNotFoundException">Thrown when any file in <paramref name="filePaths"/> does not exist.</exception>
+    public static int LaunchWithFiles(string aumid, IReadOnlyList<string> filePaths)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(aumid);
+        ArgumentNullException.ThrowIfNull(filePaths);
+        if (filePaths.Count == 0)
         {
-            throw new FileNotFoundException("The media file for activation does not exist.", fullPath);
+            throw new ArgumentException("At least one file path must be provided.", nameof(filePaths));
         }
 
-        IntPtr shellItemPtr = IntPtr.Zero;
-        IntPtr shellItemArrayPtr = IntPtr.Zero;
+        if (filePaths.Count == 1)
+        {
+            string fullPath = Path.GetFullPath(filePaths[0]);
+            if (!File.Exists(fullPath))
+            {
+                throw new FileNotFoundException("The media file for activation does not exist.", fullPath);
+            }
+
+            IntPtr shellItemPtr = IntPtr.Zero;
+            IntPtr shellItemArrayPtr = IntPtr.Zero;
+            IApplicationActivationManager? singleManager = null;
+
+            try
+            {
+                int itemHr = SHCreateItemFromParsingName(fullPath, IntPtr.Zero, in ShellItemIid, out shellItemPtr);
+                Marshal.ThrowExceptionForHR(itemHr);
+
+                int arrayHr = SHCreateShellItemArrayFromShellItem(shellItemPtr, in ShellItemArrayIid, out shellItemArrayPtr);
+                Marshal.ThrowExceptionForHR(arrayHr);
+
+                singleManager = CreateActivationManager();
+                singleManager.ActivateForFile(aumid, shellItemArrayPtr, "open", out uint processId);
+                return checked((int)processId);
+            }
+            finally
+            {
+                if (singleManager is not null)
+                {
+                    Marshal.ReleaseComObject(singleManager);
+                }
+
+                if (shellItemArrayPtr != IntPtr.Zero)
+                {
+                    Marshal.Release(shellItemArrayPtr);
+                }
+
+                if (shellItemPtr != IntPtr.Zero)
+                {
+                    Marshal.Release(shellItemPtr);
+                }
+            }
+        }
+
+        var pidls = new IntPtr[filePaths.Count];
+        IntPtr multiShellItemArrayPtr = IntPtr.Zero;
         IApplicationActivationManager? manager = null;
 
         try
         {
-            int itemHr = SHCreateItemFromParsingName(fullPath, IntPtr.Zero, in ShellItemIid, out shellItemPtr);
-            Marshal.ThrowExceptionForHR(itemHr);
+            for (int i = 0; i < filePaths.Count; i++)
+            {
+                string fullPath = Path.GetFullPath(filePaths[i]);
+                if (!File.Exists(fullPath))
+                {
+                    throw new FileNotFoundException("The media file for activation does not exist.", fullPath);
+                }
 
-            int arrayHr = SHCreateShellItemArrayFromShellItem(shellItemPtr, in ShellItemArrayIid, out shellItemArrayPtr);
+                int parseHr = SHParseDisplayName(fullPath, IntPtr.Zero, out pidls[i], sfgaoIn: 0, out _);
+                Marshal.ThrowExceptionForHR(parseHr);
+            }
+
+            int arrayHr = SHCreateShellItemArrayFromIDLists(checked((uint)pidls.Length), pidls, out multiShellItemArrayPtr);
             Marshal.ThrowExceptionForHR(arrayHr);
 
             manager = CreateActivationManager();
-            manager.ActivateForFile(aumid, shellItemArrayPtr, "open", out uint processId);
+            manager.ActivateForFile(aumid, multiShellItemArrayPtr, "open", out uint processId);
             return checked((int)processId);
         }
         finally
@@ -75,14 +142,17 @@ public static class AppActivator
                 Marshal.ReleaseComObject(manager);
             }
 
-            if (shellItemArrayPtr != IntPtr.Zero)
+            if (multiShellItemArrayPtr != IntPtr.Zero)
             {
-                Marshal.Release(shellItemArrayPtr);
+                Marshal.Release(multiShellItemArrayPtr);
             }
 
-            if (shellItemPtr != IntPtr.Zero)
+            foreach (IntPtr pidl in pidls)
             {
-                Marshal.Release(shellItemPtr);
+                if (pidl != IntPtr.Zero)
+                {
+                    Marshal.FreeCoTaskMem(pidl);
+                }
             }
         }
     }
@@ -137,4 +207,18 @@ public static class AppActivator
         IntPtr psi,
         in Guid riid,
         out IntPtr ppv);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHParseDisplayName(
+        [MarshalAs(UnmanagedType.LPWStr)] string pszName,
+        IntPtr pbc,
+        out IntPtr ppidl,
+        uint sfgaoIn,
+        out uint psfgaoOut);
+
+    [DllImport("shell32.dll")]
+    private static extern int SHCreateShellItemArrayFromIDLists(
+        uint cidl,
+        [MarshalAs(UnmanagedType.LPArray)] IntPtr[] rgpidl,
+        out IntPtr ppsiItemArray);
 }
