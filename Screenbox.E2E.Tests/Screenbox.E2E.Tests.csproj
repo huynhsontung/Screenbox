@@ -8,6 +8,7 @@
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <CsWinRTAotWarningLevel>0</CsWinRTAotWarningLevel>
   </PropertyGroup>
 
   <ItemGroup>

@@ -67,14 +67,14 @@ public sealed class SmokeTests
     }
 
     [Test]
-    public async Task FileActivation_OpensPlayerAndPlaysAudioFile()
+    public async Task FileActivation_AutoStartsAudioPlayback()
     {
         const string mediaBaseName = "screenbox-e2e-test";
         using var mediaGenerator = new TestMediaGenerator();
-        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 5);
+        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 8);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
-            nameof(FileActivation_OpensPlayerAndPlaysAudioFile),
+            nameof(FileActivation_AutoStartsAudioPlayback),
             wavPath);
 
         try
@@ -91,31 +91,7 @@ public sealed class SmokeTests
 
             await Assert.That(title).Contains(mediaBaseName, StringComparison.OrdinalIgnoreCase);
 
-            double? maximumMs = await session.WaitUntilAsync(
-                () => TryGetRangeMaximum(seekBarSlider),
-                max => max is >= 3000,
-                "SeekBarSlider maximum >= 3000ms");
-
-            await Assert.That(maximumMs!.Value).IsGreaterThanOrEqualTo(3000);
-
-            double? positionMs = await session.WaitUntilAsync(
-                () => TryGetRangeValue(seekBarSlider),
-                value => value is > 0,
-                "SeekBarSlider position advancing above 0ms");
-
-            await Assert.That(positionMs!.Value).IsGreaterThan(0);
-
-            string initialPlayPauseLabel = playPauseButton.Properties.Name.ValueOrDefault ?? string.Empty;
-            InvokeElement(playPauseButton);
-
-            string toggledPlayPauseLabel = await session.WaitUntilAsync(
-                () => playPauseButton.Properties.Name.ValueOrDefault,
-                name => !string.Equals(name, initialPlayPauseLabel, StringComparison.Ordinal),
-                $"PlayPauseButton name to change from '{initialPlayPauseLabel}'");
-
-            await Assert.That(toggledPlayPauseLabel).IsNotEqualTo(initialPlayPauseLabel);
-
-            InvokeElement(playPauseButton);
+            await AssertPlaybackAutoStartedAndCanPauseResumeAsync(session, playPauseButton, seekBarSlider);
             session.AssertNoCriticalError();
 
             InvokeElement(minimizeButton);
@@ -134,14 +110,14 @@ public sealed class SmokeTests
     }
 
     [Test]
-    public async Task FileActivation_OpensPlayerAndPlaysVideoFile()
+    public async Task FileActivation_AutoStartsVideoPlayback()
     {
         const string mediaBaseName = "screenbox-e2e-video";
         using var mediaGenerator = new TestMediaGenerator();
-        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 5);
+        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 8);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
-            nameof(FileActivation_OpensPlayerAndPlaysVideoFile),
+            nameof(FileActivation_AutoStartsVideoPlayback),
             aviPath);
 
         try
@@ -158,31 +134,7 @@ public sealed class SmokeTests
 
             await Assert.That(title).Contains(mediaBaseName, StringComparison.OrdinalIgnoreCase);
 
-            double? maximumMs = await session.WaitUntilAsync(
-                () => TryGetRangeMaximum(seekBarSlider),
-                max => max is >= 3000,
-                "SeekBarSlider maximum >= 3000ms");
-
-            await Assert.That(maximumMs!.Value).IsGreaterThanOrEqualTo(3000);
-
-            double? positionMs = await session.WaitUntilAsync(
-                () => TryGetRangeValue(seekBarSlider),
-                value => value is > 0,
-                "SeekBarSlider position advancing above 0ms");
-
-            await Assert.That(positionMs!.Value).IsGreaterThan(0);
-
-            string initialPlayPauseLabel = playPauseButton.Properties.Name.ValueOrDefault ?? string.Empty;
-            InvokeElement(playPauseButton);
-
-            string toggledPlayPauseLabel = await session.WaitUntilAsync(
-                () => playPauseButton.Properties.Name.ValueOrDefault,
-                name => !string.Equals(name, initialPlayPauseLabel, StringComparison.Ordinal),
-                $"PlayPauseButton name to change from '{initialPlayPauseLabel}'");
-
-            await Assert.That(toggledPlayPauseLabel).IsNotEqualTo(initialPlayPauseLabel);
-
-            InvokeElement(playPauseButton);
+            await AssertPlaybackAutoStartedAndCanPauseResumeAsync(session, playPauseButton, seekBarSlider);
             session.AssertNoCriticalError();
 
             InvokeElement(minimizeButton);
@@ -207,7 +159,7 @@ public sealed class SmokeTests
         const string secondBaseName = "screenbox-e2e-warm-2";
         using var mediaGenerator = new TestMediaGenerator();
         string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 8);
-        string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 5);
+        string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 8);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
             nameof(FileActivation_WarmLaunch_RedirectsToRunningInstance),
@@ -244,17 +196,24 @@ public sealed class SmokeTests
 
             double? secondMaxMs = await session.WaitUntilAsync(
                 () => TryGetRangeMaximum(seekBarSlider),
-                max => max is >= 3000,
-                "SeekBarSlider maximum >= 3000ms for redirected track");
+                max => max is >= 5000,
+                "SeekBarSlider maximum >= 5000ms for redirected track");
 
-            await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(3000);
+            await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(5000);
 
-            double? positionMs = await session.WaitUntilAsync(
+            double? firstPositionMs = await session.WaitUntilAsync(
                 () => TryGetRangeValue(seekBarSlider),
                 value => value is > 0,
-                "SeekBarSlider position advancing above 0ms for redirected track");
+                "redirected SeekBarSlider position advancing above 0ms");
 
-            await Assert.That(positionMs!.Value).IsGreaterThan(0);
+            await Assert.That(firstPositionMs!.Value).IsGreaterThan(0);
+
+            double? secondPositionMs = await session.WaitUntilAsync(
+                () => TryGetRangeValue(seekBarSlider),
+                value => value is { } current && current > firstPositionMs.Value,
+                $"redirected SeekBarSlider position advancing past {firstPositionMs.Value}ms");
+
+            await Assert.That(secondPositionMs!.Value).IsGreaterThan(firstPositionMs.Value);
             session.AssertProcessAlive();
             session.AssertNoCriticalError();
         }
@@ -320,6 +279,63 @@ public sealed class SmokeTests
             session.CaptureFailureArtifacts(ex.Message);
             throw;
         }
+    }
+
+    private static async Task AssertPlaybackAutoStartedAndCanPauseResumeAsync(
+        ScreenboxAppSession session,
+        AutomationElement playPauseButton,
+        AutomationElement seekBarSlider)
+    {
+        double? maximumMs = await session.WaitUntilAsync(
+            () => TryGetRangeMaximum(seekBarSlider),
+            max => max is >= 5000,
+            "SeekBarSlider maximum >= 5000ms");
+
+        await Assert.That(maximumMs!.Value).IsGreaterThanOrEqualTo(5000);
+
+        // Verify playback begins and keeps advancing without invoking PlayPauseButton.
+        double? firstPositionMs = await session.WaitUntilAsync(
+            () => TryGetRangeValue(seekBarSlider),
+            value => value is > 0,
+            "SeekBarSlider position to start advancing above 0ms automatically");
+
+        await Assert.That(firstPositionMs!.Value).IsGreaterThan(0);
+
+        double? secondPositionMs = await session.WaitUntilAsync(
+            () => TryGetRangeValue(seekBarSlider),
+            value => value is { } current && current > firstPositionMs.Value,
+            $"SeekBarSlider position to keep advancing past {firstPositionMs.Value}ms automatically");
+
+        await Assert.That(secondPositionMs!.Value).IsGreaterThan(firstPositionMs.Value);
+
+        string playingLabel = playPauseButton.Properties.Name.ValueOrDefault ?? string.Empty;
+        await Assert.That(playingLabel).IsNotEmpty();
+
+        InvokeElement(playPauseButton);
+
+        string pausedLabel = await session.WaitUntilAsync(
+            () => playPauseButton.Properties.Name.ValueOrDefault,
+            name => !string.Equals(name, playingLabel, StringComparison.Ordinal),
+            $"PlayPauseButton name to change from '{playingLabel}' when paused");
+
+        await Assert.That(pausedLabel).IsNotEqualTo(playingLabel);
+
+        // Allow any in-flight UI position tick to settle, then confirm playback stopped advancing.
+        await Task.Delay(250).ConfigureAwait(false);
+        double pausedPositionMs = TryGetRangeValue(seekBarSlider) ?? 0;
+        await Task.Delay(600).ConfigureAwait(false);
+        double pausedPositionAfterWaitMs = TryGetRangeValue(seekBarSlider) ?? 0;
+
+        await Assert.That(pausedPositionAfterWaitMs - pausedPositionMs).IsLessThanOrEqualTo(250);
+
+        InvokeElement(playPauseButton);
+
+        string resumedLabel = await session.WaitUntilAsync(
+            () => playPauseButton.Properties.Name.ValueOrDefault,
+            name => string.Equals(name, playingLabel, StringComparison.Ordinal),
+            $"PlayPauseButton name to return to '{playingLabel}' when resumed");
+
+        await Assert.That(resumedLabel).IsEqualTo(playingLabel);
     }
 
     private static void InvokeNavigationItem(AutomationElement element)
