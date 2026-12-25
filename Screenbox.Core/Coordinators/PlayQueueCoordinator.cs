@@ -153,17 +153,21 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
     private async Task ProcessPlayMediaAsync(PlayMediaMessage message)
     {
-        if (message.Existing &&
-            _context.Items.FirstOrDefault(i => ReferenceEquals(i.Media, message.Value)) is { } existingItem)
+        if (message.Existing)
         {
-            await PlayAsync(existingItem);
+            QueueItemViewModel? existingItem = message.QueueItem is not null
+                ? _context.Items.FirstOrDefault(i => ReferenceEquals(i, message.QueueItem))
+                : _context.Items.FirstOrDefault(i => ReferenceEquals(i.Media, message.Value));
+            if (existingItem is not null)
+            {
+                await PlayAsync(existingItem);
+                return;
+            }
         }
-        else
-        {
-            ClearQueue();
-            QueueSession playlist = await _queueService.ParseQueueAsync(message.Value);
-            ApplyQueueSnapshot(playlist, shouldPlay: true);
-        }
+
+        ClearQueue();
+        QueueSession playlist = await _queueService.ParseQueueAsync(message.Value);
+        ApplyQueueSnapshot(playlist, shouldPlay: true);
     }
 
     /// <summary>Handles a request to clear the play queue.</summary>
