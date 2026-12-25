@@ -1,0 +1,382 @@
+using FlaUI.Core.AutomationElements;
+using Screenbox.E2E.Tests.Infrastructure;
+
+namespace Screenbox.E2E.Tests;
+
+[NotInParallel("ScreenboxE2E")]
+public sealed class SmokeTests
+{
+    [Test]
+    public async Task ColdLaunch_DisplaysMainShellWithoutCriticalError()
+    {
+        await using var session = await ScreenboxAppSession.LaunchAsync(nameof(ColdLaunch_DisplaysMainShellWithoutCriticalError));
+        try
+        {
+            AutomationElement navView = await session.WaitForElementByIdAsync("NavView");
+            AutomationElement homeNavItem = await session.WaitForElementByIdAsync("HomeNavItem");
+
+            await Assert.That(navView).IsNotNull();
+            await Assert.That(homeNavItem).IsNotNull();
+            session.AssertProcessAlive();
+            session.AssertNoCriticalError();
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    [Test]
+    public async Task Navigation_SwitchesPrimaryPagesWithoutCrashing()
+    {
+        await using var session = await ScreenboxAppSession.LaunchAsync(nameof(Navigation_SwitchesPrimaryPagesWithoutCrashing));
+        try
+        {
+            await session.WaitForElementByIdAsync("NavView");
+
+            AutomationElement settingsNavItem = await session.WaitForElementByIdAsync("SettingsNavItem");
+            InvokeNavigationItem(settingsNavItem);
+
+            AutomationElement settingsMarker = await session.WaitUntilAsync(
+                () => session.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("UseMultipleInstancesToggleSwitch"))
+                    ?? session.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("AdvancedModeToggleSwitch")),
+                element => element is not null,
+                "SettingsPage toggle switch");
+
+            await Assert.That(settingsMarker).IsNotNull();
+            session.AssertNoCriticalError();
+
+            AutomationElement playQueueNavItem = await session.WaitForElementByIdAsync("PlayQueueNavItem");
+            InvokeNavigationItem(playQueueNavItem);
+            session.AssertNoCriticalError();
+
+            AutomationElement playlistsNavItem = await session.WaitForElementByIdAsync("PlaylistsNavItem");
+            InvokeNavigationItem(playlistsNavItem);
+            session.AssertNoCriticalError();
+
+            AutomationElement homeNavItem = await session.WaitForElementByIdAsync("HomeNavItem");
+            InvokeNavigationItem(homeNavItem);
+            session.AssertNoCriticalError();
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    [Test]
+    public async Task FileActivation_AutoStartsAudioPlayback()
+    {
+        const string mediaBaseName = "screenbox-e2e-test";
+        using var mediaGenerator = new TestMediaGenerator();
+        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 8);
+
+        await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
+            nameof(FileActivation_AutoStartsAudioPlayback),
+            wavPath);
+
+        try
+        {
+            AutomationElement titleElement = await session.WaitForElementByIdAsync("TitleBarTitleTextBlock");
+            AutomationElement playPauseButton = await session.WaitForElementByIdAsync("PlayPauseButton");
+            AutomationElement seekBarSlider = await session.WaitForElementByIdAsync("SeekBarSlider");
+            AutomationElement minimizeButton = await session.WaitForElementByIdAsync("MinimizePlayerButton");
+
+            string title = await session.WaitUntilAsync(
+                () => titleElement.Properties.Name.ValueOrDefault,
+                name => name.Contains(mediaBaseName, StringComparison.OrdinalIgnoreCase),
+                $"media title containing '{mediaBaseName}'");
+
+            await Assert.That(title).Contains(mediaBaseName, StringComparison.OrdinalIgnoreCase);
+
+            await AssertPlaybackAutoStartedAndCanPauseResumeAsync(session, playPauseButton, seekBarSlider);
+            session.AssertNoCriticalError();
+
+            InvokeElement(minimizeButton);
+
+            AutomationElement navView = await session.WaitForElementByIdAsync("NavView");
+            AutomationElement homeNavItem = await session.WaitForElementByIdAsync("HomeNavItem");
+            await Assert.That(navView).IsNotNull();
+            await Assert.That(homeNavItem).IsNotNull();
+            session.AssertNoCriticalError();
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    [Test]
+    public async Task FileActivation_AutoStartsVideoPlayback()
+    {
+        const string mediaBaseName = "screenbox-e2e-video";
+        using var mediaGenerator = new TestMediaGenerator();
+        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 8);
+
+        await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
+            nameof(FileActivation_AutoStartsVideoPlayback),
+            aviPath);
+
+        try
+        {
+            AutomationElement titleElement = await session.WaitForElementByIdAsync("TitleBarTitleTextBlock");
+            AutomationElement playPauseButton = await session.WaitForElementByIdAsync("PlayPauseButton");
+            AutomationElement seekBarSlider = await session.WaitForElementByIdAsync("SeekBarSlider");
+            AutomationElement minimizeButton = await session.WaitForElementByIdAsync("MinimizePlayerButton");
+
+            string title = await session.WaitUntilAsync(
+                () => titleElement.Properties.Name.ValueOrDefault,
+                name => name.Contains(mediaBaseName, StringComparison.OrdinalIgnoreCase),
+                $"media title containing '{mediaBaseName}'");
+
+            await Assert.That(title).Contains(mediaBaseName, StringComparison.OrdinalIgnoreCase);
+
+            await AssertPlaybackAutoStartedAndCanPauseResumeAsync(session, playPauseButton, seekBarSlider);
+            session.AssertNoCriticalError();
+
+            InvokeElement(minimizeButton);
+
+            AutomationElement navView = await session.WaitForElementByIdAsync("NavView");
+            AutomationElement homeNavItem = await session.WaitForElementByIdAsync("HomeNavItem");
+            await Assert.That(navView).IsNotNull();
+            await Assert.That(homeNavItem).IsNotNull();
+            session.AssertNoCriticalError();
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    [Test]
+    public async Task FileActivation_WarmLaunch_RedirectsToRunningInstance()
+    {
+        const string firstBaseName = "screenbox-e2e-warm-1";
+        const string secondBaseName = "screenbox-e2e-warm-2";
+        using var mediaGenerator = new TestMediaGenerator();
+        string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 8);
+        string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 8);
+
+        await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
+            nameof(FileActivation_WarmLaunch_RedirectsToRunningInstance),
+            firstPath);
+
+        try
+        {
+            AutomationElement titleElement = await session.WaitForElementByIdAsync("TitleBarTitleTextBlock");
+            AutomationElement seekBarSlider = await session.WaitForElementByIdAsync("SeekBarSlider");
+
+            string firstTitle = await session.WaitUntilAsync(
+                () => titleElement.Properties.Name.ValueOrDefault,
+                name => name.Contains(firstBaseName, StringComparison.OrdinalIgnoreCase),
+                $"initial media title containing '{firstBaseName}'");
+
+            await Assert.That(firstTitle).Contains(firstBaseName, StringComparison.OrdinalIgnoreCase);
+
+            double? firstMaxMs = await session.WaitUntilAsync(
+                () => TryGetRangeMaximum(seekBarSlider),
+                max => max is >= 5000,
+                "SeekBarSlider maximum >= 5000ms for first track");
+
+            await Assert.That(firstMaxMs!.Value).IsGreaterThanOrEqualTo(5000);
+
+            session.ActivateWithFile(secondPath);
+            session.AssertProcessAlive();
+
+            string secondTitle = await session.WaitUntilAsync(
+                () => titleElement.Properties.Name.ValueOrDefault,
+                name => name.Contains(secondBaseName, StringComparison.OrdinalIgnoreCase),
+                $"redirected media title containing '{secondBaseName}'");
+
+            await Assert.That(secondTitle).Contains(secondBaseName, StringComparison.OrdinalIgnoreCase);
+
+            double? secondMaxMs = await session.WaitUntilAsync(
+                () => TryGetRangeMaximum(seekBarSlider),
+                max => max is >= 5000,
+                "SeekBarSlider maximum >= 5000ms for redirected track");
+
+            await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(5000);
+
+            double? firstPositionMs = await session.WaitUntilAsync(
+                () => TryGetRangeValue(seekBarSlider),
+                value => value is > 0,
+                "redirected SeekBarSlider position advancing above 0ms");
+
+            await Assert.That(firstPositionMs!.Value).IsGreaterThan(0);
+
+            double? secondPositionMs = await session.WaitUntilAsync(
+                () => TryGetRangeValue(seekBarSlider),
+                value => value is { } current && current > firstPositionMs.Value,
+                $"redirected SeekBarSlider position advancing past {firstPositionMs.Value}ms");
+
+            await Assert.That(secondPositionMs!.Value).IsGreaterThan(firstPositionMs.Value);
+            session.AssertProcessAlive();
+            session.AssertNoCriticalError();
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    [Test]
+    public async Task FileActivation_MultiFile_CreatesQueueAndAdvancesToNextTrack()
+    {
+        const string firstBaseName = "screenbox-e2e-track-1";
+        const string secondBaseName = "screenbox-e2e-track-2";
+        using var mediaGenerator = new TestMediaGenerator();
+        string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 8);
+        string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 5);
+
+        await using var session = await ScreenboxAppSession.LaunchWithFilesAsync(
+            nameof(FileActivation_MultiFile_CreatesQueueAndAdvancesToNextTrack),
+            (string[])[firstPath, secondPath]);
+
+        try
+        {
+            AutomationElement titleElement = await session.WaitForElementByIdAsync("TitleBarTitleTextBlock");
+            AutomationElement seekBarSlider = await session.WaitForElementByIdAsync("SeekBarSlider");
+            AutomationElement nextButton = await session.WaitForElementByIdAsync("NextButton");
+
+            string firstTitle = await session.WaitUntilAsync(
+                () => titleElement.Properties.Name.ValueOrDefault,
+                name => name.Contains(firstBaseName, StringComparison.OrdinalIgnoreCase),
+                $"initial media title containing '{firstBaseName}'");
+
+            await Assert.That(firstTitle).Contains(firstBaseName, StringComparison.OrdinalIgnoreCase);
+
+            bool? isNextEnabled = await session.WaitUntilAsync<bool?>(
+                () => nextButton.Properties.IsEnabled.ValueOrDefault,
+                enabled => enabled is true,
+                "NextButton to become enabled");
+
+            await Assert.That(isNextEnabled!.Value).IsTrue();
+
+            InvokeElement(nextButton);
+
+            string secondTitle = await session.WaitUntilAsync(
+                () => titleElement.Properties.Name.ValueOrDefault,
+                name => name.Contains(secondBaseName, StringComparison.OrdinalIgnoreCase),
+                $"next media title containing '{secondBaseName}'");
+
+            await Assert.That(secondTitle).Contains(secondBaseName, StringComparison.OrdinalIgnoreCase);
+
+            double? secondMaxMs = await session.WaitUntilAsync(
+                () => TryGetRangeMaximum(seekBarSlider),
+                max => max is >= 3000,
+                "SeekBarSlider maximum >= 3000ms for second track");
+
+            await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(3000);
+            session.AssertNoCriticalError();
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    private static async Task AssertPlaybackAutoStartedAndCanPauseResumeAsync(
+        ScreenboxAppSession session,
+        AutomationElement playPauseButton,
+        AutomationElement seekBarSlider)
+    {
+        double? maximumMs = await session.WaitUntilAsync(
+            () => TryGetRangeMaximum(seekBarSlider),
+            max => max is >= 5000,
+            "SeekBarSlider maximum >= 5000ms");
+
+        await Assert.That(maximumMs!.Value).IsGreaterThanOrEqualTo(5000);
+
+        // Verify playback begins and keeps advancing without invoking PlayPauseButton.
+        double? firstPositionMs = await session.WaitUntilAsync(
+            () => TryGetRangeValue(seekBarSlider),
+            value => value is > 0,
+            "SeekBarSlider position to start advancing above 0ms automatically");
+
+        await Assert.That(firstPositionMs!.Value).IsGreaterThan(0);
+
+        double? secondPositionMs = await session.WaitUntilAsync(
+            () => TryGetRangeValue(seekBarSlider),
+            value => value is { } current && current > firstPositionMs.Value,
+            $"SeekBarSlider position to keep advancing past {firstPositionMs.Value}ms automatically");
+
+        await Assert.That(secondPositionMs!.Value).IsGreaterThan(firstPositionMs.Value);
+
+        string playingLabel = playPauseButton.Properties.Name.ValueOrDefault ?? string.Empty;
+        await Assert.That(playingLabel).IsNotEmpty();
+
+        InvokeElement(playPauseButton);
+
+        string pausedLabel = await session.WaitUntilAsync(
+            () => playPauseButton.Properties.Name.ValueOrDefault,
+            name => !string.Equals(name, playingLabel, StringComparison.Ordinal),
+            $"PlayPauseButton name to change from '{playingLabel}' when paused");
+
+        await Assert.That(pausedLabel).IsNotEqualTo(playingLabel);
+
+        // Allow any in-flight UI position tick to settle, then confirm playback stopped advancing.
+        await Task.Delay(250).ConfigureAwait(false);
+        double pausedPositionMs = TryGetRangeValue(seekBarSlider) ?? 0;
+        await Task.Delay(600).ConfigureAwait(false);
+        double pausedPositionAfterWaitMs = TryGetRangeValue(seekBarSlider) ?? 0;
+
+        await Assert.That(pausedPositionAfterWaitMs - pausedPositionMs).IsLessThanOrEqualTo(250);
+
+        InvokeElement(playPauseButton);
+
+        string resumedLabel = await session.WaitUntilAsync(
+            () => playPauseButton.Properties.Name.ValueOrDefault,
+            name => string.Equals(name, playingLabel, StringComparison.Ordinal),
+            $"PlayPauseButton name to return to '{playingLabel}' when resumed");
+
+        await Assert.That(resumedLabel).IsEqualTo(playingLabel);
+    }
+
+    private static void InvokeNavigationItem(AutomationElement element)
+    {
+        if (element.Patterns.Invoke.IsSupported)
+        {
+            element.Patterns.Invoke.Pattern.Invoke();
+            return;
+        }
+
+        if (element.Patterns.SelectionItem.IsSupported)
+        {
+            element.Patterns.SelectionItem.Pattern.Select();
+            return;
+        }
+
+        element.Click();
+    }
+
+    private static void InvokeElement(AutomationElement element)
+    {
+        if (element.Patterns.Invoke.IsSupported)
+        {
+            element.Patterns.Invoke.Pattern.Invoke();
+            return;
+        }
+
+        element.Click();
+    }
+
+    private static double? TryGetRangeMaximum(AutomationElement element)
+    {
+        return element.Patterns.RangeValue.IsSupported
+            ? element.Patterns.RangeValue.Pattern.Maximum.Value
+            : null;
+    }
+
+    private static double? TryGetRangeValue(AutomationElement element)
+    {
+        return element.Patterns.RangeValue.IsSupported
+            ? element.Patterns.RangeValue.Pattern.Value.Value
+            : null;
+    }
+}
