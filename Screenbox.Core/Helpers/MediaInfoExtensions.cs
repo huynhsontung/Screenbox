@@ -58,7 +58,16 @@ public static class MediaInfoExtensions
                 : source.MusicProperties.Duration,
             Bitrate = target.MusicProperties.Bitrate > 0
                 ? target.MusicProperties.Bitrate
-                : source.MusicProperties.Bitrate
+                : source.MusicProperties.Bitrate,
+            Codec = !string.IsNullOrEmpty(target.MusicProperties.Codec)
+                ? target.MusicProperties.Codec
+                : source.MusicProperties.Codec,
+            SampleRate = target.MusicProperties.SampleRate > 0
+                ? target.MusicProperties.SampleRate
+                : source.MusicProperties.SampleRate,
+            Channels = target.MusicProperties.Channels > 0
+                ? target.MusicProperties.Channels
+                : source.MusicProperties.Channels
         };
 
         VideoInfo videoInfo = new()
@@ -90,6 +99,12 @@ public static class MediaInfoExtensions
             Bitrate = target.VideoProperties.Bitrate > 0
                 ? target.VideoProperties.Bitrate
                 : source.VideoProperties.Bitrate,
+            Codec = !string.IsNullOrEmpty(target.VideoProperties.Codec)
+                ? target.VideoProperties.Codec
+                : source.VideoProperties.Codec,
+            FrameRate = target.VideoProperties.FrameRate > 0
+                ? target.VideoProperties.FrameRate
+                : source.VideoProperties.FrameRate,
             ShowName = !string.IsNullOrEmpty(target.VideoProperties.ShowName)
                 ? target.VideoProperties.ShowName
                 : source.VideoProperties.ShowName,

@@ -20,4 +20,8 @@ public enum MediaProperty
     ContentType,
     Size,
     LastModified,
+    Codec,
+    FrameRate,
+    SampleRate,
+    Channels,
 }
