@@ -34,7 +34,7 @@
                 x:Key="AlbumFlyout"
                 AddToQueueCommand="{StaticResource AddToQueueCommand}"
                 ContextItem="{x:Bind ViewModel.ContextAlbum, Mode=OneWay}"
-                PlayCommand="{x:Bind ViewModel.ContextAlbum.PlayCommand, Mode=OneWay}"
+                PlayCommand="{StaticResource PlayCommand}"
                 PlayNextCommand="{StaticResource PlayNextCommand}">
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem

@@ -59,7 +59,7 @@
                             ContextItem="{x:Bind ViewModel.ContextPlaylist, Mode=OneWay}"
                             IsAddToPlaylistButtonVisible="False"
                             IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
-                            PlayCommand="{x:Bind ViewModel.ContextPlaylist.PlayCommand, Mode=OneWay}"
+                            PlayCommand="{StaticResource PlayCommand}"
                             PlayNextCommand="{StaticResource PlayNextCommand}" />
                     </behaviors:ListViewContextBehavior.Flyout>
                 </behaviors:ListViewContextBehavior>

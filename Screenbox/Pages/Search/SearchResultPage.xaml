@@ -31,7 +31,7 @@
                 AddToQueueCommand="{StaticResource AddToQueueCommand}"
                 ContextItem="{x:Bind ViewModel.ContextArtist, Mode=OneWay}"
                 IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
-                PlayCommand="{x:Bind ViewModel.ContextArtist.PlayCommand, Mode=OneWay}"
+                PlayCommand="{StaticResource PlayCommand}"
                 PlayNextCommand="{StaticResource PlayNextCommand}">
                 <flyouts:MediaMenuFlyout.AdditionalItems>
                     <MenuFlyoutItem
@@ -47,7 +47,7 @@
                 AddToQueueCommand="{StaticResource AddToQueueCommand}"
                 ContextItem="{x:Bind ViewModel.ContextAlbum, Mode=OneWay}"
                 IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
-                PlayCommand="{x:Bind ViewModel.ContextAlbum.PlayCommand, Mode=OneWay}"
+                PlayCommand="{StaticResource PlayCommand}"
                 PlayNextCommand="{StaticResource PlayNextCommand}">
                 <flyouts:MediaMenuFlyout.AdditionalItems>
                     <MenuFlyoutItem
@@ -298,7 +298,7 @@
                                         AddToQueueCommand="{StaticResource AddToQueueCommand}"
                                         ContextItem="{x:Bind ViewModel.ContextPlaylist, Mode=OneWay}"
                                         IsAddToPlaylistButtonVisible="False"
-                                        PlayCommand="{x:Bind ViewModel.ContextPlaylist.PlayCommand, Mode=OneWay}"
+                                        PlayCommand="{StaticResource PlayCommand}"
                                         PlayNextCommand="{StaticResource PlayNextCommand}" />
                                 </behaviors:ListViewContextBehavior.Flyout>
                             </behaviors:ListViewContextBehavior>

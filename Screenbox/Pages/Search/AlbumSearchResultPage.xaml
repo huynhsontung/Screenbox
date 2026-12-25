@@ -66,7 +66,7 @@
                             AddToQueueCommand="{StaticResource AddToQueueCommand}"
                             ContextItem="{x:Bind ViewModel.ContextAlbum, Mode=OneWay}"
                             IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
-                            PlayCommand="{x:Bind ViewModel.ContextAlbum.PlayCommand, Mode=OneWay}"
+                            PlayCommand="{StaticResource PlayCommand}"
                             PlayNextCommand="{StaticResource PlayNextCommand}">
                             <flyouts:MediaMenuFlyout.AdditionalItems>
                                 <MenuFlyoutItem
