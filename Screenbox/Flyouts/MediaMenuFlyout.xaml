@@ -17,19 +17,22 @@
         <behaviors:AddToPlaylistFlyoutBehavior x:Name="AddToPlaylistFlyoutBehavior" />
     </interactivity:Interaction.Behaviors>
 
-    <MenuFlyoutItem x:Name="PlayItem">
+    <MenuFlyoutItem x:Name="PlayItem" Command="{StaticResource PlayCommand}">
         <MenuFlyoutItem.Icon>
             <FontIcon x:Name="PlayItemIcon" FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" />
         </MenuFlyoutItem.Icon>
     </MenuFlyoutItem>
 
-    <MenuFlyoutItem x:Name="PlayNextItem">
+    <MenuFlyoutItem x:Name="PlayNextItem" Command="{StaticResource PlayNextCommand}">
         <MenuFlyoutItem.Icon>
             <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource PlayAddGlyph}" />
         </MenuFlyoutItem.Icon>
     </MenuFlyoutItem>
 
-    <MenuFlyoutItem x:Name="AddToQueueItem" Visibility="Collapsed">
+    <MenuFlyoutItem
+        x:Name="AddToQueueItem"
+        Command="{StaticResource AddToQueueCommand}"
+        Visibility="Collapsed">
         <MenuFlyoutItem.Icon>
             <FontIcon x:Name="AddToQueueItemIcon" FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" />
         </MenuFlyoutItem.Icon>

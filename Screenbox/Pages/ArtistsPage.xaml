@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Screenbox.Pages.ArtistsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -27,12 +27,7 @@
                 IsSourceGrouped="True"
                 Source="{x:Bind ViewModel.GroupedArtists}" />
 
-            <flyouts:MediaMenuFlyout
-                x:Key="ArtistFlyout"
-                AddToQueueCommand="{x:Bind ViewModel.ContextArtist.AddToQueueCommand, Mode=OneWay}"
-                ContextItem="{x:Bind ViewModel.ContextArtist, Mode=OneWay}"
-                PlayCommand="{x:Bind ViewModel.ContextArtist.PlayCommand, Mode=OneWay}"
-                PlayNextCommand="{x:Bind ViewModel.ContextArtist.PlayNextCommand, Mode=OneWay}">
+            <flyouts:MediaMenuFlyout x:Key="ArtistFlyout" ContextItem="{x:Bind ViewModel.ContextArtist, Mode=OneWay}">
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem
                     Command="{x:Bind Common.OpenArtistCommand}"

@@ -99,31 +99,6 @@ public sealed partial class CommonViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void PlayNext(object? item)
-    {
-        if (TryGetMedia(item) is { } media)
-        {
-            Messenger.SendPlayNext(media);
-        }
-    }
-
-    [RelayCommand]
-    private void AddToQueue(object? item)
-    {
-        if (TryGetMedia(item) is { } media)
-        {
-            Messenger.SendAddToQueue(media);
-        }
-    }
-
-    private static MediaViewModel? TryGetMedia(object? item) => item switch
-    {
-        MediaViewModel media => media,
-        IMediaContainer container => container.Media,
-        _ => null
-    };
-
-    [RelayCommand]
     private void OpenAlbum(AlbumViewModel? album)
     {
         if (album == null) return;

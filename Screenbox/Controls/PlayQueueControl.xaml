@@ -34,6 +34,7 @@
 
                 <flyouts:MediaMenuFlyout
                     x:Key="ItemFlyout"
+                    AddToQueueButtonVisibility="Collapsed"
                     ContextItem="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
                     IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
                     PlayCommand="{x:Bind ViewModel.PlaySingleCommand}"
