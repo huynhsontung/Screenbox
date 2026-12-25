@@ -563,7 +563,7 @@
     <comment>#Format[String query]</comment>
   </data>
   <data name="SearchResultPlaylistHeader" xml:space="preserve">
-    <value>Playlist results for "{0}"</value>
+    <value>"{0}"에 대한 재생 목록 결과</value>
     <comment>#Format[String query]</comment>
   </data>
   <data name="AlbumsCount_None" xml:space="preserve">
@@ -1200,6 +1200,34 @@
   </data>
   <data name="Dark" xml:space="preserve">
     <value>어두운</value>
+  </data>
+  <data name="RotateClockwise" xml:space="preserve">
+    <value>시계 방향으로 {0}° 회전</value>
+    <comment>#Format["90"]</comment>
+  </data>
+  <data name="FlipHorizontal" xml:space="preserve">
+    <value>가로로 뒤집기</value>
+  </data>
+  <data name="FlipVertical" xml:space="preserve">
+    <value>세로로 뒤집기</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>초기화</value>
+  </data>
+  <data name="VideoTransformStatusMessage" xml:space="preserve">
+    <value>동영상 변환: {0}</value>
+    <comment>#Format[String transform]</comment>
+  </data>
+  <data name="VideoTransformRotationStatusMessage" xml:space="preserve">
+    <value>동영상변환: {0}°</value>
+    <comment>#Format[Int32 angle]</comment>
+  </data>
+  <data name="VideoTransformRotationAndFlipStatusMessage" xml:space="preserve">
+    <value>동영상 변환: {0}° + {1}</value>
+    <comment>#Format[Int32 angle, String flip]</comment>
+  </data>
+  <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
+    <value>동영상 세팅: 초기화</value>
   </data>
 </root>
 

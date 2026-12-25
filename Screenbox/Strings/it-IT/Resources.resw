@@ -1174,7 +1174,7 @@
     <value>Cambia</value>
   </data>
   <data name="AspectRatioStatusMessage" xml:space="preserve">
-    <value>Rapporto d'aspetto</value>
+    <value>Rapporto d'aspetto: {0}</value>
     <comment>#Format[String ratio]</comment>
   </data>
   <data name="AudioOptions" xml:space="preserve">
@@ -1199,6 +1199,34 @@
   </data>
   <data name="Dark" xml:space="preserve">
     <value>Scuro</value>
+  </data>
+  <data name="RotateClockwise" xml:space="preserve">
+    <value>Rotate {0}° clockwise</value>
+    <comment>#Format["90"]</comment>
+  </data>
+  <data name="FlipHorizontal" xml:space="preserve">
+    <value>Flip horizontal</value>
+  </data>
+  <data name="FlipVertical" xml:space="preserve">
+    <value>Flip vertical</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="VideoTransformStatusMessage" xml:space="preserve">
+    <value>Video transform: {0}</value>
+    <comment>#Format[String transform]</comment>
+  </data>
+  <data name="VideoTransformRotationStatusMessage" xml:space="preserve">
+    <value>Video transform: {0}°</value>
+    <comment>#Format[Int32 angle]</comment>
+  </data>
+  <data name="VideoTransformRotationAndFlipStatusMessage" xml:space="preserve">
+    <value>Video transform: {0}° + {1}</value>
+    <comment>#Format[Int32 angle, String flip]</comment>
+  </data>
+  <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
+    <value>Video settings: Reset</value>
   </data>
 </root>
 

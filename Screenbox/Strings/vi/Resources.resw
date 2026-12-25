@@ -1200,5 +1200,33 @@
   <data name="Dark" xml:space="preserve">
     <value>Tối</value>
   </data>
+  <data name="RotateClockwise" xml:space="preserve">
+    <value>Xoay {0}° theo chiều kim đồng hồ</value>
+    <comment>#Format["90"]</comment>
+  </data>
+  <data name="FlipHorizontal" xml:space="preserve">
+    <value>Lật ngang</value>
+  </data>
+  <data name="FlipVertical" xml:space="preserve">
+    <value>Lật dọc</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Đặt lại</value>
+  </data>
+  <data name="VideoTransformStatusMessage" xml:space="preserve">
+    <value>Chuyển đổi video: {0}</value>
+    <comment>#Format[String transform]</comment>
+  </data>
+  <data name="VideoTransformRotationStatusMessage" xml:space="preserve">
+    <value>Chuyển đổi video: {0}°</value>
+    <comment>#Format[Int32 angle]</comment>
+  </data>
+  <data name="VideoTransformRotationAndFlipStatusMessage" xml:space="preserve">
+    <value>Chuyển đổi video: {0}° + {1}</value>
+    <comment>#Format[Int32 angle, String flip]</comment>
+  </data>
+  <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
+    <value>Cài đặt video: Đặt lại</value>
+  </data>
 </root>
 
