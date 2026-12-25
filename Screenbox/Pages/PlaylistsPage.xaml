@@ -29,11 +29,8 @@
 
             <flyouts:MediaMenuFlyout
                 x:Key="ItemFlyout"
-                AddToQueueCommand="{StaticResource AddToQueueCommand}"
                 ContextItem="{x:Bind ViewModel.ContextPlaylist, Mode=OneWay}"
                 IsAddToPlaylistButtonVisible="False"
-                PlayCommand="{StaticResource PlayCommand}"
-                PlayNextCommand="{StaticResource PlayNextCommand}"
                 SelectCommand="{x:Bind ViewModel.Selection.SelectItemCommand}">
                 <flyouts:MediaMenuFlyout.AdditionalItems>
                     <MenuFlyoutItem

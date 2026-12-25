@@ -52,6 +52,13 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
     public ICommand? AddToQueueCommand { get; set; }
 
     /// <summary>
+    /// Gets or sets a value that indicates whether the add to queue item is shown.
+    /// </summary>
+    /// <value><see langword="true"/> to show the add to queue item; <see langword="false"/>
+    /// to hide it. The default is <b>true</b>.</value>
+    public bool IsAddToQueueButtonVisible { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value that indicates whether the add to playlist item is shown.
     /// </summary>
     /// <value><see langword="true"/> to show the add to playlist item. <see langword="false"/>
@@ -129,20 +136,24 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
 
         // Play MenuFlyoutItem
         PlayItem.Text = ItemLabelHelper.GetPlayPauseLabel(isPlaying);
-        BindCommand(PlayItem, PlayCommand, ContextItem);
+        BindCommand(PlayItem, PlayCommand ?? PlayItem.Command, ContextItem);
         PlayItemIcon.Glyph = GlyphConverter.ToPlayPauseGlyph(isPlaying);
 
         // PlayNext MenuFlyoutItem
         PlayNextItem.Text = Strings.Resources.PlayNext;
-        BindCommand(PlayNextItem, PlayNextCommand, ContextItem);
+        BindCommand(PlayNextItem, PlayNextCommand ?? PlayNextItem.Command, ContextItem);
 
         // AddToQueue MenuFlyoutItem
-        if (AddToQueueCommand is not null)
+        if (IsAddToQueueButtonVisible)
         {
             AddToQueueItem.Text = Strings.Resources.AddToQueue;
-            BindCommand(AddToQueueItem, AddToQueueCommand, ContextItem);
+            BindCommand(AddToQueueItem, AddToQueueCommand ?? AddToQueueItem.Command, ContextItem);
             AddToQueueItem.Visibility = Visibility.Visible;
             AddToQueueItemIcon.Glyph = GetGlyphForTextDirection("\U000F00C2", "\U000F00C3");
+        }
+        else
+        {
+            AddToQueueItem.Visibility = Visibility.Collapsed;
         }
 
         // AddToPlaylist MenuFlyoutSubItem
@@ -221,7 +232,7 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
         {
             AdvancedModeSeparator.Visibility = Visibility.Visible;
 
-            _setPlaybackOptionsCommand.PlayCommand = PlayCommand;
+            _setPlaybackOptionsCommand.PlayCommand = PlayCommand ?? PlayItem.Command;
             SetPlaybackOptionsItem.Text = Strings.Resources.SetPlaybackOptions;
             BindCommand(SetPlaybackOptionsItem, _setPlaybackOptionsCommand, ContextItem);
             SetPlaybackOptionsItem.Visibility = Visibility.Visible;
