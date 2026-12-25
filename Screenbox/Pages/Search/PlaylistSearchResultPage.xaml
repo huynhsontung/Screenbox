@@ -55,12 +55,12 @@
                 <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextPlaylist, Mode=TwoWay}">
                     <behaviors:ListViewContextBehavior.Flyout>
                         <flyouts:MediaMenuFlyout
-                            AddToQueueCommand="{x:Bind ViewModel.ContextPlaylist.AddToQueueCommand, Mode=OneWay}"
+                            AddToQueueCommand="{StaticResource AddToQueueCommand}"
                             ContextItem="{x:Bind ViewModel.ContextPlaylist, Mode=OneWay}"
                             IsAddToPlaylistButtonVisible="False"
                             IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
                             PlayCommand="{x:Bind ViewModel.ContextPlaylist.PlayCommand, Mode=OneWay}"
-                            PlayNextCommand="{x:Bind ViewModel.ContextPlaylist.PlayNextCommand, Mode=OneWay}" />
+                            PlayNextCommand="{StaticResource PlayNextCommand}" />
                     </behaviors:ListViewContextBehavior.Flyout>
                 </behaviors:ListViewContextBehavior>
                 <behaviors:ThumbnailGridViewBehavior />

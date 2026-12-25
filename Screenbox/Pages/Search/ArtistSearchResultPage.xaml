@@ -60,11 +60,11 @@
                 <behaviors:ListViewContextBehavior ContextItem="{x:Bind ViewModel.ContextArtist, Mode=TwoWay}">
                     <behaviors:ListViewContextBehavior.Flyout>
                         <flyouts:MediaMenuFlyout
-                            AddToQueueCommand="{x:Bind ViewModel.ContextArtist.AddToQueueCommand, Mode=OneWay}"
+                            AddToQueueCommand="{StaticResource AddToQueueCommand}"
                             ContextItem="{x:Bind ViewModel.ContextArtist, Mode=OneWay}"
                             IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
                             PlayCommand="{x:Bind ViewModel.ContextArtist.PlayCommand, Mode=OneWay}"
-                            PlayNextCommand="{x:Bind ViewModel.ContextArtist.PlayNextCommand, Mode=OneWay}">
+                            PlayNextCommand="{StaticResource PlayNextCommand}">
                             <flyouts:MediaMenuFlyout.AdditionalItems>
                                 <MenuFlyoutItem
                                     Command="{x:Bind Common.OpenArtistCommand}"

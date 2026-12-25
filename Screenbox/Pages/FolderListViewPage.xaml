@@ -20,11 +20,11 @@
     <Page.Resources>
         <flyouts:MediaMenuFlyout
             x:Key="ItemFlyout"
-            AddToQueueCommand="{x:Bind ViewModel.AddToQueueCommand}"
+            AddToQueueCommand="{StaticResource AddToQueueCommand}"
             ContextItem="{x:Bind ViewModel.ContextItem, Mode=OneWay}"
             IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
             PlayCommand="{x:Bind ViewModel.PlayCommand}"
-            PlayNextCommand="{x:Bind ViewModel.PlayNextCommand}" />
+            PlayNextCommand="{StaticResource PlayNextCommand}" />
 
         <DataTemplate x:Key="StorageItemListViewItemTemplate" x:DataType="viewModels:StorageItemViewModel">
             <Grid AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.FormatAccessibleStorageItemName(IsFile, Name, CaptionText, ItemCount)}">
