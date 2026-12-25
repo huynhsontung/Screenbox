@@ -136,7 +136,6 @@ jobs:
       - name: Upload sideload app package artifact
         uses: actions/upload-artifact@v7
         with:
-          name: sideload-msixbundle
           path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/*.msixbundle
           archive: false
 
@@ -146,7 +145,6 @@ jobs:
       - name: Upload pre-install kit artifact
         uses: actions/upload-artifact@v7
         with:
-          name: pre-install-kit
           path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/Screenbox-PreInstallKit.zip
           archive: false
 
@@ -154,6 +152,7 @@ jobs:
     needs: build
     runs-on: windows-latest
     permissions:
+      actions: read
       contents: read
     steps:
       - name: Checkout
@@ -173,13 +172,16 @@ jobs:
       - name: Download sideload app package
         uses: actions/download-artifact@v8
         with:
-          name: sideload-msixbundle
+          pattern: '*.msixbundle'
+          merge-multiple: true
+          skip-decompress: true
           path: ${{ runner.temp }}\screenbox-pkg
 
       - name: Download pre-install kit
         uses: actions/download-artifact@v8
         with:
-          name: pre-install-kit
+          name: Screenbox-PreInstallKit.zip
+          skip-decompress: true
           path: ${{ runner.temp }}\screenbox-kit
 
       - name: Install sideload package and certificate
@@ -193,6 +195,7 @@ jobs:
           if (-not $cer) {
             throw "No certificate (.cer) found in pre-install kit."
           }
+          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
           Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
 
           $bundle = Get-ChildItem "${{ runner.temp }}\screenbox-pkg" -Filter "*.msixbundle" -Recurse | Select-Object -First 1 -ExpandProperty FullName
@@ -200,8 +203,11 @@ jobs:
             throw "No .msixbundle found in downloaded artifact."
           }
 
-          $deps = Get-ChildItem (Join-Path $kitDir "Dependencies\x64") -File -Include *.appx, *.msix -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
-          if ($deps) {
+          $deps = @(Get-ChildItem -Path (Join-Path $kitDir "Dependencies\x64") -File -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -in '.appx', '.msix' } |
+            Select-Object -ExpandProperty FullName)
+          Write-Host "Installing bundle: $bundle (with $($deps.Count) x64 dependencies)"
+          if ($deps.Count -gt 0) {
             Add-AppxPackage -Path $bundle -DependencyPath $deps -ForceUpdateFromAnyVersion
           }
           else {
