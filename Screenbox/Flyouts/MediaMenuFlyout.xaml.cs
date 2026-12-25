@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using Screenbox.Behaviors;
 using Screenbox.Commands;
 using Screenbox.Converters;
@@ -128,21 +129,18 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
 
         // Play MenuFlyoutItem
         PlayItem.Text = ItemLabelHelper.GetPlayPauseLabel(isPlaying);
-        PlayItem.Command = PlayCommand;
-        PlayItem.CommandParameter = ContextItem;
+        BindCommand(PlayItem, PlayCommand, ContextItem);
         PlayItemIcon.Glyph = GlyphConverter.ToPlayPauseGlyph(isPlaying);
 
         // PlayNext MenuFlyoutItem
         PlayNextItem.Text = Strings.Resources.PlayNext;
-        PlayNextItem.Command = PlayNextCommand;
-        PlayNextItem.CommandParameter = ContextItem;
+        BindCommand(PlayNextItem, PlayNextCommand, ContextItem);
 
         // AddToQueue MenuFlyoutItem
         if (AddToQueueCommand is not null)
         {
             AddToQueueItem.Text = Strings.Resources.AddToQueue;
-            AddToQueueItem.Command = AddToQueueCommand;
-            AddToQueueItem.CommandParameter = ContextItem;
+            BindCommand(AddToQueueItem, AddToQueueCommand, ContextItem);
             AddToQueueItem.Visibility = Visibility.Visible;
             AddToQueueItemIcon.Glyph = GetGlyphForTextDirection("\U000F00C2", "\U000F00C3");
         }
@@ -174,8 +172,7 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
 
         if (RemoveCommand is not null)
         {
-            RemoveItem.Command = RemoveCommand;
-            RemoveItem.CommandParameter = ContextItem;
+            BindCommand(RemoveItem, RemoveCommand, ContextItem);
             RemoveItem.Visibility = Visibility.Visible;
         }
 
@@ -183,21 +180,21 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
         {
             // OpenWith MenuFlyoutItem
             OpenWithItem.Text = Strings.Resources.OpenWith;
-            OpenWithItem.CommandParameter = mediaVm;
+            BindCommand(OpenWithItem, OpenWithItem.Command, mediaVm);
             OpenWithItem.Visibility = Visibility.Visible;
 
             // OpenInFileExplorer MenuFlyoutItem
             if (!DeviceInfoHelper.IsXbox)
             {
                 OpenInFileExplorerItem.Text = Strings.Resources.OpenInFileExplorer;
-                OpenInFileExplorerItem.CommandParameter = mediaVm;
+                BindCommand(OpenInFileExplorerItem, OpenInFileExplorerItem.Command, mediaVm);
                 OpenInFileExplorerItem.Visibility = Visibility.Visible;
                 OpenInFileExplorerItemKeyboardAccelerator.IsEnabled = true;
             }
 
             // ShowProperties MenuFlyoutItem
             PropertiesItem.Text = Strings.Resources.Properties;
-            PropertiesItem.CommandParameter = mediaVm;
+            BindCommand(PropertiesItem, PropertiesItem.Command, mediaVm);
             PropertiesItem.Visibility = Visibility.Visible;
         }
         else
@@ -214,8 +211,7 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
             SelectionSeparator.Visibility = Visibility.Visible;
 
             SelectionItem.Text = Strings.Resources.Select;
-            SelectionItem.Command = SelectCommand;
-            SelectionItem.CommandParameter = ContextItem;
+            BindCommand(SelectionItem, SelectCommand, ContextItem);
             SelectionItem.Visibility = Visibility.Visible;
             SelectionItemIcon.Glyph = GetGlyphForTextDirection("\uEA20", "\uEA66");
         }
@@ -227,8 +223,7 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
 
             _setPlaybackOptionsCommand.PlayCommand = PlayCommand;
             SetPlaybackOptionsItem.Text = Strings.Resources.SetPlaybackOptions;
-            SetPlaybackOptionsItem.Command = _setPlaybackOptionsCommand;
-            SetPlaybackOptionsItem.CommandParameter = ContextItem;
+            BindCommand(SetPlaybackOptionsItem, _setPlaybackOptionsCommand, ContextItem);
             SetPlaybackOptionsItem.Visibility = Visibility.Visible;
         }
         else
@@ -263,6 +258,20 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
 
             Items.Insert(insertIndex, item);
             insertIndex++;
+        }
+    }
+
+    /// <summary>
+    /// Assigns a command parameter before its command and refreshes CanExecute state so
+    /// shared commands re-evaluate against the current target item on flyout open.
+    /// </summary>
+    private static void BindCommand(MenuFlyoutItem item, ICommand? command, object? parameter)
+    {
+        item.CommandParameter = parameter;
+        item.Command = command;
+        if (command is IRelayCommand relayCommand)
+        {
+            relayCommand.NotifyCanExecuteChanged();
         }
     }
 
