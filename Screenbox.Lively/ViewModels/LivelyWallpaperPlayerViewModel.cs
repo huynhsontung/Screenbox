@@ -28,12 +28,14 @@ namespace Screenbox.Lively.ViewModels;
 
 public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<LivelyWallpaperModel?>>,
-    IRecipient<QueueCurrentItemChangedMessage>
+    IRecipient<QueueCurrentItemChangedMessage>,
+    IRecipient<QueuePlaybackStateChangedMessage>
 {
     public event EventHandler? TrackUpdateRequested;
 
     [ObservableProperty] public partial LivelyWallpaperModel? Source { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool IsPlaying { get; set; }
 
     private MediaViewModel? Media
     {
@@ -70,6 +72,7 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
 
         Messenger.Register<PropertyChangedMessage<LivelyWallpaperModel?>>(this);
         Messenger.Register<QueueCurrentItemChangedMessage>(this);
+        Messenger.Register<QueuePlaybackStateChangedMessage>(this);
     }
 
     public void Receive(PropertyChangedMessage<LivelyWallpaperModel?> message)
@@ -81,6 +84,11 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
     {
         Media = message.Value;
         TrackUpdateRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Receive(QueuePlaybackStateChangedMessage message)
+    {
+        IsPlaying = message.State.IsPlaying;
     }
 
     private void MediaOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -252,6 +260,7 @@ public partial class LivelyWallpaperPlayerViewModel : ObservableRecipient,
     {
         QueueSession reply = Messenger.Send(new QueueRequestMessage());
         Media = reply.CurrentItem?.Media;
+        IsPlaying = Messenger.Send(new QueuePlaybackStateRequestMessage()).IsPlaying;
     }
 
     private static async Task<string> ReadToBase64Async(IRandomAccessStream source)
