@@ -38,25 +38,48 @@ public sealed class SmokeTests
             AutomationElement settingsNavItem = await session.WaitForElementByIdAsync("SettingsNavItem");
             InvokeNavigationItem(settingsNavItem);
 
-            AutomationElement settingsMarker = await session.WaitUntilAsync(
-                () => session.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("UseMultipleInstancesToggleSwitch"))
-                    ?? session.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("AdvancedModeToggleSwitch")),
-                element => element is not null,
-                "SettingsPage toggle switch");
+            AutomationElement settingsMarker = await WaitForAnyElementByIdAsync(
+                session,
+                "SettingsPage toggle switch",
+                "UseMultipleInstancesToggleSwitch",
+                "AdvancedModeToggleSwitch");
 
             await Assert.That(settingsMarker).IsNotNull();
             session.AssertNoCriticalError();
 
             AutomationElement playQueueNavItem = await session.WaitForElementByIdAsync("PlayQueueNavItem");
             InvokeNavigationItem(playQueueNavItem);
+
+            AutomationElement playQueueMarker = await session.WaitForElementByIdAsync("HeaderAddButton");
+            await Assert.That(playQueueMarker).IsNotNull();
             session.AssertNoCriticalError();
 
             AutomationElement playlistsNavItem = await session.WaitForElementByIdAsync("PlaylistsNavItem");
             InvokeNavigationItem(playlistsNavItem);
+
+            AutomationElement playlistsMarker = await WaitForAnyElementByIdAsync(
+                session,
+                "PlaylistsPage content marker",
+                "HeaderCreateButton",
+                "PlaylistsGridView",
+                "NoPlaylistsPanel",
+                "NoPlaylistsViewer");
+
+            await Assert.That(playlistsMarker).IsNotNull();
             session.AssertNoCriticalError();
 
             AutomationElement homeNavItem = await session.WaitForElementByIdAsync("HomeNavItem");
             InvokeNavigationItem(homeNavItem);
+
+            AutomationElement homeMarker = await WaitForAnyElementByIdAsync(
+                session,
+                "HomePage content marker",
+                "HeaderOpenButton",
+                "RecentFilesGridView",
+                "WelcomePanel",
+                "WelcomeViewer");
+
+            await Assert.That(homeMarker).IsNotNull();
             session.AssertNoCriticalError();
         }
         catch (Exception ex)
@@ -230,7 +253,7 @@ public sealed class SmokeTests
         const string firstBaseName = "screenbox-e2e-track-1";
         const string secondBaseName = "screenbox-e2e-track-2";
         using var mediaGenerator = new TestMediaGenerator();
-        string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 8);
+        string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 30);
         string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 5);
 
         await using var session = await ScreenboxAppSession.LaunchWithFilesAsync(
@@ -250,6 +273,13 @@ public sealed class SmokeTests
 
             await Assert.That(firstTitle).Contains(firstBaseName, StringComparison.OrdinalIgnoreCase);
 
+            double? firstMaxMs = await session.WaitUntilAsync(
+                () => TryGetRangeMaximum(seekBarSlider),
+                max => max is >= 25000,
+                "SeekBarSlider maximum >= 25000ms for first track");
+
+            await Assert.That(firstMaxMs!.Value).IsGreaterThanOrEqualTo(25000);
+
             bool? isNextEnabled = await session.WaitUntilAsync<bool?>(
                 () => nextButton.Properties.IsEnabled.ValueOrDefault,
                 enabled => enabled is true,
@@ -257,12 +287,17 @@ public sealed class SmokeTests
 
             await Assert.That(isNextEnabled!.Value).IsTrue();
 
+            // Confirm plenty of playback remains so natural OnEndReached cannot cause the track change.
+            double positionBeforeNextMs = TryGetRangeValue(seekBarSlider) ?? 0;
+            await Assert.That(positionBeforeNextMs).IsLessThan(15000);
+
             InvokeElement(nextButton);
 
             string secondTitle = await session.WaitUntilAsync(
                 () => titleElement.Properties.Name.ValueOrDefault,
                 name => name.Contains(secondBaseName, StringComparison.OrdinalIgnoreCase),
-                $"next media title containing '{secondBaseName}'");
+                $"next media title containing '{secondBaseName}'",
+                timeout: TimeSpan.FromSeconds(10));
 
             await Assert.That(secondTitle).Contains(secondBaseName, StringComparison.OrdinalIgnoreCase);
 
@@ -336,6 +371,29 @@ public sealed class SmokeTests
             $"PlayPauseButton name to return to '{playingLabel}' when resumed");
 
         await Assert.That(resumedLabel).IsEqualTo(playingLabel);
+    }
+
+    private static Task<AutomationElement> WaitForAnyElementByIdAsync(
+        ScreenboxAppSession session,
+        string description,
+        params string[] automationIds)
+    {
+        return session.WaitUntilAsync(
+            () =>
+            {
+                foreach (string automationId in automationIds)
+                {
+                    AutomationElement? element = session.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                    if (element is not null)
+                    {
+                        return element;
+                    }
+                }
+
+                return null;
+            },
+            element => element is not null,
+            description);
     }
 
     private static void InvokeNavigationItem(AutomationElement element)
