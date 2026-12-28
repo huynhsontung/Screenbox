@@ -11,7 +11,7 @@ These tests launch the actual installed MSIX package (no mocks or in-process tes
 
 ## Prerequisites
 
-- **Single-instance mode:** This suite targets single-instance behavior only. Class setup ensures `UseMultipleInstances` is turned off via `SettingsPage` before tests run and restores it afterward if it was enabled on your local install.
+- **Single-instance mode:** This suite assumes single-instance mode (`UseMultipleInstances` disabled, which is the default).
 - A deployed **Debug** (`Screenbox`) or **Sideload** (`18496Starpine.Screenbox.Dev`) MSIX package for the current user.
   - The test runner intentionally does **not** fall back to the Store package (`18496Starpine.Screenbox`) to avoid closing a personal installation.
 - Visual Studio 2026 (v18) MSBuild (never `dotnet build`).
