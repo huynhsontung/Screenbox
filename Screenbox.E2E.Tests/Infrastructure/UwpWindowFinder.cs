@@ -106,7 +106,7 @@ public static class UwpWindowFinder
     }
 
     /// <summary>
-    /// Counts running <c>Screenbox</c> processes that belong to the specified package family name.
+    /// Counts running <c>Screenbox</c> processes in the current Windows session that belong to the specified package family name.
     /// </summary>
     /// <param name="packageFamilyName">The package family name to match.</param>
     /// <returns>The number of matching active processes.</returns>
@@ -114,11 +114,17 @@ public static class UwpWindowFinder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageFamilyName);
 
+        int currentSessionId = GetCurrentSessionId();
         int count = 0;
         foreach (var process in Process.GetProcessesByName("Screenbox"))
         {
             using (process)
             {
+                if (!IsInCurrentSession(process, currentSessionId))
+                {
+                    continue;
+                }
+
                 string? processFamilyName = TryGetPackageFamilyName(process.Id);
                 if (!string.Equals(processFamilyName, packageFamilyName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -143,17 +149,23 @@ public static class UwpWindowFinder
     }
 
     /// <summary>
-    /// Terminates any running <c>Screenbox</c> processes that belong to the specified package family name.
+    /// Terminates any running <c>Screenbox</c> processes in the current Windows session that belong to the specified package family name.
     /// </summary>
     /// <param name="packageFamilyName">The package family name to match.</param>
     public static void TerminatePackageProcesses(string packageFamilyName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageFamilyName);
 
+        int currentSessionId = GetCurrentSessionId();
         foreach (var process in Process.GetProcessesByName("Screenbox"))
         {
             using (process)
             {
+                if (!IsInCurrentSession(process, currentSessionId))
+                {
+                    continue;
+                }
+
                 string? processFamilyName = TryGetPackageFamilyName(process.Id);
                 if (!string.Equals(processFamilyName, packageFamilyName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -173,6 +185,25 @@ public static class UwpWindowFinder
                     // Process may have exited between check and termination.
                 }
             }
+        }
+    }
+
+    private static int GetCurrentSessionId()
+    {
+        using var currentProcess = Process.GetCurrentProcess();
+        return currentProcess.SessionId;
+    }
+
+    private static bool IsInCurrentSession(Process process, int currentSessionId)
+    {
+        try
+        {
+            return process.SessionId == currentSessionId;
+        }
+        catch
+        {
+            // Process may have exited or denied session query before matching.
+            return false;
         }
     }
 
