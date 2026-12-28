@@ -6,6 +6,7 @@ using SharpGen.Runtime;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
+using Windows.Graphics.Display;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -29,12 +30,14 @@ public partial class VideoView : SwapChainPanel
     private ID3D11Device? _d3d11Device;
     private ID3D11DeviceContext? _d3d11Context;
     private IDXGISwapChain1? _swapChain;
+    private DisplayInformation? _displayInformation;
 
     private bool _loaded;
     private bool _isRecreating;
     private static readonly Guid SWAPCHAIN_WIDTH = new("f1b59347-1643-411a-ad6b-c780177a06b6");
     private static readonly Guid SWAPCHAIN_HEIGHT = new("6ea976a0-9d60-4bb7-a5a9-7dd1187fc9bd");
     private static readonly Guid SWAPCHAIN_TRANSFORM = new("8b4c9e21-7f3a-4d62-9c1e-54a83b90e271");
+    private static readonly Guid SWAPCHAIN_DISPLAY_COLORSPACE = new("3b7f2c14-9e4a-4d85-b61c-72e8054a91d3");
 
     public event EventHandler<VideoViewInitializedEventArgs>? Initialized;
 
@@ -173,7 +176,9 @@ public partial class VideoView : SwapChainPanel
                 {
                     Width = width,
                     Height = height,
-                    Format = Format.B8G8R8A8_UNorm,
+                    // Use 10-bit format so DirectFlip/MPO can scan out HDR10 PQ surfaces
+                    // without dropping PQ/BT.2020 signaling when UI overlays fade out.
+                    Format = Format.R10G10B10A2_UNorm,
                     Stereo = false,
                     SampleDescription = new SampleDescription(1, 0),
                     BufferUsage = Usage.RenderTargetOutput,
@@ -183,7 +188,15 @@ public partial class VideoView : SwapChainPanel
                     AlphaMode = AlphaMode.Unspecified
                 };
 
-                _swapChain = dxgiFactory.CreateSwapChainForComposition(_d3d11Device, scd);
+                try
+                {
+                    _swapChain = dxgiFactory.CreateSwapChainForComposition(_d3d11Device, scd);
+                }
+                catch (Exception ex) when (IsGraphicsException(ex))
+                {
+                    scd.Format = Format.B8G8R8A8_UNorm;
+                    _swapChain = dxgiFactory.CreateSwapChainForComposition(_d3d11Device, scd);
+                }
             }
 
             dxgiDevice.MaximumFrameLatency = 1;
@@ -191,9 +204,11 @@ public partial class VideoView : SwapChainPanel
             this.SetSwapChain(_swapChain.NativePointer);
 
             _loaded = true;
+            AttachDisplayInformation();
             UpdateScale();
             UpdateSize();
             UpdateTransform();
+            UpdateDisplayColorSpace();
 
             string[] options =
             [
@@ -291,8 +306,66 @@ public partial class VideoView : SwapChainPanel
         CleanUpDevice();
     }
 
+    private void AttachDisplayInformation()
+    {
+        DetachDisplayInformation();
+
+        try
+        {
+            _displayInformation = DisplayInformation.GetForCurrentView();
+            _displayInformation.AdvancedColorInfoChanged += OnAdvancedColorInfoChanged;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            _displayInformation = null;
+        }
+    }
+
+    private void DetachDisplayInformation()
+    {
+        if (_displayInformation is not null)
+        {
+            _displayInformation.AdvancedColorInfoChanged -= OnAdvancedColorInfoChanged;
+            _displayInformation = null;
+        }
+    }
+
+    private void OnAdvancedColorInfoChanged(DisplayInformation sender, object args)
+    {
+        if (_loaded)
+        {
+            TryExecuteUpdate(UpdateDisplayColorSpace);
+        }
+    }
+
+    private unsafe void UpdateDisplayColorSpace()
+    {
+        if (!_loaded || _swapChain is null || _displayInformation is null)
+        {
+            return;
+        }
+
+        AdvancedColorInfo? colorInfo;
+        try
+        {
+            colorInfo = _displayInformation.GetAdvancedColorInfo();
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            return;
+        }
+
+        uint colorSpace = colorInfo?.CurrentAdvancedColorKind == AdvancedColorKind.HighDynamicRange
+            ? (uint)ColorSpaceType.RgbFullG2084NoneP2020
+            : (uint)ColorSpaceType.RgbFullG22NoneP709;
+
+        _swapChain.SetPrivateData(SWAPCHAIN_DISPLAY_COLORSPACE, sizeof(uint), new IntPtr(&colorSpace));
+    }
+
     private void CleanUpDevice()
     {
+        DetachDisplayInformation();
+
         _swapChain?.Dispose();
         _d3d11Context?.Dispose();
         _d3d11Device?.Dispose();
