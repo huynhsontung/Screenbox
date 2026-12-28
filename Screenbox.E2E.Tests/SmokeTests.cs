@@ -1,11 +1,52 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using Screenbox.E2E.Tests.Infrastructure;
+using TUnit.Core;
 
 namespace Screenbox.E2E.Tests;
 
 [NotInParallel("ScreenboxE2E")]
 public sealed class SmokeTests
 {
+    private static bool _restoreMultipleInstancesAfterSuite;
+
+    [Before(HookType.Class)]
+    public static async Task EnsureSingleInstanceModeAsync()
+    {
+        await using var session = await ScreenboxAppSession.LaunchAsync(nameof(EnsureSingleInstanceModeAsync));
+        try
+        {
+            bool wasEnabled = await SetMultipleInstancesToggleAsync(session, ToggleState.Off);
+            _restoreMultipleInstancesAfterSuite = wasEnabled;
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
+    [After(HookType.Class)]
+    public static async Task RestoreMultipleInstancesSettingAsync()
+    {
+        if (!_restoreMultipleInstancesAfterSuite)
+        {
+            return;
+        }
+
+        await using var session = await ScreenboxAppSession.LaunchAsync(nameof(RestoreMultipleInstancesSettingAsync));
+        try
+        {
+            await SetMultipleInstancesToggleAsync(session, ToggleState.On);
+            _restoreMultipleInstancesAfterSuite = false;
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+    }
+
     [Test]
     public async Task ColdLaunch_DisplaysMainShellWithoutCriticalError()
     {
@@ -18,6 +59,7 @@ public sealed class SmokeTests
             await Assert.That(navView).IsNotNull();
             await Assert.That(homeNavItem).IsNotNull();
             session.AssertProcessAlive();
+            await session.AssertSingleInstanceAsync();
             session.AssertNoCriticalError();
         }
         catch (Exception ex)
@@ -239,6 +281,7 @@ public sealed class SmokeTests
 
             await Assert.That(secondPositionMs!.Value).IsGreaterThan(firstPositionMs.Value);
             session.AssertProcessAlive();
+            await session.AssertSingleInstanceAsync();
             session.AssertNoCriticalError();
         }
         catch (Exception ex)
@@ -381,6 +424,37 @@ public sealed class SmokeTests
             $"SeekBarSlider position to advance past paused position {pausedPositionAfterWaitMs}ms after resume");
 
         await Assert.That(resumedPositionMs!.Value).IsGreaterThan(pausedPositionAfterWaitMs);
+    }
+
+    private static async Task<bool> SetMultipleInstancesToggleAsync(ScreenboxAppSession session, ToggleState targetState)
+    {
+        await session.WaitForElementByIdAsync("NavView");
+
+        AutomationElement settingsNavItem = await session.WaitForElementByIdAsync("SettingsNavItem");
+        InvokeNavigationItem(settingsNavItem);
+
+        AutomationElement toggleElement = await session.WaitForElementByIdAsync("UseMultipleInstancesToggleSwitch");
+        if (toggleElement.Patterns.ScrollItem.IsSupported)
+        {
+            toggleElement.Patterns.ScrollItem.Pattern.ScrollIntoView();
+        }
+
+        if (!toggleElement.Patterns.Toggle.IsSupported)
+        {
+            throw new InvalidOperationException("UseMultipleInstancesToggleSwitch does not expose UIA TogglePattern.");
+        }
+
+        ToggleState initialState = toggleElement.Patterns.Toggle.Pattern.ToggleState.Value;
+        if (initialState != targetState)
+        {
+            toggleElement.Patterns.Toggle.Pattern.Toggle();
+            await session.WaitUntilAsync<ToggleState?>(
+                () => toggleElement.Patterns.Toggle.Pattern.ToggleState.Value,
+                state => state == targetState,
+                $"UseMultipleInstancesToggleSwitch state to become '{targetState}'");
+        }
+
+        return initialState == ToggleState.On;
     }
 
     private static Task<AutomationElement> WaitForAnyElementByIdAsync(

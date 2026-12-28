@@ -51,6 +51,11 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
     public Process Process { get; }
 
     /// <summary>
+    /// Gets the resolved package family name for this session.
+    /// </summary>
+    public string PackageFamilyName => _package.PackageFamilyName;
+
+    /// <summary>
     /// Gets the underlying UIA3 automation instance.
     /// </summary>
     public UIA3Automation Automation => _automation;
@@ -116,6 +121,20 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
             throw new InvalidOperationException(
                 $"Screenbox process (PID {Process.Id}) exited unexpectedly with code {exitCode}.");
         }
+    }
+
+    /// <summary>
+    /// Waits until exactly one Screenbox process is running for this session's package family,
+    /// giving any transient redirecting process time to exit.
+    /// </summary>
+    /// <param name="timeout">Optional wait timeout.</param>
+    public async Task AssertSingleInstanceAsync(TimeSpan? timeout = null)
+    {
+        await WaitUntilAsync<int?>(
+            () => UwpWindowFinder.CountPackageProcesses(_package.PackageFamilyName),
+            count => count == 1,
+            $"exactly 1 running Screenbox process for '{_package.PackageFamilyName}'",
+            timeout).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -296,6 +315,11 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
                 {
                     UwpWindowFinder.TerminatePackageProcesses(_package.PackageFamilyName);
                 }
+            }
+
+            if (UwpWindowFinder.CountPackageProcesses(_package.PackageFamilyName) > 0)
+            {
+                UwpWindowFinder.TerminatePackageProcesses(_package.PackageFamilyName);
             }
         }
         catch

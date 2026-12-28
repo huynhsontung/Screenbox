@@ -106,6 +106,43 @@ public static class UwpWindowFinder
     }
 
     /// <summary>
+    /// Counts running <c>Screenbox</c> processes that belong to the specified package family name.
+    /// </summary>
+    /// <param name="packageFamilyName">The package family name to match.</param>
+    /// <returns>The number of matching active processes.</returns>
+    public static int CountPackageProcesses(string packageFamilyName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageFamilyName);
+
+        int count = 0;
+        foreach (var process in Process.GetProcessesByName("Screenbox"))
+        {
+            using (process)
+            {
+                string? processFamilyName = TryGetPackageFamilyName(process.Id);
+                if (!string.Equals(processFamilyName, packageFamilyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        count++;
+                    }
+                }
+                catch
+                {
+                    // Process may have exited between enumeration and check.
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
     /// Terminates any running <c>Screenbox</c> processes that belong to the specified package family name.
     /// </summary>
     /// <param name="packageFamilyName">The package family name to match.</param>
