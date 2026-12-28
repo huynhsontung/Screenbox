@@ -364,7 +364,7 @@
     <value>اغلق</value>
   </data>
   <data name="OpenFileLocation" xml:space="preserve">
-    <value>فتح موقع الملف</value>
+    <value>فتح مكان الملف</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
     <value>فتح في مستكشف الملفات</value>
@@ -373,7 +373,7 @@
     <value>افتح ب‍استخدام</value>
   </data>
   <data name="PropertyAlbum" xml:space="preserve">
-    <value>ألبوم</value>
+    <value>الألبوم</value>
   </data>
   <data name="PropertyAlbumArtist" xml:space="preserve">
     <value>فنان الألبوم</value>
@@ -388,7 +388,7 @@
     <value>الفنانين المساهمين</value>
   </data>
   <data name="PropertyFileLocation" xml:space="preserve">
-    <value>موقع الملف</value>
+    <value>مكان الملف</value>
   </data>
   <data name="PropertyFileType" xml:space="preserve">
     <value>نوع الملف</value>
@@ -1201,32 +1201,32 @@
     <value>داكن</value>
   </data>
   <data name="RotateClockwise" xml:space="preserve">
-    <value>Rotate {0}° clockwise</value>
+    <value>تدوير {0}° في اتجاه عقارب الساعة</value>
     <comment>#Format["90"]</comment>
   </data>
   <data name="FlipHorizontal" xml:space="preserve">
-    <value>Flip horizontal</value>
+    <value>قلب أفقي</value>
   </data>
   <data name="FlipVertical" xml:space="preserve">
-    <value>Flip vertical</value>
+    <value>قلب عمودي</value>
   </data>
   <data name="Reset" xml:space="preserve">
-    <value>Reset</value>
+    <value>إعادة تعيين</value>
   </data>
   <data name="VideoTransformStatusMessage" xml:space="preserve">
-    <value>Video transform: {0}</value>
+    <value>تحويل الفيديو: {0}</value>
     <comment>#Format[String transform]</comment>
   </data>
   <data name="VideoTransformRotationStatusMessage" xml:space="preserve">
-    <value>Video transform: {0}°</value>
+    <value>تحويل الفيديو: {0}°</value>
     <comment>#Format[Int32 angle]</comment>
   </data>
   <data name="VideoTransformRotationAndFlipStatusMessage" xml:space="preserve">
-    <value>Video transform: {0}° + {1}</value>
+    <value>تحويل الفيديو: {0}° + {1}</value>
     <comment>#Format[Int32 angle, String flip]</comment>
   </data>
   <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
-    <value>Video settings: Reset</value>
+    <value>إعدادات الفيديو: إعادة تعيين</value>
   </data>
 </root>
 
