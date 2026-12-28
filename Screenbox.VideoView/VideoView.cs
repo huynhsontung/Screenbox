@@ -345,7 +345,7 @@ public partial class VideoView : SwapChainPanel
             return;
         }
 
-        AdvancedColorInfo? colorInfo;
+        AdvancedColorInfo colorInfo;
         try
         {
             colorInfo = _displayInformation.GetAdvancedColorInfo();
@@ -355,7 +355,7 @@ public partial class VideoView : SwapChainPanel
             return;
         }
 
-        uint colorSpace = colorInfo?.CurrentAdvancedColorKind == AdvancedColorKind.HighDynamicRange
+        uint colorSpace = colorInfo.CurrentAdvancedColorKind == AdvancedColorKind.HighDynamicRange
             ? (uint)ColorSpaceType.RgbFullG2084NoneP2020
             : (uint)ColorSpaceType.RgbFullG22NoneP709;
 
