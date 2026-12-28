@@ -5,7 +5,7 @@
 .DESCRIPTION
     Accepts either direct file paths or directories for the .msixbundle and pre-install kit (.zip or
     already-extracted folder). Extracts the kit to a temporary directory when needed, imports the signing
-    certificate into LocalMachine\Root and LocalMachine\TrustedPeople, installs the bundle with the
+    certificate into LocalMachine\TrustedPeople, installs the bundle with the
     matching architecture dependencies, cleans up temporary files, and writes only the installed AUMID
     (<PackageFamilyName>!<AppId>) to stdout.
 
@@ -109,7 +109,6 @@ try {
     }
 
     Write-Host "Importing certificate: $cer"
-    Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
     Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
 
     $depsPath = Join-Path $kitDir "Dependencies\$Architecture"
