@@ -75,8 +75,7 @@ foreach ($node in $fileNodes) {
     $destPath = Join-Path $layoutDir $relativeDest
 
     if (-not (Test-Path -LiteralPath $sourcePath)) {
-        Write-Warning "Skipping missing recipe input: $sourcePath"
-        continue
+        throw "Missing recipe input file: '$sourcePath' (target '$relativeDest'). Rebuild Screenbox with Visual Studio 2026 MSBuild before deploying."
     }
 
     $srcInfo = Get-Item -LiteralPath $sourcePath

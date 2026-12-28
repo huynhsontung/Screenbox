@@ -345,12 +345,16 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
         // in Program.cs never redirects activation away from the launched PID.
         UwpWindowFinder.TerminatePackageProcesses(package.PackageFamilyName);
 
-        int processId = activate(package);
-        var process = Process.GetProcessById(processId);
-        var automation = new UIA3Automation();
+        int? processId = null;
+        Process? process = null;
+        UIA3Automation? automation = null;
 
         try
         {
+            processId = activate(package);
+            process = Process.GetProcessById(processId.Value);
+            automation = new UIA3Automation();
+
             var stopwatch = Stopwatch.StartNew();
             Window? mainWindow = null;
 
@@ -363,7 +367,7 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
                         $"Screenbox process (PID {process.Id}) exited during startup with code {TryFormatExitCode(process)}.");
                 }
 
-                IntPtr windowHandle = UwpWindowFinder.TryFindWindowForProcess(processId);
+                IntPtr windowHandle = UwpWindowFinder.TryFindWindowForProcess(processId.Value);
                 if (windowHandle != IntPtr.Zero)
                 {
                     try
@@ -398,10 +402,10 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            CaptureStartupFailureArtifacts(testName, package, process, ex.ToString());
+            CaptureStartupFailureArtifacts(testName, package, processId, process, ex.ToString());
             UwpWindowFinder.TerminatePackageProcesses(package.PackageFamilyName);
-            process.Dispose();
-            automation.Dispose();
+            process?.Dispose();
+            automation?.Dispose();
             throw;
         }
     }
@@ -409,7 +413,8 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
     private static void CaptureStartupFailureArtifacts(
         string testName,
         ResolvedAppPackage package,
-        Process process,
+        int? processId,
+        Process? process,
         string reason)
     {
         try
@@ -433,27 +438,40 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
                 // Desktop screenshot capture is best-effort on headless/locked sessions.
             }
 
-            bool hasExited = false;
+            string pidDisplay = processId?.ToString() ?? "N/A";
+            string hasExitedDisplay = "unknown";
             string exitCode = "N/A";
-            try
+            if (process is not null)
             {
-                process.Refresh();
-                hasExited = process.HasExited;
-                if (hasExited)
+                try
                 {
-                    exitCode = TryFormatExitCode(process);
+                    process.Refresh();
+                    hasExitedDisplay = process.HasExited.ToString();
+                    if (process.HasExited)
+                    {
+                        exitCode = TryFormatExitCode(process);
+                    }
+                }
+                catch
+                {
+                    // Process state may be unavailable if the handle is already closed.
                 }
             }
-            catch
+            else if (processId.HasValue)
             {
-                // Process state may be unavailable if the handle is already closed.
+                int? win32ExitCode = UwpWindowFinder.TryGetExitCode(processId.Value);
+                if (win32ExitCode.HasValue)
+                {
+                    hasExitedDisplay = bool.TrueString;
+                    exitCode = $"{win32ExitCode.Value} (0x{win32ExitCode.Value:X8})";
+                }
             }
 
             var diagnostics = new StringBuilder();
             diagnostics.AppendLine($"Test: {testName}");
             diagnostics.AppendLine($"Package: {package.Aumid}");
-            diagnostics.AppendLine($"PID: {process.Id}");
-            diagnostics.AppendLine($"HasExited: {hasExited}");
+            diagnostics.AppendLine($"PID: {pidDisplay}");
+            diagnostics.AppendLine($"HasExited: {hasExitedDisplay}");
             diagnostics.AppendLine($"ExitCode: {exitCode}");
             diagnostics.AppendLine($"Reason: {reason}");
             File.WriteAllText($"{prefix}_startup.txt", diagnostics.ToString());

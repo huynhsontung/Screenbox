@@ -73,7 +73,7 @@ public sealed partial class TestMediaGenerator : IDisposable
     }
 
     /// <summary>
-    /// Creates an uncompressed 24-bit RGB AVI 1.0 video file (64x64 at 10 fps) with a varying color gradient.
+    /// Creates an uncompressed 24-bit RGB AVI 1.0 video file (32x32 at 10 fps) with a varying color gradient.
     /// </summary>
     /// <param name="fileNameWithoutExtension">The base name of the generated AVI file.</param>
     /// <param name="durationSeconds">The duration of the video in seconds.</param>
@@ -83,8 +83,8 @@ public sealed partial class TestMediaGenerator : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(fileNameWithoutExtension);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(durationSeconds);
 
-        const int width = 64;
-        const int height = 64;
+        const int width = 32;
+        const int height = 32;
         const int fps = 10;
         const int bytesPerPixel = 3;
         const int microSecPerFrame = 1_000_000 / fps;
@@ -189,14 +189,14 @@ public sealed partial class TestMediaGenerator : IDisposable
             byte blue = (byte)((frameIndex * 11) % 256);
             for (int y = 0; y < height; y++)
             {
-                byte green = (byte)(y * 4);
+                byte green = (byte)(y * 8);
                 int rowOffset = y * stride;
                 for (int x = 0; x < width; x++)
                 {
                     int pixelOffset = rowOffset + (x * bytesPerPixel);
                     frameBytes[pixelOffset] = blue;
                     frameBytes[pixelOffset + 1] = green;
-                    frameBytes[pixelOffset + 2] = (byte)(x * 4);
+                    frameBytes[pixelOffset + 2] = (byte)(x * 8);
                 }
             }
 

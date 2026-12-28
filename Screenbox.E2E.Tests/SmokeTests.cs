@@ -136,7 +136,7 @@ public sealed class SmokeTests
     {
         const string mediaBaseName = "screenbox-e2e-test";
         using var mediaGenerator = new TestMediaGenerator();
-        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 10);
+        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 30);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
             nameof(FileActivation_AutoStartsAudioPlayback),
@@ -179,7 +179,7 @@ public sealed class SmokeTests
     {
         const string mediaBaseName = "screenbox-e2e-video";
         using var mediaGenerator = new TestMediaGenerator();
-        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 10);
+        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 30);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
             nameof(FileActivation_AutoStartsVideoPlayback),
@@ -368,10 +368,10 @@ public sealed class SmokeTests
     {
         double? maximumMs = await session.WaitUntilAsync(
             () => TryGetRangeMaximum(seekBarSlider),
-            max => max is >= 5000,
-            "SeekBarSlider maximum >= 5000ms");
+            max => max is >= 25000,
+            "SeekBarSlider maximum >= 25000ms");
 
-        await Assert.That(maximumMs!.Value).IsGreaterThanOrEqualTo(5000);
+        await Assert.That(maximumMs!.Value).IsGreaterThanOrEqualTo(25000);
 
         // Verify playback begins and keeps advancing without invoking PlayPauseButton.
         double? firstPositionMs = await session.WaitUntilAsync(
@@ -406,7 +406,7 @@ public sealed class SmokeTests
         await Task.Delay(600).ConfigureAwait(false);
         double pausedPositionAfterWaitMs = TryGetRangeValue(seekBarSlider) ?? 0;
 
-        await Assert.That(pausedPositionAfterWaitMs - pausedPositionMs).IsLessThanOrEqualTo(250);
+        await Assert.That(Math.Abs(pausedPositionAfterWaitMs - pausedPositionMs)).IsLessThanOrEqualTo(250);
 
         InvokeElement(playPauseButton);
 
@@ -433,7 +433,15 @@ public sealed class SmokeTests
         AutomationElement settingsNavItem = await session.WaitForElementByIdAsync("SettingsNavItem");
         InvokeNavigationItem(settingsNavItem);
 
-        AutomationElement toggleElement = await session.WaitForElementByIdAsync("UseMultipleInstancesToggleSwitch");
+        // Wait for a cross-device SettingsPage marker first; UseMultipleInstancesToggleSwitch is
+        // hidden when DeviceInfoHelper.IsDesktop is false (e.g., Windows Server CI runners).
+        await session.WaitForElementByIdAsync("AdvancedModeToggleSwitch");
+
+        AutomationElement? toggleElement = session.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("UseMultipleInstancesToggleSwitch"));
+        if (toggleElement is null)
+        {
+            return false;
+        }
         if (toggleElement.Patterns.ScrollItem.IsSupported)
         {
             toggleElement.Patterns.ScrollItem.Pattern.ScrollIntoView();
