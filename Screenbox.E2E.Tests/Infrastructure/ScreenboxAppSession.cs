@@ -372,12 +372,71 @@ public sealed class ScreenboxAppSession : IAsyncDisposable
 
             return new ScreenboxAppSession(testName, package, process, automation, mainWindow);
         }
-        catch
+        catch (Exception ex)
         {
+            CaptureStartupFailureArtifacts(testName, package, process, ex.ToString());
             UwpWindowFinder.TerminatePackageProcesses(package.PackageFamilyName);
             process.Dispose();
             automation.Dispose();
             throw;
+        }
+    }
+
+    private static void CaptureStartupFailureArtifacts(
+        string testName,
+        ResolvedAppPackage package,
+        Process process,
+        string reason)
+    {
+        try
+        {
+            string artifactsDir = Environment.GetEnvironmentVariable(ArtifactsDirectoryEnvironmentVariable)
+                ?? Path.Combine(Environment.CurrentDirectory, "TestResults", "E2E");
+
+            Directory.CreateDirectory(artifactsDir);
+
+            string safeTestName = SanitizeFileName(testName);
+            string timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
+            string prefix = Path.Combine(artifactsDir, $"{safeTestName}_{timestamp}");
+
+            try
+            {
+                using var screenCapture = Capture.Screen();
+                screenCapture.ToFile($"{prefix}_startup_screen.png");
+            }
+            catch
+            {
+                // Desktop screenshot capture is best-effort on headless/locked sessions.
+            }
+
+            bool hasExited = false;
+            string exitCode = "N/A";
+            try
+            {
+                process.Refresh();
+                hasExited = process.HasExited;
+                if (hasExited)
+                {
+                    exitCode = TryFormatExitCode(process);
+                }
+            }
+            catch
+            {
+                // Process state may be unavailable if the handle is already closed.
+            }
+
+            var diagnostics = new StringBuilder();
+            diagnostics.AppendLine($"Test: {testName}");
+            diagnostics.AppendLine($"Package: {package.Aumid}");
+            diagnostics.AppendLine($"PID: {process.Id}");
+            diagnostics.AppendLine($"HasExited: {hasExited}");
+            diagnostics.AppendLine($"ExitCode: {exitCode}");
+            diagnostics.AppendLine($"Reason: {reason}");
+            File.WriteAllText($"{prefix}_startup.txt", diagnostics.ToString());
+        }
+        catch
+        {
+            // Never mask the original startup exception with artifact capture failures.
         }
     }
 

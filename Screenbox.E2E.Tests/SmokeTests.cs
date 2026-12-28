@@ -94,7 +94,7 @@ public sealed class SmokeTests
     {
         const string mediaBaseName = "screenbox-e2e-test";
         using var mediaGenerator = new TestMediaGenerator();
-        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 8);
+        string wavPath = mediaGenerator.CreateTempWavFile(mediaBaseName, durationSeconds: 10);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
             nameof(FileActivation_AutoStartsAudioPlayback),
@@ -137,7 +137,7 @@ public sealed class SmokeTests
     {
         const string mediaBaseName = "screenbox-e2e-video";
         using var mediaGenerator = new TestMediaGenerator();
-        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 8);
+        string aviPath = mediaGenerator.CreateTempAviFile(mediaBaseName, durationSeconds: 10);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
             nameof(FileActivation_AutoStartsVideoPlayback),
@@ -181,8 +181,8 @@ public sealed class SmokeTests
         const string firstBaseName = "screenbox-e2e-warm-1";
         const string secondBaseName = "screenbox-e2e-warm-2";
         using var mediaGenerator = new TestMediaGenerator();
-        string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 8);
-        string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 8);
+        string firstPath = mediaGenerator.CreateTempWavFile(firstBaseName, durationSeconds: 12);
+        string secondPath = mediaGenerator.CreateTempWavFile(secondBaseName, durationSeconds: 6);
 
         await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
             nameof(FileActivation_WarmLaunch_RedirectsToRunningInstance),
@@ -202,10 +202,10 @@ public sealed class SmokeTests
 
             double? firstMaxMs = await session.WaitUntilAsync(
                 () => TryGetRangeMaximum(seekBarSlider),
-                max => max is >= 5000,
-                "SeekBarSlider maximum >= 5000ms for first track");
+                max => max is >= 10000,
+                "SeekBarSlider maximum >= 10000ms for first track");
 
-            await Assert.That(firstMaxMs!.Value).IsGreaterThanOrEqualTo(5000);
+            await Assert.That(firstMaxMs!.Value).IsGreaterThanOrEqualTo(10000);
 
             session.ActivateWithFile(secondPath);
             session.AssertProcessAlive();
@@ -219,10 +219,11 @@ public sealed class SmokeTests
 
             double? secondMaxMs = await session.WaitUntilAsync(
                 () => TryGetRangeMaximum(seekBarSlider),
-                max => max is >= 5000,
-                "SeekBarSlider maximum >= 5000ms for redirected track");
+                max => max is >= 4000 and <= 8000,
+                "SeekBarSlider maximum between 4000ms and 8000ms for redirected track");
 
-            await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(5000);
+            await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(4000);
+            await Assert.That(secondMaxMs.Value).IsLessThanOrEqualTo(8000);
 
             double? firstPositionMs = await session.WaitUntilAsync(
                 () => TryGetRangeValue(seekBarSlider),
@@ -303,10 +304,11 @@ public sealed class SmokeTests
 
             double? secondMaxMs = await session.WaitUntilAsync(
                 () => TryGetRangeMaximum(seekBarSlider),
-                max => max is >= 3000,
-                "SeekBarSlider maximum >= 3000ms for second track");
+                max => max is >= 3000 and <= 8000,
+                "SeekBarSlider maximum between 3000ms and 8000ms for second track");
 
             await Assert.That(secondMaxMs!.Value).IsGreaterThanOrEqualTo(3000);
+            await Assert.That(secondMaxMs.Value).IsLessThanOrEqualTo(8000);
             session.AssertNoCriticalError();
         }
         catch (Exception ex)
@@ -371,6 +373,14 @@ public sealed class SmokeTests
             $"PlayPauseButton name to return to '{playingLabel}' when resumed");
 
         await Assert.That(resumedLabel).IsEqualTo(playingLabel);
+
+        // Confirm playback actually resumed advancing rather than remaining stalled in Opening.
+        double? resumedPositionMs = await session.WaitUntilAsync(
+            () => TryGetRangeValue(seekBarSlider),
+            value => value is { } current && current > pausedPositionAfterWaitMs,
+            $"SeekBarSlider position to advance past paused position {pausedPositionAfterWaitMs}ms after resume");
+
+        await Assert.That(resumedPositionMs!.Value).IsGreaterThan(pausedPositionAfterWaitMs);
     }
 
     private static Task<AutomationElement> WaitForAnyElementByIdAsync(
