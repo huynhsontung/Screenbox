@@ -186,39 +186,7 @@ jobs:
 
       - name: Install sideload package and certificate
         shell: pwsh
-        run: |
-          $kitZip = Get-ChildItem "${{ runner.temp }}\screenbox-kit" -Filter "*.zip" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-          $kitDir = "${{ runner.temp }}\screenbox-kit-extracted"
-          Expand-Archive -Path $kitZip -DestinationPath $kitDir -Force
-
-          $cer = Get-ChildItem $kitDir -Filter "*.cer" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $cer) {
-            throw "No certificate (.cer) found in pre-install kit."
-          }
-          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
-          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
-
-          $bundle = Get-ChildItem "${{ runner.temp }}\screenbox-pkg" -Filter "*.msixbundle" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $bundle) {
-            throw "No .msixbundle found in downloaded artifact."
-          }
-
-          $deps = @(Get-ChildItem -Path (Join-Path $kitDir "Dependencies\x64") -File -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.Extension -in '.appx', '.msix' } |
-            Select-Object -ExpandProperty FullName)
-          Write-Host "Installing bundle: $bundle (with $($deps.Count) x64 dependencies)"
-          if ($deps.Count -gt 0) {
-            Add-AppxPackage -Path $bundle -DependencyPath $deps -ForceUpdateFromAnyVersion
-          }
-          else {
-            Add-AppxPackage -Path $bundle -ForceUpdateFromAnyVersion
-          }
-
-          $pkg = Get-AppxPackage -Name "18496Starpine.Screenbox.Dev" | Select-Object -First 1
-          if (-not $pkg) {
-            throw "Failed to locate installed package '18496Starpine.Screenbox.Dev'."
-          }
-          "SCREENBOX_E2E_AUMID=$($pkg.PackageFamilyName)!App" >> $env:GITHUB_ENV
+        run: Add-Content -Path $env:GITHUB_ENV -Value "SCREENBOX_E2E_AUMID=$(./scripts/Install-SideloadApp.ps1 -BundlePath '${{ runner.temp }}\screenbox-pkg' -InstallKitPath '${{ runner.temp }}\screenbox-kit')"
 
       - name: Cache NuGet packages
         uses: actions/cache@v6

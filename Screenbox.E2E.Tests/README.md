@@ -37,6 +37,17 @@ $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere
 
 > **Note:** Deploying from Visual Studio also stages and registers `AppX\`. If deploying from the command line, always run `.\scripts\Deploy-DevApp.ps1` rather than registering `bin\...\AppxManifest.xml` directly, otherwise packaged assets such as `Assets\Visualizers` will be missing and `SettingsPage` will crash.
 
+### Testing a Sideload Bundle Locally
+
+To install a built `.msixbundle` and its pre-install kit (the same helper CI uses) and run the suite against it:
+
+```pwsh
+$env:SCREENBOX_E2E_AUMID = .\scripts\Install-SideloadApp.ps1 `
+    -BundlePath .\Screenbox.msixbundle `
+    -InstallKitPath .\Screenbox-PreInstallKit.zip
+.\Screenbox.E2E.Tests\bin\x64\Debug\net11.0-windows10.0.26100.0\Screenbox.E2E.Tests.exe
+```
+
 ## Environment Variables
 
 | Variable | Description |
