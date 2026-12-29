@@ -377,7 +377,6 @@ sealed partial class App : Application
 
             // Place the frame in the current Window
             Window.Current.Content = rootFrame;
-            Window.Current.Closed += OnWindowClosed;
             SetMinWindowSize();
 
             // Turn off overscan on Xbox
@@ -386,6 +385,10 @@ sealed partial class App : Application
             {
                 Windows.UI.ViewManagement.ApplicationView.GetForCurrentView()
                     .SetDesiredBoundsMode(Windows.UI.ViewManagement.ApplicationViewBoundsMode.UseCoreWindow);
+            }
+            else
+            {
+                Window.Current.Closed += OnWindowClosed;
             }
 
             // Check for RTL flow direction

@@ -12,6 +12,12 @@ public static class Program
 
     static void Main(string[] args)
     {
+        if (DeviceInfoHelper.IsXbox)
+        {
+            StartApplication();
+            return;
+        }
+
         // If the Windows shell indicates a recommended instance, attempt to redirect first.
         // Fall through if the target instance closed/unregistered before redirection completed.
         if (AppInstance.RecommendedInstance is { } recommendedInstance &&
@@ -22,11 +28,10 @@ public static class Program
 
         var generalSettings = new GeneralSettingsContext(new SettingsStorage());
         var registeredInstances = AppInstance.GetInstances();
-        IActivatedEventArgs? activatedArgs = AppInstance.GetActivatedEventArgs();    // This is null on Xbox
+        IActivatedEventArgs? activatedArgs = AppInstance.GetActivatedEventArgs();
         bool isFileActivated = activatedArgs?.Kind == ActivationKind.File;
         bool isFeatureEnabled = generalSettings.UseMultipleInstances;
-        bool isXbox = DeviceInfoHelper.IsXbox;
-        bool shouldOpenNewInstance = !isXbox && isFeatureEnabled && isFileActivated;
+        bool shouldOpenNewInstance = isFeatureEnabled && isFileActivated;
 
         if (!shouldOpenNewInstance)
         {
