@@ -156,20 +156,6 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
     }
 
     [RelayCommand]
-    private void PlayNext(StorageItemViewModel? item)
-    {
-        if (item?.Media == null) return;
-        Messenger.SendPlayNext(item.Media);
-    }
-
-    [RelayCommand]
-    private void AddToQueue(StorageItemViewModel? item)
-    {
-        if (item?.Media == null) return;
-        Messenger.SendAddToQueue(item.Media);
-    }
-
-    [RelayCommand]
     [DynamicWindowsRuntimeCast(typeof(StorageFolder))]
     private void Click(StorageItemViewModel? item)
     {

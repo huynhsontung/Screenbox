@@ -41,6 +41,9 @@
                     <commands:ShowPropertiesCommand x:Key="ShowPropertiesCommand" />
                     <commands:OpenInFileExplorerCommand x:Key="OpenInFileExplorerCommand" />
                     <commands:OpenWithCommand x:Key="OpenWithCommand" />
+                    <commands:PlayCommand x:Key="PlayCommand" />
+                    <commands:PlayNextCommand x:Key="PlayNextCommand" />
+                    <commands:AddToQueueCommand x:Key="AddToQueueCommand" />
 
                     <!--  Converters  -->
                     <converters:FirstOrDefaultConverter x:Key="FirstOrDefaultConverter" />
