@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using FlaUI.Core.AutomationElements;
+using FlaUI.UIA3;
 using Screenbox.E2E.Tests.Infrastructure;
 
 namespace Screenbox.E2E.Tests;
@@ -387,6 +389,166 @@ public sealed class SmokeTests
             $"SeekBarSlider position to advance past paused position {pausedPositionAfterWaitMs}ms after resume");
 
         await Assert.That(resumedPositionMs!.Value).IsGreaterThan(pausedPositionAfterWaitMs);
+    }
+
+    [Test]
+    public async Task FileActivation_CloseAndImmediateReopen_LaunchesNewInstanceCleanly()
+    {
+        const string firstMediaBaseName = "screenbox-reopen-first";
+        const string secondMediaBaseName = "screenbox-reopen-second";
+        using var mediaGenerator = new TestMediaGenerator();
+        string firstAviPath = mediaGenerator.CreateTempAviFile(firstMediaBaseName, durationSeconds: 15);
+        string secondAviPath = mediaGenerator.CreateTempAviFile(secondMediaBaseName, durationSeconds: 10);
+
+        await using var session = await ScreenboxAppSession.LaunchWithFileAsync(
+            nameof(FileActivation_CloseAndImmediateReopen_LaunchesNewInstanceCleanly),
+            firstAviPath);
+
+        Process? secondProcess = null;
+        UIA3Automation? secondAutomation = null;
+
+        try
+        {
+            AutomationElement firstTitle = await session.WaitForElementByIdAsync("TitleBarTitleTextBlock");
+            await session.WaitForElementByIdAsync("PlayPauseButton");
+            await session.WaitUntilAsync(
+                () => firstTitle.Properties.Name.ValueOrDefault,
+                name => name.Contains(firstMediaBaseName, StringComparison.OrdinalIgnoreCase),
+                $"media title containing '{firstMediaBaseName}'");
+
+            int firstPid = session.Process.Id;
+            IntPtr windowHandle = session.MainWindow.Properties.NativeWindowHandle.Value;
+            string aumid = $"{session.PackageFamilyName}!App";
+
+            bool closeRequested = UwpWindowFinder.RequestCloseWindow(windowHandle);
+            await Assert.That(closeRequested).IsTrue();
+
+            // Activate the second file immediately while the first instance is tearing down.
+            await Task.Delay(50).ConfigureAwait(false);
+            int secondPid = AppActivator.LaunchWithFile(aumid, secondAviPath);
+            secondProcess = Process.GetProcessById(secondPid);
+            secondAutomation = new UIA3Automation();
+
+            TimeSpan timeout = TimeSpan.FromSeconds(15);
+            var stopwatch = Stopwatch.StartNew();
+            Window? secondWindow = null;
+
+            while (stopwatch.Elapsed < timeout)
+            {
+                secondProcess.Refresh();
+                if (secondProcess.HasExited)
+                {
+                    throw new InvalidOperationException($"Second Screenbox process (PID {secondPid}) exited during startup.");
+                }
+
+                IntPtr secondHandle = UwpWindowFinder.TryFindWindowForProcess(secondPid);
+                if (secondHandle != IntPtr.Zero)
+                {
+                    try
+                    {
+                        secondWindow = secondAutomation.FromHandle(secondHandle).AsWindow();
+                        break;
+                    }
+                    catch (TimeoutException)
+                    {
+                    }
+                    catch (System.Runtime.InteropServices.COMException)
+                    {
+                    }
+                    catch (FlaUI.Core.Exceptions.PropertyNotSupportedException)
+                    {
+                    }
+                }
+
+                await Task.Delay(100).ConfigureAwait(false);
+            }
+
+            await Assert.That(secondWindow).IsNotNull();
+
+            string? secondTitle = await WaitUntilConditionAsync(
+                () =>
+                {
+                    secondProcess.Refresh();
+                    if (secondProcess.HasExited)
+                    {
+                        throw new InvalidOperationException($"Second Screenbox process (PID {secondPid}) exited while loading media.");
+                    }
+
+                    return secondWindow!.FindFirstDescendant(cf => cf.ByAutomationId("TitleBarTitleTextBlock"))?.Properties.Name.ValueOrDefault;
+                },
+                name => name is not null && name.Contains(secondMediaBaseName, StringComparison.OrdinalIgnoreCase),
+                $"second window media title containing '{secondMediaBaseName}'",
+                timeout);
+
+            await Assert.That(secondTitle).IsNotNull();
+            await Assert.That(secondTitle!).Contains(secondMediaBaseName, StringComparison.OrdinalIgnoreCase);
+
+            AutomationElement? criticalError = secondWindow!.FindFirstDescendant(cf => cf.ByAutomationId("CriticalErrorInfo"));
+            await Assert.That(criticalError).IsNull();
+
+            bool firstExited = await WaitUntilConditionAsync(
+                () =>
+                {
+                    session.Process.Refresh();
+                    return session.Process.HasExited;
+                },
+                exited => exited,
+                $"first process (PID {firstPid}) to exit",
+                timeout);
+
+            await Assert.That(firstExited).IsTrue();
+
+            int activeCount = await WaitUntilConditionAsync(
+                () => UwpWindowFinder.CountPackageProcesses(session.PackageFamilyName),
+                count => count == 1,
+                $"exactly 1 running Screenbox process for '{session.PackageFamilyName}'",
+                timeout);
+
+            await Assert.That(activeCount).IsEqualTo(1);
+        }
+        catch (Exception ex)
+        {
+            session.CaptureFailureArtifacts(ex.Message);
+            throw;
+        }
+        finally
+        {
+            secondProcess?.Dispose();
+            secondAutomation?.Dispose();
+            UwpWindowFinder.TerminatePackageProcesses(session.PackageFamilyName);
+        }
+    }
+
+    private static async Task<T> WaitUntilConditionAsync<T>(
+        Func<T?> probe,
+        Func<T, bool> predicate,
+        string description,
+        TimeSpan timeout)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        T? lastValue = default;
+
+        while (stopwatch.Elapsed < timeout)
+        {
+            try
+            {
+                lastValue = probe();
+                if (lastValue is not null && predicate(lastValue))
+                {
+                    return lastValue;
+                }
+            }
+            catch (FlaUI.Core.Exceptions.ElementNotAvailableException)
+            {
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+            }
+
+            await Task.Delay(100).ConfigureAwait(false);
+        }
+
+        throw new TimeoutException($"Timed out after {timeout.TotalSeconds:F1}s waiting for {description}. Last observed value: '{lastValue}'.");
     }
 
     private static Task<AutomationElement> WaitForAnyElementByIdAsync(

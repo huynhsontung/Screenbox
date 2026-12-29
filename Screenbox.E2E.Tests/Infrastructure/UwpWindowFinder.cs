@@ -12,6 +12,7 @@ public static class UwpWindowFinder
 {
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const uint StillActive = 259;
+    private const uint WmClose = 0x0010;
     private const int ErrorInsufficientBuffer = 122;
     private const int ErrorSuccess = 0;
 
@@ -188,6 +189,17 @@ public static class UwpWindowFinder
         }
     }
 
+    /// <summary>
+    /// Posts <c>WM_CLOSE</c> to a top-level UWP <c>ApplicationFrameWindow</c>, since UIA <c>WindowPattern.Close</c>
+    /// is not supported on packaged app frames.
+    /// </summary>
+    /// <param name="windowHandle">The target top-level window handle.</param>
+    /// <returns><see langword="true"/> if the message was posted successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool RequestCloseWindow(IntPtr windowHandle)
+    {
+        return PostMessage(windowHandle, WmClose, IntPtr.Zero, IntPtr.Zero);
+    }
+
     private static int GetCurrentSessionId()
     {
         using var currentProcess = Process.GetCurrentProcess();
@@ -249,6 +261,9 @@ public static class UwpWindowFinder
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);

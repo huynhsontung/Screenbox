@@ -23,7 +23,9 @@ using Sentry.Protocol;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.ApplicationModel.Core;
+using Windows.Storage;
 using Windows.Storage.Search;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
@@ -213,6 +215,14 @@ sealed partial class App : Application
         options.IsGlobalModeEnabled = true;
         options.AutoSessionTracking = true;
         options.Release = $"screenbox@{Package.Current.Id.Version.ToFormattedString(3)}";
+
+        if (!string.IsNullOrEmpty(options.Dsn))
+        {
+            // Persist envelopes locally so last-chance events survive fast exits, crashes,
+            // and offline sessions, then upload in the background on next launch without blocking startup.
+            options.CacheDirectoryPath = ApplicationData.Current.LocalCacheFolder.Path;
+            options.InitCacheFlushTimeout = TimeSpan.Zero;
+        }
     }
 
     private void SetMinWindowSize()
@@ -225,31 +235,40 @@ sealed partial class App : Application
     {
         _logger.LogInformation("File activation started. {PreviousExecutionState}", args.PreviousExecutionState);
 
-        Frame rootFrame = InitRootFrame();
-        if (rootFrame.Content is not MainPage)
-        {
-            rootFrame.Navigate(typeof(MainPage), true);
-        }
-
-        Window.Current.Activate();
-        var queueService = _services.GetRequiredService<IQueueService>();
-        var generalSettings = _services.GetRequiredService<GeneralSettingsContext>();
-
-        StorageFileQueryResult? neighboringFilesQuery = null;
         try
         {
-            neighboringFilesQuery = args.NeighboringFilesQuery;
+            Frame rootFrame = InitRootFrame();
+            if (rootFrame.Content is not MainPage)
+            {
+                rootFrame.Navigate(typeof(MainPage), true);
+            }
+
+            Window.Current.Activate();
+            var queueService = _services.GetRequiredService<IQueueService>();
+            var generalSettings = _services.GetRequiredService<GeneralSettingsContext>();
+
+            StorageFileQueryResult? neighboringFilesQuery = null;
+            try
+            {
+                neighboringFilesQuery = args.NeighboringFilesQuery;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to retrieve NeighboringFilesQuery during file activation.");
+            }
+
+            await WeakReferenceMessenger.Default.PlayFilesAsync(
+                args.Files,
+                queueService,
+                generalSettings.EnqueueAllFilesInFolder,
+                neighboringFilesQuery);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to retrieve NeighboringFilesQuery during file activation.");
+            // Prevent unhandled exceptions in async void OnFileActivated from crashing the process
+            // and triggering Windows COM activation failure (Event 5961) / package repair.
+            _logger.LogError(ex, "File activation failed.");
         }
-
-        await WeakReferenceMessenger.Default.PlayFilesAsync(
-            args.Files,
-            queueService,
-            generalSettings.EnqueueAllFilesInFolder,
-            neighboringFilesQuery);
     }
 
     /// <summary>
@@ -367,6 +386,10 @@ sealed partial class App : Application
                 Windows.UI.ViewManagement.ApplicationView.GetForCurrentView()
                     .SetDesiredBoundsMode(Windows.UI.ViewManagement.ApplicationViewBoundsMode.UseCoreWindow);
             }
+            else
+            {
+                Window.Current.Closed += OnWindowClosed;
+            }
 
             // Check for RTL flow direction
             if (GlobalizationHelper.IsRightToLeftLanguage)
@@ -379,5 +402,20 @@ sealed partial class App : Application
         }
 
         return rootFrame;
+    }
+
+    private static void OnWindowClosed(object sender, CoreWindowEventArgs e)
+    {
+        try
+        {
+            // Unregister immediately on primary-window close so subsequent single-instance activations
+            // do not redirect to a closing process. Minimized/suspended windows do not fire Closed
+            // and remain registered for warm redirection.
+            AppInstance.Unregister();
+        }
+        catch
+        {
+            // Best-effort cleanup during window teardown.
+        }
     }
 }

@@ -7,6 +7,10 @@ namespace Screenbox.Services;
 
 public sealed class SentryTelemetryService : ITelemetryService
 {
+    // Sentry's disk cache (CacheDirectoryPath) persists unsent envelopes for background upload
+    // on next launch, so suspension only needs a brief drain window rather than waiting on network I/O.
+    private static readonly TimeSpan DefaultFlushTimeout = TimeSpan.FromMilliseconds(250);
+
     private readonly string _dsn = Secrets.SentryDsn;
 
     public bool IsEnabled => !string.IsNullOrEmpty(_dsn);
@@ -31,7 +35,7 @@ public sealed class SentryTelemetryService : ITelemetryService
             return Task.CompletedTask;
         }
 
-        var flushTimeout = timeout ?? TimeSpan.FromSeconds(_dsn.Contains("sentry.io", StringComparison.OrdinalIgnoreCase) ? 2 : 0.5);
+        var flushTimeout = timeout ?? DefaultFlushTimeout;
         return SentrySdk.FlushAsync(flushTimeout);
     }
 }

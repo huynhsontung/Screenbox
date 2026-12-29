@@ -8,55 +8,81 @@ using Windows.ApplicationModel.Activation;
 
 public static class Program
 {
-    // This example code shows how you could implement the required Main method to
-    // support multi-instance redirection. The minimum requirement is to call
-    // Application.Start with a new App object. Beyond that, you may delete the
-    // rest of the example code and replace it with your custom code if you wish.
+    private const string SingleInstanceKey = "ScreenboxMain";
 
     static void Main(string[] args)
     {
-        // If the Windows shell indicates a recommended instance, then
-        // the app can choose to redirect this activation to that instance instead.
-        if (AppInstance.RecommendedInstance != null)
+        if (DeviceInfoHelper.IsXbox)
         {
-            AppInstance.RecommendedInstance.RedirectActivationTo();
+            StartApplication();
+            return;
         }
-        else
+
+        // If the Windows shell indicates a recommended instance, attempt to redirect first.
+        // Fall through if the target instance closed/unregistered before redirection completed.
+        if (AppInstance.RecommendedInstance is { } recommendedInstance &&
+            TryRedirectActivation(recommendedInstance))
         {
-            AppInstance instance;
-            var generalSettings = new GeneralSettingsContext(new SettingsStorage());
-            var registeredInstances = AppInstance.GetInstances();
-            IActivatedEventArgs? activatedArgs = AppInstance.GetActivatedEventArgs();    // This is null on Xbox
-            bool isFileActivated = activatedArgs?.Kind == ActivationKind.File;
-            bool isFeatureEnabled = generalSettings.UseMultipleInstances;
-            bool isXbox = DeviceInfoHelper.IsXbox;
-            if ((!isXbox && isFeatureEnabled && isFileActivated) || registeredInstances.Count == 0)
+            return;
+        }
+
+        var generalSettings = new GeneralSettingsContext(new SettingsStorage());
+        var registeredInstances = AppInstance.GetInstances();
+        IActivatedEventArgs? activatedArgs = AppInstance.GetActivatedEventArgs();
+        bool isFileActivated = activatedArgs?.Kind == ActivationKind.File;
+        bool isFeatureEnabled = generalSettings.UseMultipleInstances;
+        bool shouldOpenNewInstance = isFeatureEnabled && isFileActivated;
+
+        if (!shouldOpenNewInstance)
+        {
+            foreach (AppInstance registeredInstance in registeredInstances)
             {
-                string key = Guid.NewGuid().ToString();
-                instance = AppInstance.FindOrRegisterInstanceForKey(key);
-            }
-            else
-            {
-                instance = registeredInstances[0];
+                if (TryRedirectActivation(registeredInstance))
+                {
+                    return;
+                }
             }
 
+            // Atomically claim the single-instance key to avoid races on near-simultaneous launches.
+            AppInstance instance = AppInstance.FindOrRegisterInstanceForKey(SingleInstanceKey);
             if (instance.IsCurrentInstance)
             {
-                // If we successfully registered this instance, we can now just
-                // go ahead and do normal XAML initialization.
-                Windows.UI.Xaml.Application.Start(p =>
-                {
-                    var context = new Windows.System.DispatcherQueueSynchronizationContext(Windows.System.DispatcherQueue.GetForCurrentThread());
-                    System.Threading.SynchronizationContext.SetSynchronizationContext(context);
-                    new App();
-                });
+                StartApplication();
+                return;
             }
-            else
+
+            if (TryRedirectActivation(instance))
             {
-                // Some other instance has registered for this key, so we'll 
-                // redirect this activation to that instance instead.
-                instance.RedirectActivationTo();
+                return;
             }
         }
+
+        // Multi-instance launch, or fallback when all discovered instances failed redirection while closing.
+        AppInstance.FindOrRegisterInstanceForKey(Guid.NewGuid().ToString());
+        StartApplication();
+    }
+
+    private static bool TryRedirectActivation(AppInstance target)
+    {
+        try
+        {
+            target.RedirectActivationTo();
+            return true;
+        }
+        catch (Exception)
+        {
+            // Target instance likely closed or unregistered between discovery and redirection.
+            return false;
+        }
+    }
+
+    private static void StartApplication()
+    {
+        Windows.UI.Xaml.Application.Start(p =>
+        {
+            var context = new Windows.System.DispatcherQueueSynchronizationContext(Windows.System.DispatcherQueue.GetForCurrentThread());
+            System.Threading.SynchronizationContext.SetSynchronizationContext(context);
+            new App();
+        });
     }
 }
