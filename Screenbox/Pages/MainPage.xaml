@@ -103,6 +103,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Home}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemHomeKey}"
+                    AutomationProperties.AutomationId="HomeNavItem"
                     Icon="Home"
                     KeyTipPlacementMode="Right"
                     Tag="home">
@@ -114,6 +115,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MusicLibrary}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemMusicKey}"
+                    AutomationProperties.AutomationId="MusicNavItem"
                     Icon="Audio"
                     KeyTipPlacementMode="Right"
                     Tag="music">
@@ -125,6 +127,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.VideoLibrary}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemVideosKey}"
+                    AutomationProperties.AutomationId="VideosNavItem"
                     KeyTipPlacementMode="Right"
                     Tag="videos">
                     <muxc:NavigationViewItem.Icon>
@@ -138,6 +141,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Network}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemNetworkKey}"
+                    AutomationProperties.AutomationId="NetworkNavItem"
                     Icon="MapDrive"
                     KeyTipPlacementMode="Right"
                     Tag="network">
@@ -150,6 +154,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.PlayQueue}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemQueueKey}"
+                    AutomationProperties.AutomationId="PlayQueueNavItem"
                     KeyTipPlacementMode="Right"
                     Tag="queue">
                     <muxc:NavigationViewItem.Icon>
@@ -166,6 +171,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Playlists}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemPlaylistKey}"
+                    AutomationProperties.AutomationId="PlaylistsNavItem"
                     KeyTipPlacementMode="Right"
                     Tag="playlists">
                     <muxc:NavigationViewItem.Icon>
@@ -182,6 +188,7 @@
                 <muxc:NavigationViewItem
                     extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Settings}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemSettingsKey}"
+                    AutomationProperties.AutomationId="SettingsNavItem"
                     KeyTipPlacementMode="Right"
                     Tag="settings">
                     <muxc:NavigationViewItem.Icon>

@@ -147,3 +147,67 @@ jobs:
         with:
           path: ${{ env.APP_PROJ_PATH }}/AppPackages/*_Test/Screenbox-PreInstallKit.zip
           archive: false
+
+  e2e-test:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          skip-lts-prepass: true
+
+      - name: Setup MSBuild.exe
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Download sideload app package
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*.msixbundle'
+          merge-multiple: true
+          skip-decompress: true
+          path: ${{ runner.temp }}\screenbox-pkg
+
+      - name: Download pre-install kit
+        uses: actions/download-artifact@v8
+        with:
+          name: Screenbox-PreInstallKit.zip
+          skip-decompress: true
+          path: ${{ runner.temp }}\screenbox-kit
+
+      - name: Install sideload package and certificate
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_ENV -Value "SCREENBOX_E2E_AUMID=$(./scripts/Install-SideloadApp.ps1 -BundlePath '${{ runner.temp }}\screenbox-pkg' -InstallKitPath '${{ runner.temp }}\screenbox-kit')"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-e2e-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-e2e-
+
+      - name: Build E2E tests
+        run: msbuild Screenbox.E2E.Tests\Screenbox.E2E.Tests.csproj -p:Configuration=Release -p:Platform=x64 -p:OutDir=C:\E2ETestOutput\ -restore
+
+      - name: Run E2E tests
+        env:
+          SCREENBOX_E2E_ARTIFACTS_DIR: ${{ github.workspace }}\TestResults\E2E
+        run: C:\E2ETestOutput\Screenbox.E2E.Tests.exe
+
+      - name: Upload E2E failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failure-artifacts
+          path: TestResults/E2E
+          if-no-files-found: ignore
