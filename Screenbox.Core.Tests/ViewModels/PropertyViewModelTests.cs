@@ -316,5 +316,7 @@ public partial class PropertyViewModelTests
         public Task<StorageFile?> TryGetFileFromTokenAsync(string? token) => Task.FromResult<StorageFile?>(null);
         public Task<StorageFolder?> TryGetFolderFromTokenAsync(string? token) => Task.FromResult<StorageFolder?>(null);
         public Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource) => Task.FromResult(fileSource.TryGetStorageFile(out StorageFile? file) ? file : null);
+        public Task<string?> EnsureFileAccessTokenAsync(IFileMediaSource fileSource) => Task.FromResult(fileSource.Token);
+        public void ReleaseFileAccessToken(string? token) { }
     }
 }

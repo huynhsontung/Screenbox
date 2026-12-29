@@ -18,6 +18,7 @@ namespace Screenbox.Core.Services;
 
 public sealed class FilesService : IFilesService
 {
+    private const string FileAccessTokenMetadata = "playlist-item";
     private readonly ILogger<FilesService> _logger;
 
     public FilesService(ILogger<FilesService> logger)
@@ -307,6 +308,77 @@ public sealed class FilesService : IFilesService
         }
 
         return file;
+    }
+
+    public async Task<string?> EnsureFileAccessTokenAsync(IFileMediaSource fileSource)
+    {
+        ArgumentNullException.ThrowIfNull(fileSource);
+
+        string? existingToken = fileSource.Token;
+        if (!string.IsNullOrEmpty(existingToken) && IsInFutureAccessList(existingToken))
+        {
+            if (!fileSource.TryGetStorageFile(out _))
+            {
+                await ResolveFileAsync(fileSource);
+            }
+
+            return existingToken;
+        }
+
+        StorageFile? file = await ResolveFileAsync(fileSource);
+        if (file is null)
+        {
+            return existingToken;
+        }
+
+        try
+        {
+            string token = StorageApplicationPermissions.FutureAccessList.Add(file, FileAccessTokenMetadata);
+            fileSource.Token = token;
+            return token;
+        }
+        catch (Exception)
+        {
+            // Access cache unavailable or full.
+            return existingToken;
+        }
+    }
+
+    public void ReleaseFileAccessToken(string? token)
+    {
+        if (string.IsNullOrEmpty(token)) return;
+
+        try
+        {
+            foreach (var entry in StorageApplicationPermissions.FutureAccessList.Entries)
+            {
+                if (entry.Token == token)
+                {
+                    if (entry.Metadata == FileAccessTokenMetadata)
+                    {
+                        StorageApplicationPermissions.FutureAccessList.Remove(token);
+                    }
+
+                    return;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Access cache unavailable.
+        }
+    }
+
+    private static bool IsInFutureAccessList(string token)
+    {
+        try
+        {
+            return StorageApplicationPermissions.FutureAccessList.ContainsItem(token);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static async Task<StorageFolder> GetFrameCaptureFolderFromTokenAsync(string token)

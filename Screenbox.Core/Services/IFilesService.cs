@@ -84,4 +84,18 @@ public interface IFilesService
     /// and caches it via its access token or file-system path.
     /// </summary>
     Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource);
+
+    /// <summary>
+    /// Ensures <paramref name="fileSource"/> has a file access token that survives app restarts.
+    /// Registers the underlying file in the application's FutureAccessList when necessary, caches
+    /// the resolved <see cref="StorageFile"/> on the source, and returns the token. Returns
+    /// <see langword="null"/> if no persistent token can be obtained.
+    /// </summary>
+    Task<string?> EnsureFileAccessTokenAsync(IFileMediaSource fileSource);
+
+    /// <summary>
+    /// Releases a persistent file access token previously obtained from
+    /// <see cref="EnsureFileAccessTokenAsync"/>.
+    /// </summary>
+    void ReleaseFileAccessToken(string? token);
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Screenbox.Core.MediaSources;
 using Screenbox.Core.Services;
 using Windows.Storage;
+using Windows.Storage.AccessCache;
 
 namespace Screenbox.Core.Tests.Services;
 
@@ -46,5 +47,67 @@ public class FilesServiceTests
                 File.Delete(tempPath);
             }
         }
+    }
+
+    [Test]
+    public async Task EnsureFileAccessTokenAsync_ExistingPath_ResolvesSourceAndPersistsTokenWhenAvailable()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"screenbox_files_test_{Guid.NewGuid():N}.mp4");
+        await File.WriteAllBytesAsync(tempPath, [0x01, 0x02]);
+        var service = new FilesService(NullLogger<FilesService>.Instance);
+        var source = new FileMediaSource(tempPath);
+        string? token = null;
+
+        try
+        {
+            token = await service.EnsureFileAccessTokenAsync(source);
+
+            await Assert.That(source.TryGetStorageFile(out StorageFile? cached)).IsTrue();
+            await Assert.That(cached!.Path).IsEqualTo(tempPath);
+
+            // FutureAccessList requires package identity, which the unpackaged test host lacks.
+            if (token is not null)
+            {
+                await Assert.That(token).IsNotEmpty();
+                await Assert.That(source.Token).IsEqualTo(token);
+                await Assert.That(StorageApplicationPermissions.FutureAccessList.ContainsItem(token)).IsTrue();
+
+                // A fresh source (as created after an app restart) only has the persisted token.
+                var restoredSource = new FileMediaSource(tempPath) { Token = token };
+                StorageFile? restoredFile = await service.ResolveFileAsync(restoredSource);
+                await Assert.That(restoredFile).IsNotNull();
+                await Assert.That(restoredFile!.Path).IsEqualTo(tempPath);
+                await Assert.That(restoredSource.TryGetStorageFile(out _)).IsTrue();
+
+                // Ensuring again reuses the existing FutureAccessList entry.
+                string? sameToken = await service.EnsureFileAccessTokenAsync(restoredSource);
+                await Assert.That(sameToken).IsEqualTo(token);
+            }
+        }
+        finally
+        {
+            service.ReleaseFileAccessToken(token);
+            if (token is not null)
+            {
+                await Assert.That(StorageApplicationPermissions.FutureAccessList.ContainsItem(token)).IsFalse();
+            }
+
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    [Test]
+    public async Task EnsureFileAccessTokenAsync_MissingFile_ReturnsNullToken()
+    {
+        var service = new FilesService(NullLogger<FilesService>.Instance);
+        var source = new FileMediaSource(@"C:\nonexistent_folder_xyz\missing.mp4");
+
+        string? token = await service.EnsureFileAccessTokenAsync(source);
+
+        await Assert.That(token).IsNull();
+        await Assert.That(source.Token).IsNull();
     }
 }

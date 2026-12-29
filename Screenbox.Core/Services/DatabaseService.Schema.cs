@@ -12,7 +12,7 @@ namespace Screenbox.Core.Services;
 
 public sealed partial class DatabaseService
 {
-    private const int CurrentDurableSchemaVersion = 1;
+    private const int CurrentDurableSchemaVersion = 2;
     private const int SqliteCorruptErrorCode = 11;
     private const int SqliteNotADbErrorCode = 26;
     private const string CorruptBackupSuffix = ".corrupt";
@@ -168,6 +168,11 @@ public sealed partial class DatabaseService
         {
             // Future durable schema migrations for playlists/playlist_items must run sequentially
             // here using ALTER TABLE or SQLite's temp-table copy-and-rename pattern (never DROP TABLE).
+            if (currentVersion < 2 && !ReadTableColumns(connection, "playlist_items").Contains("token"))
+            {
+                ExecuteNonQuery(connection, "ALTER TABLE playlist_items ADD COLUMN token TEXT;");
+            }
+
             ExecuteNonQuery(connection, $"PRAGMA user_version = {CurrentDurableSchemaVersion};");
         }
         else if (currentVersion > CurrentDurableSchemaVersion)
@@ -256,11 +261,23 @@ public sealed partial class DatabaseService
                 return playlists;
             }
 
-            var itemsByPlaylistId = new Dictionary<string, List<(string Path, long SortOrder, long RowId)>>(StringComparer.Ordinal);
+            var itemsByPlaylistId = new Dictionary<string, List<(string Path, string? Token, long SortOrder, long RowId)>>(StringComparer.Ordinal);
+            bool includeTokenColumn = false;
+            try
+            {
+                includeTokenColumn = ReadTableColumns(connection, "playlist_items").Contains("token");
+            }
+            catch (SqliteException ex)
+            {
+                _logger.LogWarning(ex, "Failed to inspect playlist_items schema during salvage.");
+            }
+
             try
             {
                 using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT playlist_id, path, sort_order, id FROM playlist_items;";
+                cmd.CommandText = includeTokenColumn
+                    ? "SELECT playlist_id, path, sort_order, id, token FROM playlist_items;"
+                    : "SELECT playlist_id, path, sort_order, id FROM playlist_items;";
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
@@ -280,14 +297,15 @@ public sealed partial class DatabaseService
 
                         long sortOrder = TryReadInt64OrDefault(reader, 2, long.MaxValue);
                         long rowId = TryReadInt64OrDefault(reader, 3, long.MaxValue);
+                        string? token = includeTokenColumn && reader.FieldCount > 4 ? TryReadString(reader, 4) : null;
 
-                        if (!itemsByPlaylistId.TryGetValue(playlistId, out List<(string Path, long SortOrder, long RowId)>? items))
+                        if (!itemsByPlaylistId.TryGetValue(playlistId, out List<(string Path, string? Token, long SortOrder, long RowId)>? items))
                         {
                             items = [];
                             itemsByPlaylistId[playlistId] = items;
                         }
 
-                        items.Add((path, sortOrder, rowId));
+                        items.Add((path, token, sortOrder, rowId));
                     }
                     catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)
                     {
@@ -300,7 +318,7 @@ public sealed partial class DatabaseService
                 _logger.LogWarning(ex, "Failed to read all playlist item rows from corrupt database.");
             }
 
-            foreach ((string playlistId, List<(string Path, long SortOrder, long RowId)> items) in itemsByPlaylistId)
+            foreach ((string playlistId, List<(string Path, string? Token, long SortOrder, long RowId)> items) in itemsByPlaylistId)
             {
                 items.Sort(static (a, b) =>
                 {
@@ -309,9 +327,9 @@ public sealed partial class DatabaseService
                 });
 
                 PlaylistRecordDto playlist = playlistsById[playlistId];
-                foreach ((string path, _, _) in items)
+                foreach ((string path, string? token, _, _) in items)
                 {
-                    playlist.Items.Add(new RawMediaRecordDto { Path = path });
+                    playlist.Items.Add(new RawMediaRecordDto { Path = path, Token = token });
                 }
             }
         }
@@ -393,12 +411,13 @@ public sealed partial class DatabaseService
 
         using var insertItemCommand = connection.CreateCommand();
         insertItemCommand.CommandText = """
-            INSERT INTO playlist_items (playlist_id, path, sort_order)
-            VALUES (@pid, @path, @order);
+            INSERT INTO playlist_items (playlist_id, path, sort_order, token)
+            VALUES (@pid, @path, @order, @token);
             """;
         var itemPlaylistIdParameter = insertItemCommand.Parameters.Add("@pid", SqliteType.Text);
         var itemPathParameter = insertItemCommand.Parameters.Add("@path", SqliteType.Text);
         var itemOrderParameter = insertItemCommand.Parameters.Add("@order", SqliteType.Integer);
+        var itemTokenParameter = insertItemCommand.Parameters.Add("@token", SqliteType.Text);
 
         foreach (PlaylistRecordDto playlist in playlists)
         {
@@ -412,6 +431,7 @@ public sealed partial class DatabaseService
                 itemPlaylistIdParameter.Value = playlist.Id;
                 itemPathParameter.Value = playlist.Items[i].Path;
                 itemOrderParameter.Value = i;
+                itemTokenParameter.Value = (object?)playlist.Items[i].Token ?? DBNull.Value;
                 insertItemCommand.ExecuteNonQuery();
             }
         }
@@ -462,12 +482,13 @@ public sealed partial class DatabaseService
 
         using var insertItemCommand = connection.CreateCommand();
         insertItemCommand.CommandText = """
-            INSERT INTO playlist_items (playlist_id, path, sort_order)
-            VALUES (@pid, @path, @order);
+            INSERT INTO playlist_items (playlist_id, path, sort_order, token)
+            VALUES (@pid, @path, @order, @token);
             """;
         var itemPlaylistIdParameter = insertItemCommand.Parameters.Add("@pid", SqliteType.Text);
         var itemPathParameter = insertItemCommand.Parameters.Add("@path", SqliteType.Text);
         var itemOrderParameter = insertItemCommand.Parameters.Add("@order", SqliteType.Integer);
+        var itemTokenParameter = insertItemCommand.Parameters.Add("@token", SqliteType.Text);
 
         bool hasImportFailure = false;
         foreach (string filePath in jsonPlaylistFiles)
@@ -512,6 +533,7 @@ public sealed partial class DatabaseService
                 itemPlaylistIdParameter.Value = playlist.Id;
                 itemPathParameter.Value = item.Path;
                 itemOrderParameter.Value = i;
+                itemTokenParameter.Value = (object?)item.Token ?? DBNull.Value;
                 insertItemCommand.ExecuteNonQuery();
             }
         }
@@ -691,7 +713,8 @@ public sealed partial class DatabaseService
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             playlist_id TEXT    NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
             path        TEXT    NOT NULL,
-            sort_order  INTEGER NOT NULL
+            sort_order  INTEGER NOT NULL,
+            token       TEXT
         );
         """;
 }

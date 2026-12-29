@@ -322,7 +322,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
                 var playlist = Ioc.Default.GetRequiredService<PlaylistViewModel>();
                 try
                 {
-                    playlist.Load(p);
+                    await playlist.LoadAsync(p);
                     _playlistsContext.Playlists.Add(playlist);
                 }
                 catch (Exception e)

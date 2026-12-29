@@ -25,7 +25,7 @@ public sealed class LegacyMigrationTests
             LastUpdated = DateTimeOffset.UtcNow.AddDays(-10),
             Items =
             [
-                new RawMediaRecordDto { Path = @"C:\Music\Rock\stairway.flac", Title = "Stairway to Heaven" },
+                new RawMediaRecordDto { Path = @"C:\Music\Rock\stairway.flac", Title = "Stairway to Heaven", Token = "legacy_token" },
                 new RawMediaRecordDto { Path = @"C:\Music\Rock\hotel_california.flac", Title = "Hotel California" }
             ]
         };
@@ -53,7 +53,9 @@ public sealed class LegacyMigrationTests
         await Assert.That(importedPlaylist.DisplayName).IsEqualTo("Classic Rock");
         await Assert.That(importedPlaylist.Items.Count).IsEqualTo(2);
         await Assert.That(importedPlaylist.Items[0].Path).IsEqualTo(@"C:\Music\Rock\stairway.flac");
+        await Assert.That(importedPlaylist.Items[0].Token).IsEqualTo("legacy_token");
         await Assert.That(importedPlaylist.Items[1].Path).IsEqualTo(@"C:\Music\Rock\hotel_california.flac");
+        await Assert.That(importedPlaylist.Items[1].Token).IsNull();
 
         // 4. Verify post-migration cleanup deleted the legacy Playlists directory and legacy files
         await Assert.That(Directory.Exists(playlistsDirPath)).IsFalse().Because("Legacy Playlists directory should be deleted after successful migration.");
