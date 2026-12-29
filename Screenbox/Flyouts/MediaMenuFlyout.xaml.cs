@@ -51,18 +51,11 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
     public ICommand? AddToQueueCommand { get; set; }
 
     /// <summary>
-    /// Gets or sets a value that indicates whether the add to queue item is shown.
-    /// </summary>
-    /// <value><see cref="Visibility.Visible"/> to show the add to queue item; <see cref="Visibility.Collapsed"/>
-    /// to hide it. The default is <see cref="Visibility.Visible"/>.</value>
-    public Visibility AddToQueueButtonVisibility { get; set; } = Visibility.Visible;
-
-    /// <summary>
     /// Gets or sets a value that indicates whether the add to playlist item is shown.
     /// </summary>
-    /// <value><see cref="Visibility.Visible"/> to show the add to playlist item; <see cref="Visibility.Collapsed"/>
-    /// to hide it. The default is <see cref="Visibility.Visible"/>.</value>
-    public Visibility AddToPlaylistButtonVisibility { get; set; } = Visibility.Visible;
+    /// <value><see langword="true"/> to show the add to playlist item. <see langword="false"/>
+    /// to hide the add to playlist item. The default is <b>true</b>.</value>
+    public bool IsAddToPlaylistButtonVisible { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the command to invoke when the remove item is tapped.
@@ -135,31 +128,27 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
 
         // Play MenuFlyoutItem
         PlayItem.Text = ItemLabelHelper.GetPlayPauseLabel(isPlaying);
-        PlayItem.Command = PlayCommand ?? PlayItem.Command;
+        PlayItem.Command = PlayCommand;
         PlayItem.CommandParameter = ContextItem;
         PlayItemIcon.Glyph = GlyphConverter.ToPlayPauseGlyph(isPlaying);
 
         // PlayNext MenuFlyoutItem
         PlayNextItem.Text = Strings.Resources.PlayNext;
-        PlayNextItem.Command = PlayNextCommand ?? PlayNextItem.Command;
+        PlayNextItem.Command = PlayNextCommand;
         PlayNextItem.CommandParameter = ContextItem;
 
         // AddToQueue MenuFlyoutItem
-        if (AddToQueueButtonVisibility == Visibility.Visible)
+        if (AddToQueueCommand is not null)
         {
             AddToQueueItem.Text = Strings.Resources.AddToQueue;
-            AddToQueueItem.Command = AddToQueueCommand ?? AddToQueueItem.Command;
+            AddToQueueItem.Command = AddToQueueCommand;
             AddToQueueItem.CommandParameter = ContextItem;
             AddToQueueItem.Visibility = Visibility.Visible;
             AddToQueueItemIcon.Glyph = GetGlyphForTextDirection("\U000F00C2", "\U000F00C3");
         }
-        else
-        {
-            AddToQueueItem.Visibility = Visibility.Collapsed;
-        }
 
         // AddToPlaylist MenuFlyoutSubItem
-        bool canAddToPlaylist = AddToPlaylistButtonVisibility == Visibility.Visible && ContextItem switch
+        bool canAddToPlaylist = IsAddToPlaylistButtonVisible && ContextItem switch
         {
             AlbumViewModel { HasSongs: false } => false,
             ArtistViewModel { HasSongs: false } => false,
@@ -236,7 +225,7 @@ public sealed partial class MediaMenuFlyout : MenuFlyout
         {
             AdvancedModeSeparator.Visibility = Visibility.Visible;
 
-            _setPlaybackOptionsCommand.PlayCommand = PlayCommand ?? PlayItem.Command;
+            _setPlaybackOptionsCommand.PlayCommand = PlayCommand;
             SetPlaybackOptionsItem.Text = Strings.Resources.SetPlaybackOptions;
             SetPlaybackOptionsItem.Command = _setPlaybackOptionsCommand;
             SetPlaybackOptionsItem.CommandParameter = ContextItem;

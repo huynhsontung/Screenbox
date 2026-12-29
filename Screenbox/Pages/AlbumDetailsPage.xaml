@@ -30,9 +30,11 @@
 
             <flyouts:MediaMenuFlyout
                 x:Key="ItemFlyout"
+                AddToQueueCommand="{StaticResource AddToQueueCommand}"
                 ContextItem="{x:Bind ViewModel.ContextMedia, Mode=OneWay}"
                 IsAdvancedModeEnabled="{x:Bind Common.IsAdvancedModeEnabled}"
-                PlayCommand="{x:Bind ViewModel.PlayCommand}">
+                PlayCommand="{x:Bind ViewModel.PlayCommand}"
+                PlayNextCommand="{StaticResource PlayNextCommand}">
                 <flyouts:MediaMenuFlyout.AdditionalItems>
                     <MenuFlyoutItem
                         Command="{x:Bind Common.OpenArtistCommand}"
