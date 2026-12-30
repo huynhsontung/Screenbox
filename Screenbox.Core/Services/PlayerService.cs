@@ -20,6 +20,7 @@ public sealed partial class PlayerService : IPlayerService
     private readonly ILogger _vlcLogger;
     private readonly bool _useFal;
     private readonly Dictionary<string, int> _tokenReferences = new();
+    private readonly HashSet<string> _futureAccessTokens = new();
 
     public PlayerService(
         IMediaSourceFactory mediaSourceFactory,
@@ -148,16 +149,38 @@ public sealed partial class PlayerService : IPlayerService
 
     private string IncrementRefCount(IStorageFile file)
     {
-        string token = _useFal
-            ? StorageApplicationPermissions.FutureAccessList.Add(file, "media")
-            : SharedStorageAccessManager.AddFile(file);
+        bool useFutureAccessList = _useFal;
+        string token;
+        if (useFutureAccessList)
+        {
+            try
+            {
+                token = StorageApplicationPermissions.FutureAccessList.Add(file, "media");
+            }
+            catch (Exception e)
+            {
+                // FutureAccessList is capped at 1,000 entries and never evicts entries on its own.
+                // Fall back to SharedStorageAccessManager so local playback keeps working when it is full.
+                _logger.LogWarning(e, "Failed to add a playback token to FutureAccessList; falling back to SharedStorageAccessManager.");
+                useFutureAccessList = false;
+                token = SharedStorageAccessManager.AddFile(file);
+            }
+        }
+        else
+        {
+            token = SharedStorageAccessManager.AddFile(file);
+        }
 
         lock (_tokenReferences)
         {
             if (_tokenReferences.TryGetValue(token, out int refCount))
                 _tokenReferences[token] = refCount + 1;
             else
+            {
                 _tokenReferences[token] = 1;
+                if (useFutureAccessList)
+                    _futureAccessTokens.Add(token);
+            }
         }
 
         return token;
@@ -173,7 +196,7 @@ public sealed partial class PlayerService : IPlayerService
             {
                 _tokenReferences.Remove(token);
 
-                if (_useFal)
+                if (_futureAccessTokens.Remove(token))
                 {
                     StorageApplicationPermissions.FutureAccessList.Remove(token);
                 }
