@@ -46,6 +46,35 @@ public class SubtitleServiceTests
     }
 
     [Test]
+    [Arguments("My.Hero.Academia.S01E05.mkv", "My.Hero.Academia.S01E01.srt")]
+    [Arguments("My.Hero.Academia.S01E05.mkv", "My.Hero.Academia.S02E05.srt")]
+    [Arguments("Show 2.mkv", "Show 12.srt")]
+    [Arguments("Show 2.mkv", "Show 20.srt")]
+    [Arguments("Show 2.mkv", "Show 1.srt")]
+    [Arguments("Show 5話.mkv", "Show 1話.srt")]
+    [Arguments("Iron.Man.2008.mkv", "Iron.Man.2.srt")]
+    public async Task MatchSubtitleFileNames_SubtitleOfAnotherEpisode_IsNotMatched(string source, string candidate)
+    {
+        IReadOnlyList<string> matches = SubtitleService.MatchSubtitleFileNames(source, [candidate]);
+
+        await Assert.That(matches.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("My.Hero.Academia.S01E05.1080p.mkv", "My.Hero.Academia.S01E05.srt")]
+    [Arguments("My.Hero.Academia.S01E05.mkv", "My Hero Academia - 05.srt")]
+    [Arguments("My.Hero.Academia.S01E05.mkv", "My Hero Academia 1x05.srt")]
+    [Arguments("Show 5.mkv", "Show 05.srt")]
+    [Arguments("Iron.Man.1080p.mkv", "Iron.Man.2008.srt")]
+    [Arguments("Iron.Man.2008.1080p.BluRay.mkv", "Iron.Man.2008.720p.DD5.1.x264.srt")]
+    public async Task MatchSubtitleFileNames_SameVideoNamedDifferently_IsMatched(string source, string candidate)
+    {
+        IReadOnlyList<string> matches = SubtitleService.MatchSubtitleFileNames(source, [candidate]);
+
+        await Assert.That(matches.Count).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task FindPreferredSubtitleIndex_EmptyPreferencesOrEmptyTracks_ReturnsNegativeOne()
     {
         SubtitleService service = CreateService();

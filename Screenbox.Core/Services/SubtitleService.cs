@@ -21,6 +21,11 @@ public sealed class SubtitleService : ISubtitleService
     private static readonly char[] TokenSeparators =
         [' ', '.', '_', '-', '[', ']', '(', ')', '{', '}', ',', ';', '"', '\''];
 
+    // "S01E05", "1x05", "E05", "05", "2008" or "5話", but not "1080p", "x264" or "10bit".
+    private static readonly Regex NumberTokenRegex = new(
+        @"^(?:s?(?<season>[0-9]{1,2})(?:ep?|x)|ep?)?(?<number>[0-9]{1,4})\p{Lo}?$",
+        RegexOptions.IgnoreCase);
+
     private readonly IFilesService _filesService;
     private readonly ILogger<SubtitleService> _logger;
 
@@ -93,7 +98,8 @@ public sealed class SubtitleService : ISubtitleService
             subtitles = await query.GetFilesAsync(0, 50);
         }
 
-        return subtitles;
+        // The search filter only knows wildcards, so leave out the subtitles of other episodes here.
+        return MatchSubtitleCandidates(sourceFile.Name, subtitles, f => f.Name, f => f.IsSupportedSubtitle());
     }
 
     /// <inheritdoc/>
@@ -158,7 +164,11 @@ public sealed class SubtitleService : ISubtitleService
             return Array.Empty<T>();
         }
 
-        List<string> escapedTokens = tokens.Select(Regex.Escape).ToList();
+        // A number has to match as a whole: "2" is not part of "12" or "20".
+        List<string> escapedTokens = tokens
+            .Select(t => (char.IsAsciiDigit(t[0]) ? "(?<![0-9])" : string.Empty) + Regex.Escape(t) +
+                         (char.IsAsciiDigit(t[^1]) ? "(?![0-9])" : string.Empty))
+            .ToList();
 
         // STRATEGY A: Strict "Skeleton" Match
         string strictRegexPattern = "^" + string.Join(".*", escapedTokens) + ".*$";
@@ -172,10 +182,37 @@ public sealed class SubtitleService : ISubtitleService
             string fallbackPattern = "^" + string.Join(".*", escapedTokens.Take(Math.Min(escapedTokens.Count - 1, 3))) + ".*$";
             matches = candidates
                 .Where(c => isSubtitlePredicate(c) && Regex.IsMatch(nameSelector(c), fallbackPattern, RegexOptions.IgnoreCase))
+                .Where(c => !HaveDifferentNumbers(tokens, TokenizeFileName(nameSelector(c))))
                 .ToArray();
         }
 
         return matches;
+    }
+
+    /// <summary>
+    /// Whether two names belong to different episodes, parts or years: each of them has a number that
+    /// the other one does not have. "S01E05", "1x05", "E05" and "05" are the same number.
+    /// </summary>
+    private static bool HaveDifferentNumbers(string[] tokens, string[] otherTokens)
+    {
+        List<(int? Season, int Number)> numbers = GetNumbers(tokens);
+        List<(int? Season, int Number)> otherNumbers = GetNumbers(otherTokens);
+        return numbers.Any(a => !otherNumbers.Any(b => IsSame(a, b))) &&
+               otherNumbers.Any(a => !numbers.Any(b => IsSame(a, b)));
+
+        static bool IsSame((int? Season, int Number) a, (int? Season, int Number) b) =>
+            a.Number == b.Number && (a.Season is null || b.Season is null || a.Season == b.Season);
+    }
+
+    private static List<(int? Season, int Number)> GetNumbers(string[] tokens)
+    {
+        return tokens
+            .Select(t => NumberTokenRegex.Match(t))
+            .Where(m => m.Success)
+            .Select(m => (
+                m.Groups["season"].Success ? int.Parse(m.Groups["season"].Value) : (int?)null,
+                int.Parse(m.Groups["number"].Value)))
+            .ToList();
     }
 
     private static string[] TokenizeFileName(string fileName)
