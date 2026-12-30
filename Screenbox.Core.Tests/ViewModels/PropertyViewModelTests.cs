@@ -107,7 +107,10 @@ public partial class PropertyViewModelTests
             TrackNumber = 7,
             Year = 2024,
             Duration = TimeSpan.FromSeconds(195),
-            Bitrate = 256000
+            Bitrate = 256000,
+            Codec = "Vorbis Audio",
+            SampleRate = 48000,
+            Channels = 2
         };
         var playbackMetadataService = new TestMetadataService(new MediaInfo(MediaPlaybackType.Music, probedMusic, new VideoInfo()));
         var playerService = new FakePlayerService();
@@ -143,7 +146,10 @@ public partial class PropertyViewModelTests
         await Assert.That(vm.MediaProperties.First(p => p.Key == MediaProperty.Genre).Value).IsEqualTo("Electronic");
         await Assert.That(vm.MediaProperties.First(p => p.Key == MediaProperty.Track).Value).IsEqualTo("7");
         await Assert.That(vm.MediaProperties.First(p => p.Key == MediaProperty.Year).Value).IsEqualTo("2024");
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.Codec).Value).IsEqualTo("Vorbis Audio");
         await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.BitRate).Value).IsEqualTo("256 kbps");
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.SampleRate).Value).IsEqualTo("48 kHz");
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.Channels).Value).IsEqualTo("2");
     }
 
     [Test]
@@ -199,8 +205,8 @@ public partial class PropertyViewModelTests
 
         vm.UpdateProperties(media);
         int initialMediaCount = vm.MediaProperties.Count;
-        int initialVideoCount = vm.VideoProperties.Count;
-        int initialAudioCount = vm.AudioProperties.Count;
+        await Assert.That(vm.VideoProperties.Count).IsEqualTo(0);
+        await Assert.That(vm.AudioProperties.Count).IsEqualTo(0);
 
         var updatedVideo = new VideoInfo
         {
@@ -211,14 +217,124 @@ public partial class PropertyViewModelTests
         };
         await media.LoadDetailsAsync((ISourceMetadataService)new TestMetadataService(new MediaInfo(MediaPlaybackType.Video, new MusicInfo { Bitrate = 192000 }, updatedVideo)));
         vm.UpdateProperties(media);
+        int populatedVideoCount = vm.VideoProperties.Count;
+        int populatedAudioCount = vm.AudioProperties.Count;
+        vm.UpdateProperties(media);
 
         await Assert.That(vm.MediaProperties.Count).IsEqualTo(initialMediaCount);
-        await Assert.That(vm.VideoProperties.Count).IsEqualTo(initialVideoCount);
-        await Assert.That(vm.AudioProperties.Count).IsEqualTo(initialAudioCount);
+        await Assert.That(vm.VideoProperties.Count).IsEqualTo(populatedVideoCount);
+        await Assert.That(vm.AudioProperties.Count).IsEqualTo(populatedAudioCount);
         await Assert.That(vm.MediaProperties.First(p => p.Key == MediaProperty.Title).Value).IsEqualTo("Updated Title");
         await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.Resolution).Value).IsEqualTo("1920×1080");
         await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.BitRate).Value).IsEqualTo("8000 kbps");
         await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.BitRate).Value).IsEqualTo("192 kbps");
+    }
+
+    [Test]
+    public async Task UpdateProperties_WhenVideoAndAudioCodecPropertiesPopulated_FormatsAllFields()
+    {
+        var source = new FileMediaSource(@"C:\videos\movie.mkv");
+        var videoInfo = new VideoInfo
+        {
+            Codec = "H.265 / HEVC",
+            Width = 3840,
+            Height = 2160,
+            FrameRate = 24000.0 / 1001.0,
+            Bitrate = 5_000_000
+        };
+        var musicInfo = new MusicInfo
+        {
+            Codec = "A/52 B (aka E-AC3)",
+            Bitrate = 800,
+            SampleRate = 44_100,
+            Channels = 6
+        };
+        var media = new MediaViewModel(source)
+        {
+            MediaInfo = new MediaInfo(MediaPlaybackType.Video, musicInfo, videoInfo)
+        };
+
+        var vm = new PropertyViewModel(
+            new DummyFilesService(),
+            CreateStorageMetadataService(),
+            new TestMetadataService(),
+            CreatePlayerContextWithPlayer(),
+            new FakePlayerService(),
+            new FakeBufferManager());
+
+        vm.UpdateProperties(media);
+
+        await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.Codec).Value).IsEqualTo("H.265 / HEVC");
+        await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.Resolution).Value).IsEqualTo("3840×2160");
+        await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.FrameRate).Value).IsEqualTo($"{23.98:0.##} fps");
+        await Assert.That(vm.VideoProperties.First(p => p.Key == MediaProperty.BitRate).Value).IsEqualTo("5000 kbps");
+
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.Codec).Value).IsEqualTo("A/52 B (aka E-AC3)");
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.BitRate).Value).IsEqualTo("800 bps");
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.SampleRate).Value).IsEqualTo($"{44.1:0.###} kHz");
+        await Assert.That(vm.AudioProperties.First(p => p.Key == MediaProperty.Channels).Value).IsEqualTo("6");
+
+        media.MediaInfo = new MediaInfo(
+            MediaPlaybackType.Video,
+            new MusicInfo { SampleRate = 800 },
+            new VideoInfo { FrameRate = 60 });
+        vm.UpdateProperties(media);
+
+        await Assert.That(vm.VideoProperties.Single(p => p.Key == MediaProperty.FrameRate).Value).IsEqualTo("60 fps");
+        await Assert.That(vm.AudioProperties.Single(p => p.Key == MediaProperty.SampleRate).Value).IsEqualTo("800 Hz");
+    }
+
+    [Test]
+    public async Task UpdateProperties_WhenVideoAndAudioPropertiesAreEmptyOrZero_OmitsEmptyEntries()
+    {
+        var source = new FileMediaSource(@"C:\videos\silent.mp4");
+        var vm = new PropertyViewModel(
+            new DummyFilesService(),
+            CreateStorageMetadataService(),
+            new TestMetadataService(),
+            CreatePlayerContextWithPlayer(),
+            new FakePlayerService(),
+            new FakeBufferManager());
+
+        var emptyMedia = new MediaViewModel(source)
+        {
+            MediaInfo = new MediaInfo(MediaPlaybackType.Video)
+        };
+        vm.UpdateProperties(emptyMedia);
+
+        await Assert.That(vm.VideoProperties.Count).IsEqualTo(0);
+        await Assert.That(vm.AudioProperties.Count).IsEqualTo(0);
+
+        var silentVideo = new MediaViewModel(source)
+        {
+            MediaInfo = new MediaInfo(
+                MediaPlaybackType.Video,
+                new MusicInfo(),
+                new VideoInfo { Codec = "AV1", Width = 1920, Height = 1080, FrameRate = 0.001 })
+        };
+        vm.UpdateProperties(silentVideo);
+
+        await Assert.That(vm.VideoProperties.Count).IsEqualTo(2);
+        await Assert.That(vm.VideoProperties.Any(p => p.Key == MediaProperty.FrameRate)).IsFalse();
+        await Assert.That(vm.VideoProperties.Any(p => p.Key == MediaProperty.BitRate)).IsFalse();
+        await Assert.That(vm.AudioProperties.Count).IsEqualTo(0);
+
+        var nonFiniteFpsVideo = new MediaViewModel(source)
+        {
+            MediaInfo = new MediaInfo(
+                MediaPlaybackType.Video,
+                new MusicInfo(),
+                new VideoInfo { FrameRate = double.NaN })
+        };
+        vm.UpdateProperties(nonFiniteFpsVideo);
+        await Assert.That(vm.VideoProperties.Count).IsEqualTo(0);
+
+        nonFiniteFpsVideo.MediaInfo = new MediaInfo(
+            MediaPlaybackType.Video,
+            new MusicInfo(),
+            new VideoInfo { FrameRate = double.PositiveInfinity });
+        vm.UpdateProperties(nonFiniteFpsVideo);
+        await Assert.That(vm.VideoProperties.Count).IsEqualTo(0);
     }
 
     [Test]

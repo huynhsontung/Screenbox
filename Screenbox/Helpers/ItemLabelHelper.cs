@@ -152,6 +152,10 @@ public static class ItemLabelHelper
             MediaProperty.ContentType => Strings.Resources.PropertyContentType,
             MediaProperty.Size => Strings.Resources.PropertySize,
             MediaProperty.LastModified => Strings.Resources.PropertyLastModified,
+            MediaProperty.Codec => Strings.Resources.PropertyCodec,
+            MediaProperty.FrameRate => Strings.Resources.PropertyFrameRate,
+            MediaProperty.SampleRate => Strings.Resources.PropertySampleRate,
+            MediaProperty.Channels => Strings.Resources.PropertyChannels,
             _ => property.ToString()
         };
     }

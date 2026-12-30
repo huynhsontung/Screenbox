@@ -126,10 +126,8 @@ public sealed partial class PropertyViewModel : ObservableObject
                 mediaEntries.Add(new MediaMetadata(MediaProperty.Writers, string.Join("; ", media.MediaInfo.VideoProperties.Writers)));
                 mediaEntries.Add(new MediaMetadata(MediaProperty.Length, Humanizer.ToDuration(media.MediaInfo.VideoProperties.Duration)));
 
-                videoEntries.Add(new MediaMetadata(MediaProperty.Resolution, $"{media.MediaInfo.VideoProperties.Width}×{media.MediaInfo.VideoProperties.Height}"));
-                videoEntries.Add(new MediaMetadata(MediaProperty.BitRate, $"{media.MediaInfo.VideoProperties.Bitrate / 1000} kbps"));
-
-                audioEntries.Add(new MediaMetadata(MediaProperty.BitRate, $"{media.MediaInfo.MusicProperties.Bitrate / 1000} kbps"));
+                AddVideoProperties(videoEntries, media.MediaInfo.VideoProperties);
+                AddAudioProperties(audioEntries, media.MediaInfo.MusicProperties);
                 break;
 
             case MediaPlaybackType.Music:
@@ -145,7 +143,7 @@ public sealed partial class PropertyViewModel : ObservableObject
                     : string.Empty));
                 mediaEntries.Add(new MediaMetadata(MediaProperty.Length, Humanizer.ToDuration(media.MediaInfo.MusicProperties.Duration)));
 
-                audioEntries.Add(new MediaMetadata(MediaProperty.BitRate, $"{media.MediaInfo.MusicProperties.Bitrate / 1000} kbps"));
+                AddAudioProperties(audioEntries, media.MediaInfo.MusicProperties);
                 break;
         }
 
@@ -176,6 +174,62 @@ public sealed partial class PropertyViewModel : ObservableObject
         VideoProperties = videoEntries;
         AudioProperties = audioEntries;
         FileProperties = fileEntries;
+    }
+
+    private static void AddVideoProperties(List<MediaMetadata> videoEntries, VideoInfo video)
+    {
+        if (!string.IsNullOrWhiteSpace(video.Codec))
+        {
+            videoEntries.Add(new MediaMetadata(MediaProperty.Codec, video.Codec));
+        }
+
+        if (video.Width > 0 && video.Height > 0)
+        {
+            videoEntries.Add(new MediaMetadata(MediaProperty.Resolution, $"{video.Width}×{video.Height}"));
+        }
+
+        if (double.IsFinite(video.FrameRate) && Math.Round(video.FrameRate, 2) > 0)
+        {
+            videoEntries.Add(new MediaMetadata(MediaProperty.FrameRate, $"{video.FrameRate:0.##} fps"));
+        }
+
+        if (video.Bitrate > 0)
+        {
+            videoEntries.Add(new MediaMetadata(MediaProperty.BitRate, FormatBitrate(video.Bitrate)));
+        }
+    }
+
+    private static void AddAudioProperties(List<MediaMetadata> audioEntries, MusicInfo music)
+    {
+        if (!string.IsNullOrWhiteSpace(music.Codec))
+        {
+            audioEntries.Add(new MediaMetadata(MediaProperty.Codec, music.Codec));
+        }
+
+        if (music.Bitrate > 0)
+        {
+            audioEntries.Add(new MediaMetadata(MediaProperty.BitRate, FormatBitrate(music.Bitrate)));
+        }
+
+        if (music.SampleRate > 0)
+        {
+            audioEntries.Add(new MediaMetadata(MediaProperty.SampleRate, FormatSampleRate(music.SampleRate)));
+        }
+
+        if (music.Channels > 0)
+        {
+            audioEntries.Add(new MediaMetadata(MediaProperty.Channels, music.Channels.ToString()));
+        }
+    }
+
+    private static string FormatBitrate(uint bitrate)
+    {
+        return bitrate >= 1000 ? $"{bitrate / 1000} kbps" : $"{bitrate} bps";
+    }
+
+    private static string FormatSampleRate(uint sampleRate)
+    {
+        return sampleRate >= 1000 ? $"{sampleRate / 1000.0:0.###} kHz" : $"{sampleRate} Hz";
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFile))]

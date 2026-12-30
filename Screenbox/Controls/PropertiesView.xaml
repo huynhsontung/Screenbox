@@ -103,7 +103,7 @@
             <muxc:Expander
                 Margin="{StaticResource BottomLargeMargin}"
                 HorizontalAlignment="Stretch"
-                Header="{x:Bind strings:Resources.Music}"
+                Header="{x:Bind strings:Resources.Audio}"
                 IsExpanded="True"
                 Visibility="{x:Bind ViewModel.AudioProperties, Converter={StaticResource CollectionVisibilityConverter}}">
                 <muxc:ItemsRepeater

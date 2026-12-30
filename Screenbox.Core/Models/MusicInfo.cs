@@ -16,6 +16,11 @@ public sealed class MusicInfo : IMediaProperties
     public TimeSpan Duration { get; set; }
     public uint Bitrate { get; set; }
 
+    /** VLC metadata **/
+    public string Codec { get; set; } = string.Empty;
+    public uint SampleRate { get; set; }
+    public uint Channels { get; set; }
+
     public MusicInfo() { }
 
     public MusicInfo(MusicProperties musicProperties)

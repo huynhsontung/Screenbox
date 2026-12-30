@@ -87,10 +87,15 @@ internal static class VlcMediaExtensions
     public static MediaInfo GetMediaInfo(this Media media)
     {
         MediaPlaybackType mediaType = MediaPlaybackType.Unknown;
+        string videoCodec = string.Empty;
         uint videoWidth = 0;
         uint videoHeight = 0;
+        double videoFrameRate = 0;
         uint videoBitrate = 0;
+        string audioCodec = string.Empty;
         uint audioBitrate = 0;
+        uint audioSampleRate = 0;
+        uint audioChannels = 0;
         bool hasVideoTrack = false;
 
         foreach (var track in media.Tracks)
@@ -99,10 +104,26 @@ internal static class VlcMediaExtensions
             {
                 case TrackType.Video:
                     hasVideoTrack = true;
+                    if (string.IsNullOrEmpty(videoCodec))
+                    {
+                        videoCodec = GetCodecName(media, track);
+                    }
+
                     if (videoWidth == 0 && track.Data.Video.Width > 0)
                     {
                         videoWidth = track.Data.Video.Width;
                         videoHeight = track.Data.Video.Height;
+                    }
+
+                    if (videoFrameRate == 0 &&
+                        track.Data.Video.FrameRateNum > 0 &&
+                        track.Data.Video.FrameRateDen > 0)
+                    {
+                        double fps = (double)track.Data.Video.FrameRateNum / track.Data.Video.FrameRateDen;
+                        if (double.IsFinite(fps) && fps > 0)
+                        {
+                            videoFrameRate = fps;
+                        }
                     }
 
                     if (videoBitrate == 0 && track.Bitrate > 0)
@@ -113,9 +134,24 @@ internal static class VlcMediaExtensions
                     break;
 
                 case TrackType.Audio:
+                    if (string.IsNullOrEmpty(audioCodec))
+                    {
+                        audioCodec = GetCodecName(media, track);
+                    }
+
                     if (audioBitrate == 0 && track.Bitrate > 0)
                     {
                         audioBitrate = track.Bitrate;
+                    }
+
+                    if (audioSampleRate == 0 && track.Data.Audio.Rate > 0)
+                    {
+                        audioSampleRate = track.Data.Audio.Rate;
+                    }
+
+                    if (audioChannels == 0 && track.Data.Audio.Channels > 0)
+                    {
+                        audioChannels = track.Data.Audio.Channels;
                     }
 
                     break;
@@ -164,7 +200,10 @@ internal static class VlcMediaExtensions
             TrackNumber = trackNumber,
             Year = year,
             Duration = duration,
-            Bitrate = audioBitrate
+            Bitrate = audioBitrate,
+            Codec = audioCodec,
+            SampleRate = audioSampleRate,
+            Channels = audioChannels
         };
 
         VideoInfo videoInfo = new()
@@ -176,6 +215,8 @@ internal static class VlcMediaExtensions
             Width = videoWidth,
             Height = videoHeight,
             Bitrate = videoBitrate,
+            Codec = videoCodec,
+            FrameRate = videoFrameRate,
             ShowName = showName,
             Season = season,
             Episode = episode
@@ -185,6 +226,53 @@ internal static class VlcMediaExtensions
         {
             ArtworkUri = artworkUri
         };
+    }
+
+    private static string GetCodecName(Media media, MediaTrack track)
+    {
+        if (track.Codec != 0)
+        {
+            string? description = media.CodecDescription(track.TrackType, track.Codec);
+            if (!string.IsNullOrWhiteSpace(description))
+            {
+                return description.Trim();
+            }
+        }
+
+        if (track.OriginalFourcc != 0 && track.OriginalFourcc != track.Codec)
+        {
+            string? originalDescription = media.CodecDescription(track.TrackType, track.OriginalFourcc);
+            if (!string.IsNullOrWhiteSpace(originalDescription))
+            {
+                return originalDescription.Trim();
+            }
+        }
+
+        uint fourcc = track.OriginalFourcc != 0 ? track.OriginalFourcc : track.Codec;
+        return FormatFourcc(fourcc);
+    }
+
+    private static string FormatFourcc(uint fourcc)
+    {
+        if (fourcc == 0)
+        {
+            return string.Empty;
+        }
+
+        Span<char> chars = stackalloc char[4];
+        for (int i = 0; i < 4; i++)
+        {
+            byte value = (byte)((fourcc >> (i * 8)) & 0xFF);
+            if (value is < 0x20 or > 0x7E)
+            {
+                return string.Empty;
+            }
+
+            chars[i] = (char)value;
+        }
+
+        ReadOnlySpan<char> trimmed = chars.Trim();
+        return trimmed.IsEmpty ? string.Empty : trimmed.ToString();
     }
 
     private static string NormalizeTitle(string? rawTitle, string? mrl)
