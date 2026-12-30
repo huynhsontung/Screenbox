@@ -163,7 +163,35 @@ public class PlaylistViewModelTests
     }
 
     [Test]
-    public async Task LoadAsync_FileBackedItems_RestoresPersistedAccessTokenBeforePlayback()
+    public async Task SaveAsync_DuplicateFileBackedItems_EnsuresEachFileOnce()
+    {
+        var filesService = new FakeFilesService();
+        var playlistService = new FakePlaylistService();
+        var playlist = new PlaylistViewModel(
+            playlistService,
+            new FakePlaylistThumbnailService(),
+            null!,
+            filesService,
+            NullLogger<PlaylistViewModel>.Instance,
+            new WeakReferenceMessenger())
+        {
+            Name = "Videos"
+        };
+        var source = new FileMediaSource(@"D:\Videos\clip.mp4");
+        var media = new MediaViewModel(source) { Name = "clip" };
+
+        await playlist.AddItemsAsync(new[] { media, media });
+        await playlist.SaveAsync();
+
+        PlaylistRecordDto saved = playlistService.SavedPlaylists[^1];
+        await Assert.That(saved.Items.Count).IsEqualTo(2);
+        await Assert.That(saved.Items[0].Token).IsEqualTo(@"token:D:\Videos\clip.mp4");
+        await Assert.That(saved.Items[1].Token).IsEqualTo(@"token:D:\Videos\clip.mp4");
+        await Assert.That(filesService.EnsuredSources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task Load_FileBackedItems_AttachesPersistedAccessTokenWithoutEnsuringTokens()
     {
         var filesService = new FakeFilesService();
         var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
@@ -185,14 +213,14 @@ public class PlaylistViewModelTests
             ]
         };
 
-        await playlist.LoadAsync(dto);
+        playlist.Load(dto);
 
         await Assert.That(playlist.Items).HasSingleItem();
         var source = playlist.Items[0].Media.Source as FileMediaSource;
         await Assert.That(source).IsNotNull();
         await Assert.That(source!.Token).IsEqualTo("saved_token");
-        await Assert.That(filesService.EnsuredSources).HasSingleItem();
-        await Assert.That(filesService.EnsuredSources[0]).IsSameReferenceAs(source);
+        // Loading must only attach the persisted token; access is resolved lazily on playback.
+        await Assert.That(filesService.EnsuredSources).IsEmpty();
     }
 
     [Test]
