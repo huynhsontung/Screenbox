@@ -112,6 +112,17 @@ public class PlaylistServiceTests
             return Task.FromResult(Playlists.Values.Select(Clone).ToList());
         }
 
+        public Task<HashSet<string>> GetPlaylistTokensAsync()
+        {
+            HashSet<string> tokens = Playlists.Values
+                .SelectMany(playlist => playlist.Items)
+                .Select(item => item.Token)
+                .OfType<string>()
+                .Where(token => token.Length > 0)
+                .ToHashSet(StringComparer.Ordinal);
+            return Task.FromResult(tokens);
+        }
+
         private static PlaylistRecordDto Clone(PlaylistRecordDto playlist) => new()
         {
             Id = playlist.Id,

@@ -50,7 +50,7 @@ public class FilesServiceTests
     }
 
     [Test]
-    public async Task EnsureFileAccessTokenAsync_ExistingPath_ResolvesSourceAndPersistsTokenWhenAvailable()
+    public async Task EnsureFileAccessTokenAsync_ExistingPath_CachesSourceAndReusesTokenWhenAvailable()
     {
         string tempPath = Path.Combine(Path.GetTempPath(), $"screenbox_files_test_{Guid.NewGuid():N}.mp4");
         await File.WriteAllBytesAsync(tempPath, [0x01, 0x02]);
@@ -60,14 +60,21 @@ public class FilesServiceTests
 
         try
         {
+            bool pathResolvable = await service.TryGetFileFromPathAsync(tempPath) is not null;
             token = await service.EnsureFileAccessTokenAsync(source);
 
             await Assert.That(source.TryGetStorageFile(out StorageFile? cached)).IsTrue();
             await Assert.That(cached!.Path).IsEqualTo(tempPath);
 
-            // FutureAccessList requires package identity, which the unpackaged test host lacks.
-            if (token is not null)
+            if (pathResolvable)
             {
+                // Files Windows can already reopen by path must not consume a FutureAccessList slot.
+                await Assert.That(token).IsNull();
+                await Assert.That(source.Token).IsNull();
+            }
+            else if (token is not null)
+            {
+                // FutureAccessList requires package identity, which the unpackaged test host lacks.
                 await Assert.That(token).IsNotEmpty();
                 await Assert.That(source.Token).IsEqualTo(token);
                 await Assert.That(StorageApplicationPermissions.FutureAccessList.ContainsItem(token)).IsTrue();
