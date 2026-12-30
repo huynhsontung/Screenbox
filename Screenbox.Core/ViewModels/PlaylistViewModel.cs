@@ -197,48 +197,6 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     }
 
     /// <summary>
-    /// Loads the playlist and asynchronously restores access to its persisted files so that
-    /// playback works after the app restarts.
-    /// </summary>
-    public async Task LoadAsync(PlaylistRecordDto persistentPlaylist)
-    {
-        Load(persistentPlaylist);
-
-        if (_filesService is null)
-            return;
-
-        IFileMediaSource[] fileSources = Items
-            .Select(item => item.Media.Source)
-            .OfType<IFileMediaSource>()
-            .Distinct()
-            .ToArray();
-        if (fileSources.Length == 0)
-            return;
-
-        // Resolve in bounded batches so large playlists do not flood the access cache with concurrent requests.
-        const int batchSize = 16;
-        for (int i = 0; i < fileSources.Length; i += batchSize)
-        {
-            await Task.WhenAll(fileSources
-                .Skip(i)
-                .Take(batchSize)
-                .Select(EnsureFileAccessAsync));
-        }
-    }
-
-    private async Task EnsureFileAccessAsync(IFileMediaSource fileSource)
-    {
-        try
-        {
-            await _filesService.EnsureFileAccessTokenAsync(fileSource);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to restore file access for a playlist item in '{PlaylistId}'.", Id);
-        }
-    }
-
-    /// <summary>
     /// Loads the playlist thumbnail from cache, generating and caching a collage if no saved thumbnail exists.
     /// </summary>
     /// <returns>A task that represents the asynchronous load operation.</returns>
@@ -541,8 +499,23 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     private async Task<PlaylistRecordDto> ToPersistentPlaylistAsync()
     {
         PlaylistItemViewModel[] itemsSnapshot = Items.ToArray();
-        RawMediaRecordDto[] records = await Task.WhenAll(
-            itemsSnapshot.Select(item => CreatePersistentRecordAsync(item.Media)));
+
+        // Duplicate entries share one canonical MediaViewModel/FileMediaSource. Ensure each file
+        // once so a duplicate can never request a second future access token for the same file.
+        IFileMediaSource[] fileSources = itemsSnapshot
+            .Select(item => item.Media.Source)
+            .OfType<IFileMediaSource>()
+            .Distinct()
+            .ToArray();
+
+        if (fileSources.Length > 0)
+        {
+            await Task.WhenAll(fileSources.Select(EnsureFileAccessAsync));
+        }
+
+        RawMediaRecordDto[] records = itemsSnapshot
+            .Select(item => RawMediaRecordDto.FromMediaViewModel(item.Media))
+            .ToArray();
 
         return new PlaylistRecordDto
         {
@@ -553,21 +526,16 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         };
     }
 
-    private async Task<RawMediaRecordDto> CreatePersistentRecordAsync(MediaViewModel media)
+    private async Task EnsureFileAccessAsync(IFileMediaSource fileSource)
     {
-        if (media.Source is IFileMediaSource fileSource && _filesService is not null)
+        try
         {
-            try
-            {
-                await _filesService.EnsureFileAccessTokenAsync(fileSource);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to persist file access for a playlist item in '{PlaylistId}'.", Id);
-            }
+            await _filesService.EnsureFileAccessTokenAsync(fileSource);
         }
-
-        return RawMediaRecordDto.FromMediaViewModel(media);
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist file access for a playlist item in '{PlaylistId}'.", Id);
+        }
     }
 
     private MediaViewModel ToMediaViewModel(RawMediaRecordDto record, AlbumViewModelFactory albumFactory, ArtistViewModelFactory artistFactory)
