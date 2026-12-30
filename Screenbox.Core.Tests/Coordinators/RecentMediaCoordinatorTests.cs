@@ -48,6 +48,7 @@ public sealed class RecentMediaCoordinatorTests
         public Task SavePlaylistAsync(PlaylistRecordDto playlist) => Task.CompletedTask;
         public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id) => Task.FromResult<PlaylistRecordDto?>(null);
         public Task<List<PlaylistRecordDto>> ListPlaylistsAsync() => Task.FromResult(new List<PlaylistRecordDto>());
+        public Task<HashSet<string>> GetPlaylistTokensAsync() => Task.FromResult(new HashSet<string>());
         public Task DeletePlaylistAsync(string id) => Task.CompletedTask;
 
         public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100)
