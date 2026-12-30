@@ -527,6 +527,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     {
         try
         {
+            QueueItemViewModel? itemBeforeExpanding = _context.CurrentItem;
             var expandedItems = await expandable.ExpandAsync();
             if (expandedItems.Count == 0)
             {
@@ -542,8 +543,10 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                 .Select(item => new QueueItemViewModel(_mediaFactory.Create(item), expandedOrigin))
                 .ToList();
 
-            // Track whether the placeholder was the currently playing or targeted item before replacing.
-            bool shouldAutoPlay = _context.CurrentItem == placeholder || _context.CurrentItem is null;
+            // The placeholder is the item to play, unless the user picked another one while it was expanding.
+            // The current item is still the previous track when the queue advances to a playlist file.
+            bool shouldAutoPlay = _context.CurrentItem == placeholder || _context.CurrentItem is null ||
+                                  _context.CurrentItem == itemBeforeExpanding;
 
             if (ReplaceItemInQueue(placeholder, newItems))
             {

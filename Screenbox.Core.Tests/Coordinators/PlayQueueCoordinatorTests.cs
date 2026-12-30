@@ -331,6 +331,27 @@ public sealed partial class PlayQueueCoordinatorTests
     }
 
     [Test]
+    public async Task NextAsync_ToPlaylistFile_PlaysItsFirstItem()
+    {
+        var (coordinator, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
+        using var _ = smtc;
+
+        var children = new[]
+        {
+            new ExpandedMediaItem(new UriMediaSource(new Uri("https://example.com/ch1.mp3")), "Channel 1"),
+            new ExpandedMediaItem(new UriMediaSource(new Uri("https://example.com/ch2.mp3")), "Channel 2")
+        };
+        var playlistFile = new MediaViewModel(new StubExpandableMediaSource("list", "https://example.com/list.m3u8", children));
+        messenger.Send(new SetQueueMessage(new QueueSession(CreateDummyMedia("first")), shouldPlay: true));
+        messenger.SendAddToQueue(playlistFile);
+
+        await coordinator.NextAsync();
+
+        await Assert.That(context.Items.Count).IsEqualTo(3);
+        await Assert.That(context.CurrentItem?.Media.Name).IsEqualTo("Channel 1");
+    }
+
+    [Test]
     public async Task CanNavigateChanged_RaisedWhenAddingViaMessenger_AndRemovingToSingleItem()
     {
         var (coordinator, context, _, smtc, messenger) = CreatePlayQueueCoordinator();
