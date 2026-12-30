@@ -167,3 +167,56 @@ jobs:
           generate_release_notes: true
           files: |
             downloads/Screenbox-sideload.zip
+
+  store-listings:
+    needs:
+      - build
+      - release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Export Partner Center Store listings
+        id: export
+        shell: pwsh
+        run: |
+          ./scripts/Export-StoreListings.ps1 `
+            -OutputPath store-listings-out `
+            -ArchivePath store-listings-out/store-listings.zip
+
+      - name: Upload Store listings artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-listings
+          path: ${{ steps.export.outputs.artifact_path }}
+          retention-days: 5
+          archive: false
+
+      - name: Write Store submission summary
+        shell: bash
+        run: |
+          {
+            echo "### Microsoft Store Listings (v${{ needs.build.outputs.version }})"
+            echo ""
+            echo "- **Export mode:** \`${{ steps.export.outputs.mode }}\`"
+            echo "- **Included translated locales (${{ steps.export.outputs.locale_count }}):** ${{ steps.export.outputs.included_locales }}"
+            if [ "${{ steps.export.outputs.skipped_count }}" != "0" ]; then
+              echo "- **Skipped untranslated locales (${{ steps.export.outputs.skipped_count }}):** ${{ steps.export.outputs.skipped_locales }}"
+            fi
+            echo "- **Visual assets bundled:** ${{ steps.export.outputs.asset_count }}"
+            echo ""
+            echo "#### Partner Center Import Steps"
+            echo "1. Download the \`.msixupload\` and \`store-listings\` artifacts from this workflow run."
+            echo "2. In Partner Center, create a new submission and upload the \`.msixupload\`."
+            if [ "${{ steps.export.outputs.mode }}" = "folder" ]; then
+              echo "3. Extract \`store-listings.zip\`, open **Store listings → Import listings → Import folder**, and select the \`store-listings\` folder."
+            else
+              echo "3. Open **Store listings → Import listings → Import .csv** and select \`store-listings.csv\`."
+            fi
+            echo "4. Enter *What's new in this version* (ReleaseNotes), review, and submit."
+          } >> "$GITHUB_STEP_SUMMARY"
+
