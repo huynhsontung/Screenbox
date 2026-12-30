@@ -26,6 +26,11 @@ public sealed class SubtitleService : ISubtitleService
         @"^(?:s?(?<season>[0-9]{1,2})(?:ep?|x)|ep?)?(?<number>[0-9]{1,4})\p{Lo}?$",
         RegexOptions.IgnoreCase);
 
+    // Numbers that describe the release: "DDP5.1", "TrueHD.7.1.4", "AC-3", "H.264", "10-bit" or "23.976fps".
+    private static readonly Regex ReleaseNumberRegex = new(
+        @"(?<![0-9])(?:[125]\.0|[2567]\.1(?:\.[24])?)(?![0-9])|AC-?3|H\.?26[456]|MPEG-?[24]|[0-9]+-?bit|[0-9.]+fps",
+        RegexOptions.IgnoreCase);
+
     private readonly IFilesService _filesService;
     private readonly ILogger<SubtitleService> _logger;
 
@@ -86,7 +91,9 @@ public sealed class SubtitleService : ISubtitleService
             return Array.Empty<StorageFile>();
         }
 
-        IReadOnlyList<StorageFile> subtitles = await query.GetFilesAsync(0, 50);
+        // The search filter only knows wildcards, so leave out the subtitles of other episodes here.
+        IReadOnlyList<StorageFile> subtitles = MatchSubtitleCandidates(
+            sourceFile.Name, await query.GetFilesAsync(0, 50), f => f.Name, f => f.IsSupportedSubtitle());
 
         // STRATEGY B: Fallback (Partial Tokens Match)
         // If "Iron*Man*2008*" fails, try "Iron*Man*"
@@ -95,11 +102,11 @@ public sealed class SubtitleService : ISubtitleService
             string fallbackPattern = string.Join("*", tokens.Take(Math.Min(tokens.Length - 1, 3))) + "*";
             options.ApplicationSearchFilter = $"System.FileName:~\"{fallbackPattern}\"";
             query.ApplyNewQueryOptions(options);
-            subtitles = await query.GetFilesAsync(0, 50);
+            subtitles = MatchSubtitleCandidates(
+                sourceFile.Name, await query.GetFilesAsync(0, 50), f => f.Name, f => f.IsSupportedSubtitle());
         }
 
-        // The search filter only knows wildcards, so leave out the subtitles of other episodes here.
-        return MatchSubtitleCandidates(sourceFile.Name, subtitles, f => f.Name, f => f.IsSupportedSubtitle());
+        return subtitles;
     }
 
     /// <inheritdoc/>
@@ -164,25 +171,29 @@ public sealed class SubtitleService : ISubtitleService
             return Array.Empty<T>();
         }
 
-        // A number has to match as a whole: "2" is not part of "12" or "20".
+        T[] subtitles = candidates
+            .Where(c => isSubtitlePredicate(c) && !HaveDifferentNumbers(sourceFileName, nameSelector(c)))
+            .ToArray();
+
+        // A number has to match as a whole: "2" is not part of "12" or "20", but the same as "02".
         List<string> escapedTokens = tokens
-            .Select(t => (char.IsAsciiDigit(t[0]) ? "(?<![0-9])" : string.Empty) + Regex.Escape(t) +
+            .Select(t => (char.IsAsciiDigit(t[0]) ? "(?<![0-9])0*" : string.Empty) +
+                         Regex.Escape(Regex.Replace(t, "^0+(?=[0-9])", string.Empty)) +
                          (char.IsAsciiDigit(t[^1]) ? "(?![0-9])" : string.Empty))
             .ToList();
 
         // STRATEGY A: Strict "Skeleton" Match
         string strictRegexPattern = "^" + string.Join(".*", escapedTokens) + ".*$";
-        T[] matches = candidates
-            .Where(c => isSubtitlePredicate(c) && Regex.IsMatch(nameSelector(c), strictRegexPattern, RegexOptions.IgnoreCase))
+        T[] matches = subtitles
+            .Where(c => Regex.IsMatch(nameSelector(c), strictRegexPattern, RegexOptions.IgnoreCase))
             .ToArray();
 
         if (matches.Length == 0 && tokens.Length > 1)
         {
             // STRATEGY B: Fallback (Partial Tokens Match)
             string fallbackPattern = "^" + string.Join(".*", escapedTokens.Take(Math.Min(escapedTokens.Count - 1, 3))) + ".*$";
-            matches = candidates
-                .Where(c => isSubtitlePredicate(c) && Regex.IsMatch(nameSelector(c), fallbackPattern, RegexOptions.IgnoreCase))
-                .Where(c => !HaveDifferentNumbers(tokens, TokenizeFileName(nameSelector(c))))
+            matches = subtitles
+                .Where(c => Regex.IsMatch(nameSelector(c), fallbackPattern, RegexOptions.IgnoreCase))
                 .ToArray();
         }
 
@@ -193,10 +204,10 @@ public sealed class SubtitleService : ISubtitleService
     /// Whether two names belong to different episodes, parts or years: each of them has a number that
     /// the other one does not have. "S01E05", "1x05", "E05" and "05" are the same number.
     /// </summary>
-    private static bool HaveDifferentNumbers(string[] tokens, string[] otherTokens)
+    private static bool HaveDifferentNumbers(string fileName, string otherFileName)
     {
-        List<(int? Season, int Number)> numbers = GetNumbers(tokens);
-        List<(int? Season, int Number)> otherNumbers = GetNumbers(otherTokens);
+        List<(int? Season, int Number)> numbers = GetNumbers(fileName);
+        List<(int? Season, int Number)> otherNumbers = GetNumbers(otherFileName);
         return numbers.Any(a => !otherNumbers.Any(b => IsSame(a, b))) &&
                otherNumbers.Any(a => !numbers.Any(b => IsSame(a, b)));
 
@@ -204,9 +215,9 @@ public sealed class SubtitleService : ISubtitleService
             a.Number == b.Number && (a.Season is null || b.Season is null || a.Season == b.Season);
     }
 
-    private static List<(int? Season, int Number)> GetNumbers(string[] tokens)
+    private static List<(int? Season, int Number)> GetNumbers(string fileName)
     {
-        return tokens
+        return TokenizeFileName(ReleaseNumberRegex.Replace(fileName, string.Empty))
             .Select(t => NumberTokenRegex.Match(t))
             .Where(m => m.Success)
             .Select(m => (

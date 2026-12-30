@@ -53,6 +53,10 @@ public class SubtitleServiceTests
     [Arguments("Show 2.mkv", "Show 1.srt")]
     [Arguments("Show 5話.mkv", "Show 1話.srt")]
     [Arguments("Iron.Man.2008.mkv", "Iron.Man.2.srt")]
+    [Arguments("Show 00.mkv", "Show 1.srt")]
+    [Arguments("Show.5.1080p.mkv", "Show.15.srt")]
+    [Arguments("Show.S01E05.1080p.DDP5.1.mkv", "Show.S01E01.1080p.DDP5.1.srt")]
+    [Arguments("Show.5.mkv", "Show.6.1080p.DDP5.1.srt")]
     public async Task MatchSubtitleFileNames_SubtitleOfAnotherEpisode_IsNotMatched(string source, string candidate)
     {
         IReadOnlyList<string> matches = SubtitleService.MatchSubtitleFileNames(source, [candidate]);
@@ -67,11 +71,25 @@ public class SubtitleServiceTests
     [Arguments("Show 5.mkv", "Show 05.srt")]
     [Arguments("Iron.Man.1080p.mkv", "Iron.Man.2008.srt")]
     [Arguments("Iron.Man.2008.1080p.BluRay.mkv", "Iron.Man.2008.720p.DD5.1.x264.srt")]
+    [Arguments("Show.5.1080p.mkv", "Show.05.srt")]
+    [Arguments("Show 05.mkv", "Show 5.en.srt")]
+    [Arguments("Iron.Man.2008.1080p.DDP5.1.mkv", "Iron.Man.2008.720p.AAC2.0.srt")]
+    [Arguments("Iron.Man.2008.1080p.TrueHD.7.1.4.H.265.mkv", "Iron.Man.2008.720p.AC-3.5.1.H.264.srt")]
+    [Arguments("Iron.Man.2008.2160p.10-bit.mkv", "Iron.Man.2008.720p.8-bit.srt")]
     public async Task MatchSubtitleFileNames_SameVideoNamedDifferently_IsMatched(string source, string candidate)
     {
         IReadOnlyList<string> matches = SubtitleService.MatchSubtitleFileNames(source, [candidate]);
 
         await Assert.That(matches.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task MatchSubtitleFileNames_OnlyOtherEpisodesMatchStrictly_FallsBackToPartialTokens()
+    {
+        IReadOnlyList<string> matches = SubtitleService.MatchSubtitleFileNames("Show 2.mkv", ["Show 20.srt", "Show.en.srt"]);
+
+        await Assert.That(matches.Count).IsEqualTo(1);
+        await Assert.That(matches[0]).IsEqualTo("Show.en.srt");
     }
 
     [Test]
