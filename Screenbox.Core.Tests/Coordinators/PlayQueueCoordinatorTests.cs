@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
@@ -124,6 +124,7 @@ public sealed partial class PlayQueueCoordinatorTests
             mediaFactory,
             playerContext,
             bufferManager,
+            filesService,
             NullLogger<PlayQueueCoordinator>.Instance,
             messenger);
 
@@ -575,6 +576,7 @@ public sealed partial class PlayQueueCoordinatorTests
             mediaFactory,
             playerContext,
             bufferManager,
+            filesService,
             NullLogger<PlayQueueCoordinator>.Instance,
             messenger);
 
