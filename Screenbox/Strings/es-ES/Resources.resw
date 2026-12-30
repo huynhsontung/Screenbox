@@ -381,6 +381,12 @@
   <data name="PropertyBitRate" xml:space="preserve">
     <value>Tasa de bits</value>
   </data>
+  <data name="PropertyChannels" xml:space="preserve">
+    <value>Channels</value>
+  </data>
+  <data name="PropertyCodec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
   <data name="PropertyContentType" xml:space="preserve">
     <value>Tipo de contenido</value>
   </data>
@@ -392,6 +398,9 @@
   </data>
   <data name="PropertyFileType" xml:space="preserve">
     <value>Tipo de archivo</value>
+  </data>
+  <data name="PropertyFrameRate" xml:space="preserve">
+    <value>Frame rate</value>
   </data>
   <data name="PropertyGenre" xml:space="preserve">
     <value>Género</value>
@@ -407,6 +416,9 @@
   </data>
   <data name="PropertyResolution" xml:space="preserve">
     <value>Resolución</value>
+  </data>
+  <data name="PropertySampleRate" xml:space="preserve">
+    <value>Sample rate</value>
   </data>
   <data name="PropertySize" xml:space="preserve">
     <value>Tamaño</value>
