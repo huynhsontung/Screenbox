@@ -4,7 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:behaviors="using:Screenbox.Behaviors"
     xmlns:collections="using:CommunityToolkit.Mvvm.Collections"
-    xmlns:commands="using:Screenbox.Commands"
     xmlns:contract13NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,13)"
     xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
@@ -30,7 +29,7 @@
                 <templates:GroupedViewTemplates />
             </ResourceDictionary.MergedDictionaries>
 
-            <commands:BindableCommand x:Key="PlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
+            <XamlUICommand x:Key="PlayCommand" Command="{x:Bind ViewModel.PlayCommand}" />
 
             <CollectionViewSource
                 x:Name="AlbumSource"
