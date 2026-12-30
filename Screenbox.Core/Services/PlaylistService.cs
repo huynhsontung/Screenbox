@@ -127,13 +127,7 @@ public sealed class PlaylistService : IPlaylistService
     {
         if (candidateTokens.Count == 0) return;
 
-        IReadOnlyList<PlaylistRecordDto> playlists = await _databaseService.ListPlaylistsAsync();
-        HashSet<string> referencedTokens = playlists
-            .SelectMany(playlist => playlist.Items)
-            .Select(item => item.Token)
-            .OfType<string>()
-            .Where(token => token.Length > 0)
-            .ToHashSet(StringComparer.Ordinal);
+        HashSet<string> referencedTokens = await _databaseService.GetPlaylistTokensAsync();
 
         foreach (string token in candidateTokens)
         {

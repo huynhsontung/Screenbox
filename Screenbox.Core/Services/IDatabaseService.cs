@@ -47,6 +47,9 @@ public interface IDatabaseService
     /// <summary>Lists all playlists with their items.</summary>
     Task<List<PlaylistRecordDto>> ListPlaylistsAsync();
 
+    /// <summary>Returns the distinct file access tokens referenced by saved playlist items.</summary>
+    Task<HashSet<string>> GetPlaylistTokensAsync();
+
     /// <summary>Deletes a playlist and cascades to its items.</summary>
     Task DeletePlaylistAsync(string id);
 

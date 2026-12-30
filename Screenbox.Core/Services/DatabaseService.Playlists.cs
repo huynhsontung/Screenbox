@@ -127,6 +127,24 @@ public sealed partial class DatabaseService
     }
 
     /// <inheritdoc/>
+    public async Task<HashSet<string>> GetPlaylistTokensAsync()
+    {
+        await EnsureInitializedAsync();
+        using var connection = CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT DISTINCT token FROM playlist_items WHERE token IS NOT NULL AND token <> '';";
+
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            tokens.Add(reader.GetString(0));
+        }
+
+        return tokens;
+    }
+
+    /// <inheritdoc/>
     public async Task DeletePlaylistAsync(string id)
     {
         await EnsureInitializedAsync();

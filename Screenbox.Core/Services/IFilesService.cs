@@ -87,15 +87,16 @@ public interface IFilesService
 
     /// <summary>
     /// Ensures <paramref name="fileSource"/> has a file access token that survives app restarts.
-    /// Registers the underlying file in the application's FutureAccessList when necessary, caches
-    /// the resolved <see cref="StorageFile"/> on the source, and returns the token. Returns
-    /// <see langword="null"/> if no persistent token can be obtained.
+    /// Files that can already be reopened by path (for example, library items) are skipped, tokens are
+    /// reused per file across playlists, and registration stops once the playlist token budget is reached.
+    /// Registers the underlying file in the application's FutureAccessList when necessary and returns
+    /// the token, or <see langword="null"/> if the file needs no token or no token can be obtained.
     /// </summary>
     Task<string?> EnsureFileAccessTokenAsync(IFileMediaSource fileSource);
 
     /// <summary>
     /// Releases a persistent file access token previously obtained from
-    /// <see cref="EnsureFileAccessTokenAsync"/>.
+    /// <see cref="EnsureFileAccessTokenAsync"/>. Tokens with other metadata are left untouched.
     /// </summary>
     void ReleaseFileAccessToken(string? token);
 }
