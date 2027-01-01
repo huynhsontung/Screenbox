@@ -382,7 +382,7 @@
     <value>Rata de biți</value>
   </data>
   <data name="PropertyChannels" xml:space="preserve">
-    <value>Channels</value>
+    <value>Canale</value>
   </data>
   <data name="PropertyCodec" xml:space="preserve">
     <value>Codec</value>
@@ -400,7 +400,7 @@
     <value>Tip fișier</value>
   </data>
   <data name="PropertyFrameRate" xml:space="preserve">
-    <value>Frame rate</value>
+    <value>Frecvență cadre</value>
   </data>
   <data name="PropertyGenre" xml:space="preserve">
     <value>Gen</value>
@@ -418,7 +418,7 @@
     <value>Rezoluție</value>
   </data>
   <data name="PropertySampleRate" xml:space="preserve">
-    <value>Sample rate</value>
+    <value>Rată de eșantionare</value>
   </data>
   <data name="PropertySize" xml:space="preserve">
     <value>Dimensiune</value>
@@ -1213,32 +1213,32 @@
     <value>Întunecat</value>
   </data>
   <data name="RotateClockwise" xml:space="preserve">
-    <value>Rotate {0}° clockwise</value>
+    <value>Rotire {0}° în sensul acelor de ceasornic</value>
     <comment>#Format["90"]</comment>
   </data>
   <data name="FlipHorizontal" xml:space="preserve">
-    <value>Flip horizontal</value>
+    <value>Rotire pe orizontală</value>
   </data>
   <data name="FlipVertical" xml:space="preserve">
-    <value>Flip vertical</value>
+    <value>Rotire pe verticală</value>
   </data>
   <data name="Reset" xml:space="preserve">
-    <value>Reset</value>
+    <value>Resetare</value>
   </data>
   <data name="VideoTransformStatusMessage" xml:space="preserve">
-    <value>Video transform: {0}</value>
+    <value>Transformare videoclip: {0}</value>
     <comment>#Format[String transform]</comment>
   </data>
   <data name="VideoTransformRotationStatusMessage" xml:space="preserve">
-    <value>Video transform: {0}°</value>
+    <value>Transformare videoclip: {0}°</value>
     <comment>#Format[Int32 angle]</comment>
   </data>
   <data name="VideoTransformRotationAndFlipStatusMessage" xml:space="preserve">
-    <value>Video transform: {0}° + {1}</value>
+    <value>Transformare videoclip: {0}° + {1}</value>
     <comment>#Format[Int32 angle, String flip]</comment>
   </data>
   <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
-    <value>Video settings: Reset</value>
+    <value>Setări videoclip: Resetare</value>
   </data>
 </root>
 
