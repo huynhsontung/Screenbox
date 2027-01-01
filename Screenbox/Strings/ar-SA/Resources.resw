@@ -364,7 +364,7 @@
     <value>اغلق</value>
   </data>
   <data name="OpenFileLocation" xml:space="preserve">
-    <value>فتح موقع الملف</value>
+    <value>فتح مكان الملف</value>
   </data>
   <data name="OpenInFileExplorer" xml:space="preserve">
     <value>فتح في مستكشف الملفات</value>
@@ -373,13 +373,19 @@
     <value>افتح ب‍استخدام</value>
   </data>
   <data name="PropertyAlbum" xml:space="preserve">
-    <value>ألبوم</value>
+    <value>الألبوم</value>
   </data>
   <data name="PropertyAlbumArtist" xml:space="preserve">
     <value>فنان الألبوم</value>
   </data>
   <data name="PropertyBitRate" xml:space="preserve">
     <value>معدل البت</value>
+  </data>
+  <data name="PropertyChannels" xml:space="preserve">
+    <value>Channels</value>
+  </data>
+  <data name="PropertyCodec" xml:space="preserve">
+    <value>Codec</value>
   </data>
   <data name="PropertyContentType" xml:space="preserve">
     <value>نوع المحتوى</value>
@@ -388,10 +394,13 @@
     <value>الفنانين المساهمين</value>
   </data>
   <data name="PropertyFileLocation" xml:space="preserve">
-    <value>موقع الملف</value>
+    <value>مكان الملف</value>
   </data>
   <data name="PropertyFileType" xml:space="preserve">
     <value>نوع الملف</value>
+  </data>
+  <data name="PropertyFrameRate" xml:space="preserve">
+    <value>Frame rate</value>
   </data>
   <data name="PropertyGenre" xml:space="preserve">
     <value>النوع</value>
@@ -407,6 +416,9 @@
   </data>
   <data name="PropertyResolution" xml:space="preserve">
     <value>الدقة</value>
+  </data>
+  <data name="PropertySampleRate" xml:space="preserve">
+    <value>Sample rate</value>
   </data>
   <data name="PropertySize" xml:space="preserve">
     <value>الحجم</value>
@@ -1199,6 +1211,34 @@
   </data>
   <data name="Dark" xml:space="preserve">
     <value>داكن</value>
+  </data>
+  <data name="RotateClockwise" xml:space="preserve">
+    <value>تدوير {0}° في اتجاه عقارب الساعة</value>
+    <comment>#Format["90"]</comment>
+  </data>
+  <data name="FlipHorizontal" xml:space="preserve">
+    <value>قلب أفقي</value>
+  </data>
+  <data name="FlipVertical" xml:space="preserve">
+    <value>قلب عمودي</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>إعادة تعيين</value>
+  </data>
+  <data name="VideoTransformStatusMessage" xml:space="preserve">
+    <value>تحويل الفيديو: {0}</value>
+    <comment>#Format[String transform]</comment>
+  </data>
+  <data name="VideoTransformRotationStatusMessage" xml:space="preserve">
+    <value>تحويل الفيديو: {0}°</value>
+    <comment>#Format[Int32 angle]</comment>
+  </data>
+  <data name="VideoTransformRotationAndFlipStatusMessage" xml:space="preserve">
+    <value>تحويل الفيديو: {0}° + {1}</value>
+    <comment>#Format[Int32 angle, String flip]</comment>
+  </data>
+  <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
+    <value>إعدادات الفيديو: إعادة تعيين</value>
   </data>
 </root>
 
