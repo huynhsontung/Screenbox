@@ -1,5 +1,4 @@
 using System;
-using Windows.Devices.Input;
 using Windows.System.Profile;
 
 namespace Screenbox.Helpers;
@@ -9,9 +8,6 @@ namespace Screenbox.Helpers;
 /// </summary>
 public static class DeviceInfoHelper
 {
-    private static readonly KeyboardCapabilities _keyboardCapabilities = new();
-    private static readonly TouchCapabilities _touchCapabilities = new();
-
     /// <summary>
     /// Gets the type of device reported by the system.
     /// </summary>
@@ -32,16 +28,4 @@ public static class DeviceInfoHelper
         string.Equals(DeviceFamily, "Windows.Xbox", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(DeviceFamily, "Windows.XBoxSRA", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(DeviceFamily, "Windows.XBoxERA", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Gets a value that indicates whether the current device has a physical keyboard.
-    /// </summary>
-    /// <value><see langword="true"/> if a keyboard is detected; otherwise, <see langword="false"/>.</value>
-    public static bool IsKeyboardPresent => _keyboardCapabilities.KeyboardPresent != 0;
-
-    /// <summary>
-    /// Gets a value that indicates whether the current device has a touch digitizer.
-    /// </summary>
-    /// <value><see langword="true"/> if touch input is supported; otherwise, <see langword="false"/>.</value>
-    public static bool IsTouchPresent => _touchCapabilities.TouchPresent != 0;
 }
