@@ -109,7 +109,7 @@ public sealed class KeyboardAcceleratorHelper
         {
             // Only the AppBarButton/AppBarToggleButton and MenuFlyoutItem/ToggleMenuFlyoutItem
             // tooltip returns a value for None.
-            VirtualKey.None => string.Empty, //"TEXT_VK_NONE",
+            VirtualKey.None => "TEXT_VK_NONE",
             VirtualKey.LeftButton => "TEXT_VK_LEFTBUTTON",
             VirtualKey.RightButton => "TEXT_VK_RIGHTBUTTON",
             VirtualKey.Cancel => "TEXT_VK_CANCEL",
@@ -275,7 +275,7 @@ public sealed class KeyboardAcceleratorHelper
             //VirtualKey.GamepadRightThumbstickDown => "TEXT_VK_GAMEPADRIGHTTHUMBSTICKDOWN",
             //VirtualKey.GamepadRightThumbstickRight => "TEXT_VK_GAMEPADRIGHTTHUMBSTICKRIGHT",
             //VirtualKey.GamepadRightThumbstickLeft => "TEXT_VK_GAMEPADRIGHTTHUMBSTICKLEFT",
-            _ => string.Empty,
+            _ => "TEXT_VK_NONE",
         };
     }
 
