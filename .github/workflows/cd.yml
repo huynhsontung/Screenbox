@@ -50,6 +50,14 @@ jobs:
       - name: Setup Windows App Developer CLI
         uses: microsoft/setup-WinAppCli@v0.3
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
       - name: Determine version
         id: app_version
         env:
@@ -73,14 +81,6 @@ jobs:
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: ./scripts/Set-Secrets.ps1 -SentryDsn "$env:SENTRY_DSN"
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
 
       - name: Build app package
         env:

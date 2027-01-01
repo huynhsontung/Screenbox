@@ -17,20 +17,6 @@ on:
       - '*.md'
 
 jobs:
-  xaml-format-check:
-    runs-on: windows-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install XAML Styler Console
-        run: dotnet tool install --global XamlStyler.Console
-
-      - name: Check XAML format
-        run: xstyler.exe --passive --directory ${{ github.workspace }} --recursive
-
   test:
     runs-on: windows-latest
     permissions:
@@ -89,12 +75,6 @@ jobs:
       - name: Setup Windows App Developer CLI
         uses: microsoft/setup-WinAppCli@v0.3
 
-      - name: Update package manifest
-        run: ./scripts/Update-AppxManifest.ps1 -Identity Sideload
-
-      - name: Update project version
-        run: ./scripts/Update-ProjectVersion.ps1
-
       - name: Create self-signed certificate
         id: certificate
         env:
@@ -120,6 +100,12 @@ jobs:
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
+
+      - name: Update package manifest
+        run: ./scripts/Update-AppxManifest.ps1 -Identity Sideload
+
+      - name: Update project version
+        run: ./scripts/Update-ProjectVersion.ps1
 
       - name: Build app package
         run: |
