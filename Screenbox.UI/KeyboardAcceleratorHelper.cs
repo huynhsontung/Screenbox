@@ -1,5 +1,6 @@
 using Windows.ApplicationModel.Resources;
 using Windows.System;
+using Windows.UI.Core;
 using Windows.UI.Xaml.Input;
 
 namespace Screenbox.UI;
@@ -54,6 +55,18 @@ public sealed class KeyboardAcceleratorHelper
 
     private static readonly string _keyboardAcceleratorTextJoin =
         _resourceLoader.GetString("KEYBOARD_ACCELERATOR_TEXT_JOIN");
+
+    /// <summary>
+    /// Gets a value that indicates whether the Control key is currently pressed down.
+    /// </summary>
+    /// <value><see langword="true"/> if the control key is pressed down; otherwise, <see langword="false"/>.</value>
+    public static bool IsControlKeyDown => IsKeyDown(VirtualKey.Control);
+
+    /// <summary>
+    /// Gets a value that indicates whether the Shift key is currently pressed down.
+    /// </summary>
+    /// <value><see langword="true"/> if the shift key is pressed down; otherwise, <see langword="false"/>.</value>
+    public static bool IsShiftKeyDown => IsKeyDown(VirtualKey.Shift);
 
     /// <summary>
     /// Retrieves the display name of the specified keyboard accelerator.
@@ -264,5 +277,11 @@ public sealed class KeyboardAcceleratorHelper
             //VirtualKey.GamepadRightThumbstickLeft => "TEXT_VK_GAMEPADRIGHTTHUMBSTICKLEFT",
             _ => string.Empty,
         };
+    }
+
+    private static bool IsKeyDown(VirtualKey key)
+    {
+        return CoreWindow.GetForCurrentThread() is CoreWindow window
+            && window.GetKeyState(key).HasFlag(CoreVirtualKeyStates.Down);
     }
 }
