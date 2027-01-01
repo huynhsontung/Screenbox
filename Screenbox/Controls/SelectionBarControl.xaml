@@ -10,6 +10,7 @@
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Screenbox.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sbui="using:Screenbox.UI"
     xmlns:strings="using:Screenbox.Strings"
     d:DesignHeight="48"
     d:DesignWidth="600"
@@ -43,6 +44,7 @@
                 <!--  When primary commands are moved to the overflow menu, their accelerators only work if the overflow menu is currently open.  -->
                 <KeyboardAccelerator
                     Key="Delete"
+                    x:Name="RemoveKeyboardAccelerator"
                     Invoked="DeleteKeyboardAccelerator_OnInvoked"
                     IsEnabled="{x:Bind IsRemoveButtonVisible, Mode=OneWay}" />
             </CommandBar.KeyboardAccelerators>
@@ -180,7 +182,7 @@
                     Command="{x:Bind RemoveButtonCommand}"
                     CommandParameter="{x:Bind Selection}"
                     Icon="Clear"
-                    KeyboardAcceleratorTextOverride="{x:Bind strings:KeyboardResources.VirtualKeyDelete}"
+                    KeyboardAcceleratorTextOverride="{x:Bind sbui:KeyboardAcceleratorHelper.ToDisplayName(RemoveKeyboardAccelerator)}"
                     Label="{x:Bind strings:Resources.Remove}"
                     Visibility="{x:Bind IsRemoveButtonVisible, Mode=OneWay}" />
             </CommandBar.PrimaryCommands>

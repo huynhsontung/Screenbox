@@ -10,6 +10,7 @@ using Screenbox.Converters;
 using Screenbox.Core.Enums;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
+using Screenbox.UI;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
 using Windows.System;

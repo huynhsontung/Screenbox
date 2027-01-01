@@ -15,6 +15,7 @@
     xmlns:media="using:Microsoft.UI.Xaml.Media"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:sbuc="using:Screenbox.UI.Controls"
+    xmlns:sbui="using:Screenbox.UI"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:triggers="using:Screenbox.Triggers"
     xmlns:ui="using:CommunityToolkit.WinUI"
@@ -120,9 +121,9 @@
 
         <Grid.KeyboardAccelerators>
             <!--  Volume  -->
-            <KeyboardAccelerator Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemPlus}" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
+            <KeyboardAccelerator Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_PLUS}" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
             <KeyboardAccelerator Key="Add" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
-            <KeyboardAccelerator Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemMinus}" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
+            <KeyboardAccelerator Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_MINUS}" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
             <KeyboardAccelerator Key="Subtract" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
             <KeyboardAccelerator Key="Up" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
             <KeyboardAccelerator Key="Down" Invoked="ChangeVolumeKeyboardAccelerator_OnInvoked" />
@@ -148,24 +149,24 @@
             <KeyboardAccelerator Key="J" Invoked="SeekKeyboardAccelerator_OnInvoked" />
             <KeyboardAccelerator Key="L" Invoked="SeekKeyboardAccelerator_OnInvoked" />
             <!--  Frame stepping  -->
-            <KeyboardAccelerator Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemPeriod}" Invoked="FrameSteppingKeyboardAccelerator_OnInvoked" />
-            <KeyboardAccelerator Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemComma}" Invoked="FrameSteppingKeyboardAccelerator_OnInvoked" />
+            <KeyboardAccelerator Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_PERIOD}" Invoked="FrameSteppingKeyboardAccelerator_OnInvoked" />
+            <KeyboardAccelerator Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_COMMA}" Invoked="FrameSteppingKeyboardAccelerator_OnInvoked" />
             <!--  Playback speed  -->
             <KeyboardAccelerator
-                Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemPeriod}"
+                Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_PERIOD}"
                 Invoked="PlaybackRateKeyboardAccelerator_OnInvoked"
                 Modifiers="Shift" />
             <KeyboardAccelerator
-                Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemComma}"
+                Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_COMMA}"
                 Invoked="PlaybackRateKeyboardAccelerator_OnInvoked"
                 Modifiers="Shift" />
             <!--  Window resize  -->
             <KeyboardAccelerator
-                Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemPlus}"
+                Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_PLUS}"
                 Invoked="WindowResizeKeyboardAccelerator_OnInvoked"
                 Modifiers="Control" />
             <KeyboardAccelerator
-                Key="{x:Bind helpers:KeyboardAcceleratorHelper.OemMinus}"
+                Key="{x:Bind sbui:KeyboardAcceleratorHelper.VK_OEM_MINUS}"
                 Invoked="WindowResizeKeyboardAccelerator_OnInvoked"
                 Modifiers="Control" />
             <KeyboardAccelerator Key="Number1" Invoked="WindowResizeKeyboardAccelerator_OnInvoked" />

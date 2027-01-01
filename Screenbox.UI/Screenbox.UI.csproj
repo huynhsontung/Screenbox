@@ -18,4 +18,8 @@
     <PackageReference Include="Microsoft.UI.Xaml" />
     <PackageReference Include="Microsoft.Windows.CsWinRT" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PRIResource Remove="Strings\sv-SE\*.resw" />
+  </ItemGroup>
 </Project>
