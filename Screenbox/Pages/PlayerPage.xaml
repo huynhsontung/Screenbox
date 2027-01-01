@@ -354,11 +354,11 @@
             VerticalAlignment="Stretch"
             HorizontalContentAlignment="Left"
             VerticalContentAlignment="Top"
-            extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.RestoreView}"
             AccessKey="{x:Bind strings:KeyboardResources.PlayerRestoreKey}"
             AutomationProperties.Name="{x:Bind strings:Resources.RestoreView}"
             Command="{x:Bind ViewModel.RestorePlayerCommand}"
             KeyTipPlacementMode="Center"
+            ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.RestoreView, RestorePlayerButton.KeyboardAccelerators[0])}"
             Visibility="Collapsed">
             <Button.Resources>
                 <ResourceDictionary>
@@ -520,11 +520,11 @@
                     Width="44"
                     Height="44"
                     Margin="{StaticResource PlayerTitleBarButtonMargin}"
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MinimizeImmersiveView}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationBackButtonKey}"
                     AutomationProperties.Name="{x:Bind strings:Resources.MinimizeImmersiveView}"
                     Command="{x:Bind ViewModel.GoBackCommand}"
-                    Style="{StaticResource SubtleButtonStyle}">
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.MinimizeImmersiveView, MinimizePlayerButton.KeyboardAccelerators[0])}">
                     <Button.KeyboardAccelerators>
                         <KeyboardAccelerator Key="I" />
                     </Button.KeyboardAccelerators>
