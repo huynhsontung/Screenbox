@@ -59,6 +59,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     private readonly MediaViewModelFactory _mediaFactory;
     private readonly PlayerContext _playerContext;
     private readonly IPlayQueueBufferManager _bufferManager;
+    private readonly IFilesService _filesService;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly ILogger<PlayQueueCoordinator> _logger;
 
@@ -78,6 +79,10 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
     private RecentItemKind? _lastBroadcastOriginKind;
     private QueuePlaybackState? _lastBroadcastState;
 
+    // Incremented on every SetCurrentItem call so an asynchronous file-access resolution from an
+    // earlier request cannot overwrite the state of a newer request.
+    private long _currentItemChangeId;
+
     public PlayQueueCoordinator(
         PlayQueueContext context,
         IQueueService queueService,
@@ -87,6 +92,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         MediaViewModelFactory mediaFactory,
         PlayerContext playerContext,
         IPlayQueueBufferManager bufferManager,
+        IFilesService filesService,
         ILogger<PlayQueueCoordinator> logger,
         IMessenger? messenger = null)
         : base(messenger ?? WeakReferenceMessenger.Default)
@@ -99,6 +105,7 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
         _mediaFactory = mediaFactory;
         _playerContext = playerContext;
         _bufferManager = bufferManager;
+        _filesService = filesService;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
@@ -696,7 +703,70 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
 
         // Marshal observable context updates, PlaybackItem assignment, and Play() to the UI thread
         // so that PlaybackItem is always assigned before MediaPlayer.Play() and buffer updates run.
+        long requestId = ++_currentItemChangeId;
+
+        // Playlist items loaded from the database only carry an access token until they are actually
+        // needed. Resolve the StorageFile here, right before the playback item is created, instead of
+        // resolving every playlist item eagerly at startup.
+        if (value?.Media.Source is IFileMediaSource fileSource && !fileSource.TryGetStorageFile(out _))
+        {
+            _ = ResolveFileAccessThenUpdateAsync(fileSource, requestId, () =>
+                _dispatcherQueue.TryExecuteOrEnqueue(() =>
+                {
+                    if (requestId != _currentItemChangeId) return;
+                    UpdateState();
+                }));
+            return;
+        }
+
         _dispatcherQueue.TryExecuteOrEnqueue(UpdateState);
+    }
+
+    private async Task ResolveFileAccessThenUpdateAsync(IFileMediaSource fileSource, long requestId, Action continuation)
+    {
+        try
+        {
+            await _filesService.ResolveFileAsync(fileSource);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to restore file access for {Location}.", fileSource.Location);
+        }
+
+        // Drop the continuation if another SetCurrentItem call superseded this request while resolving.
+        if (requestId == _currentItemChangeId)
+        {
+            continuation();
+        }
+    }
+
+    /// <summary>
+    /// Resolves the file access of file-backed entries in the upcoming buffer window so that
+    /// playback items created by the buffer manager can reuse the resolved
+    /// <see cref="Windows.Storage.StorageFile"/> instead of a raw path the sandboxed app cannot reopen.
+    /// </summary>
+    private async Task ResolveBufferedFileAccessAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<int> indices = _queueService.GetMediaBufferIndices(
+            _queueSession.CurrentIndex, _queueSession.Items.Count, _context.RepeatMode);
+
+        foreach (int index in indices)
+        {
+            if (cancellationToken.IsCancellationRequested) return;
+            if (index < 0 || index >= _queueSession.Items.Count) continue;
+
+            MediaViewModel media = _queueSession.Items[index].Media;
+            if (media.Source is not IFileMediaSource fileSource || fileSource.TryGetStorageFile(out _)) continue;
+
+            try
+            {
+                await _filesService.ResolveFileAsync(fileSource);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to restore file access for {Location}.", media.Location);
+            }
+        }
     }
 
     /// <summary>
@@ -746,6 +816,10 @@ public sealed partial class PlayQueueCoordinator : ObservableRecipient, IPlayQue
                 await CheckSubItemsAsync(value, currentPlaybackItem, token);
             }
 
+            if (token.IsCancellationRequested || _context.CurrentItem != value) return;
+
+            // Pre-created playback items for upcoming buffered entries need their StorageFile too.
+            await ResolveBufferedFileAccessAsync(token);
             if (token.IsCancellationRequested || _context.CurrentItem != value) return;
 
             _bufferManager.UpdateBuffer(MediaPlayer, _queueSession, _context.RepeatMode);

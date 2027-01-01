@@ -48,6 +48,7 @@ public sealed class RecentMediaCoordinatorTests
         public Task SavePlaylistAsync(PlaylistRecordDto playlist) => Task.CompletedTask;
         public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id) => Task.FromResult<PlaylistRecordDto?>(null);
         public Task<List<PlaylistRecordDto>> ListPlaylistsAsync() => Task.FromResult(new List<PlaylistRecordDto>());
+        public Task<HashSet<string>> GetPlaylistTokensAsync() => Task.FromResult(new HashSet<string>());
         public Task DeletePlaylistAsync(string id) => Task.CompletedTask;
 
         public Task<List<RecentEntryDto>> LoadRecentEntriesAsync(int maxEntries = 100)
@@ -126,7 +127,7 @@ public sealed class RecentMediaCoordinatorTests
             null!,
             NullLogger<RecentMediaCoordinator>.Instance,
             messenger,
-            () => new PlaylistViewModel(null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, messenger));
+            () => new PlaylistViewModel(null!, null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, messenger));
 
         return (coordinator, recentContext, libraryContext, playlistsContext, generalSettings);
     }
@@ -311,7 +312,7 @@ public sealed class RecentMediaCoordinatorTests
         await Assert.That(placeholderPlaylist.HasItems).IsFalse();
 
         // Simulate saved playlists finishing load after startup
-        var livePlaylist = new PlaylistViewModel(null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, new StrongReferenceMessenger());
+        var livePlaylist = new PlaylistViewModel(null!, null!, null!, null!, NullLogger<PlaylistViewModel>.Instance, new StrongReferenceMessenger());
         livePlaylist.LoadPlaceholder(playlistId, "Road Trip");
         livePlaylist.Items.Add(new PlaylistItemViewModel(CreateDummyMedia("Song 1")));
         playlistsContext.Playlists.Add(livePlaylist);

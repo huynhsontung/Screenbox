@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Screenbox.Core.Enums;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.ViewModels;
 using Windows.Storage;
@@ -16,15 +17,18 @@ public sealed class PlaylistService : IPlaylistService
     private readonly IDatabaseService _databaseService;
     private readonly IQueueService _queueService;
     private readonly IPlaylistThumbnailService _thumbnailService;
+    private readonly IFilesService _filesService;
 
     public PlaylistService(
         IDatabaseService databaseService,
         IQueueService queueService,
-        IPlaylistThumbnailService thumbnailService)
+        IPlaylistThumbnailService thumbnailService,
+        IFilesService filesService)
     {
         _databaseService = databaseService;
         _queueService = queueService;
         _thumbnailService = thumbnailService;
+        _filesService = filesService;
     }
 
     /// <summary>
@@ -33,7 +37,24 @@ public sealed class PlaylistService : IPlaylistService
     /// </summary>
     public async Task SavePlaylistAsync(PlaylistRecordDto playlist)
     {
+        PlaylistRecordDto? previous = await _databaseService.LoadPlaylistAsync(playlist.Id);
         await _databaseService.SavePlaylistAsync(playlist);
+
+        if (previous is not null)
+        {
+            HashSet<string> currentTokens = playlist.Items
+                .Select(item => item.Token)
+                .OfType<string>()
+                .Where(token => token.Length > 0)
+                .ToHashSet(StringComparer.Ordinal);
+            string[] removedTokens = previous.Items
+                .Select(item => item.Token)
+                .OfType<string>()
+                .Where(token => token.Length > 0 && !currentTokens.Contains(token))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            await ReleaseUnreferencedTokensAsync(removedTokens);
+        }
     }
 
     /// <summary>
@@ -56,8 +77,20 @@ public sealed class PlaylistService : IPlaylistService
     /// <summary>Deletes a playlist and cascades to its items.</summary>
     public async Task DeletePlaylistAsync(string id)
     {
+        PlaylistRecordDto? playlist = await _databaseService.LoadPlaylistAsync(id);
         await _databaseService.DeletePlaylistAsync(id);
         await _thumbnailService.DeleteThumbnailAsync(id);
+
+        if (playlist is not null)
+        {
+            string[] removedTokens = playlist.Items
+                .Select(item => item.Token)
+                .OfType<string>()
+                .Where(token => token.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            await ReleaseUnreferencedTokensAsync(removedTokens);
+        }
     }
 
     /// <summary>
@@ -78,11 +111,31 @@ public sealed class PlaylistService : IPlaylistService
         foreach (MediaViewModel m in items)
         {
             if (m is null) continue;
+            if (m.Source is IFileMediaSource fileSource)
+            {
+                await _filesService.EnsureFileAccessTokenAsync(fileSource);
+            }
+
             playlist.Items.Add(RawMediaRecordDto.FromMediaViewModel(m));
         }
 
         playlist.LastUpdated = DateTimeOffset.Now;
         await SavePlaylistAsync(playlist);
+    }
+
+    private async Task ReleaseUnreferencedTokensAsync(IReadOnlyCollection<string> candidateTokens)
+    {
+        if (candidateTokens.Count == 0) return;
+
+        HashSet<string> referencedTokens = await _databaseService.GetPlaylistTokensAsync();
+
+        foreach (string token in candidateTokens)
+        {
+            if (!referencedTokens.Contains(token))
+            {
+                _filesService.ReleaseFileAccessToken(token);
+            }
+        }
     }
 
     public async Task<IReadOnlyList<MediaViewModel>> ImportPlaylistItemsAsync(StorageFile file)

@@ -14,6 +14,8 @@ using Screenbox.Core.Messages;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Screenbox.Core.ViewModels;
+using Windows.Storage;
+using Windows.Storage.Search;
 using Windows.System;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -51,11 +53,68 @@ public class PlaylistViewModelTests
         }
     }
 
+    private sealed class FakeFilesService : IFilesService
+    {
+        public List<IFileMediaSource> EnsuredSources { get; } = new();
+
+        public Task<string?> EnsureFileAccessTokenAsync(IFileMediaSource fileSource)
+        {
+            EnsuredSources.Add(fileSource);
+            string token = string.IsNullOrEmpty(fileSource.Token)
+                ? "token:" + fileSource.Path
+                : fileSource.Token!;
+            fileSource.Token = token;
+            return Task.FromResult<string?>(token);
+        }
+
+        public void ReleaseFileAccessToken(string? token) { }
+        public Task<StorageFile?> ResolveFileAsync(IFileMediaSource fileSource) =>
+            Task.FromResult(fileSource.TryGetStorageFile(out StorageFile? file) ? file : null);
+        public Task<StorageFileQueryResult?> GetNeighboringFilesQueryAsync(StorageFile file, QueryOptions? options = null) => throw new NotImplementedException();
+        public Task<StorageFile?> GetNextFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) => throw new NotImplementedException();
+        public Task<StorageFile?> GetPreviousFileAsync(IStorageFile currentFile, StorageFileQueryResult neighboringFilesQuery) => throw new NotImplementedException();
+        public StorageItemQueryResult GetSupportedItems(StorageFolder folder) => throw new NotImplementedException();
+        public Windows.Foundation.IAsyncOperation<uint> GetSupportedItemCountAsync(StorageFolder folder) => throw new NotImplementedException();
+        public Windows.Foundation.IAsyncOperation<StorageFile> PickFileAsync(params string[] formats) => throw new NotImplementedException();
+        public Windows.Foundation.IAsyncOperation<IReadOnlyList<StorageFile>> PickMultipleFilesAsync(params string[] formats) => throw new NotImplementedException();
+        public Windows.Foundation.IAsyncOperation<StorageFile> PickSaveFileAsync(string suggestedFileName, IDictionary<string, IList<string>> fileTypes, Windows.Storage.Pickers.PickerLocationId startLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder) => throw new NotImplementedException();
+        public Windows.Foundation.IAsyncOperation<StorageFolder> PickFolderAsync() => throw new NotImplementedException();
+        public Task OpenFileLocationAsync(string path) => Task.CompletedTask;
+        public Task OpenFileLocationAsync(StorageFile file) => Task.CompletedTask;
+        public Task OpenFolderAsync(StorageFolder folder) => Task.CompletedTask;
+        public string? AddToRecent(IStorageItem item) => null;
+        public Windows.Foundation.IAsyncOperation<StorageFolder> GetFrameCaptureFolderAsync(string token) => throw new NotImplementedException();
+        public string SetFrameCaptureFolder(StorageFolder folder, string? previousToken = null) => throw new NotImplementedException();
+        public Task<StorageFile> SaveSnapshotAsync(Screenbox.Core.Playback.IMediaPlayer mediaPlayer, string frameCaptureFolderToken) => throw new NotImplementedException();
+        public Task<StorageFile?> TryGetFileFromPathAsync(string path) => Task.FromResult<StorageFile?>(null);
+        public Task<StorageFolder?> TryGetFolderFromPathAsync(string path) => Task.FromResult<StorageFolder?>(null);
+        public Task<StorageFile?> TryGetFileFromTokenAsync(string? token) => Task.FromResult<StorageFile?>(null);
+        public Task<StorageFolder?> TryGetFolderFromTokenAsync(string? token) => Task.FromResult<StorageFolder?>(null);
+    }
+
+    private sealed class FakePlaylistService : IPlaylistService
+    {
+        public List<PlaylistRecordDto> SavedPlaylists { get; } = new();
+
+        public Task SavePlaylistAsync(PlaylistRecordDto playlist)
+        {
+            SavedPlaylists.Add(playlist);
+            return Task.CompletedTask;
+        }
+
+        public Task<PlaylistRecordDto?> LoadPlaylistAsync(string id) => throw new NotImplementedException();
+        public Task<IReadOnlyList<PlaylistRecordDto>> ListPlaylistsAsync() => throw new NotImplementedException();
+        public Task DeletePlaylistAsync(string id) => throw new NotImplementedException();
+        public Task AddToPlaylistAsync(string playlistId, IReadOnlyList<MediaViewModel> items) => throw new NotImplementedException();
+        public Task<IReadOnlyList<MediaViewModel>> ImportPlaylistItemsAsync(StorageFile file) => throw new NotImplementedException();
+        public Task ExportPlaylistItemsAsync(IReadOnlyList<MediaViewModel> items, StorageFile file) => throw new NotImplementedException();
+    }
+
     private static MediaViewModel CreateDummyMedia(string name) =>
         new(new UriMediaSource(new Uri($"https://example.com/{name}.mp3"))) { Name = name };
 
     private static PlaylistViewModel CreatePlaylist(IPlaylistThumbnailService? thumbnailService = null) =>
-        new(null!, thumbnailService ?? new FakePlaylistThumbnailService(), null!, NullLogger<PlaylistViewModel>.Instance, new WeakReferenceMessenger())
+        new(null!, thumbnailService ?? new FakePlaylistThumbnailService(), null!, null!, NullLogger<PlaylistViewModel>.Instance, new WeakReferenceMessenger())
         {
             Name = "Favorites"
         };
@@ -72,6 +131,96 @@ public class PlaylistViewModelTests
         await Assert.That(playlist.Items[0]).IsNotSameReferenceAs(playlist.Items[1]);
         await Assert.That(playlist.Items[0].Media).IsSameReferenceAs(media);
         await Assert.That(playlist.Items[1].Media).IsSameReferenceAs(media);
+    }
+
+    [Test]
+    public async Task SaveAsync_FileBackedItems_PersistsAccessTokens()
+    {
+        var filesService = new FakeFilesService();
+        var playlistService = new FakePlaylistService();
+        var playlist = new PlaylistViewModel(
+            playlistService,
+            new FakePlaylistThumbnailService(),
+            null!,
+            filesService,
+            NullLogger<PlaylistViewModel>.Instance,
+            new WeakReferenceMessenger())
+        {
+            Name = "Videos"
+        };
+        var source = new FileMediaSource(@"D:\Videos\clip.mp4");
+        var media = new MediaViewModel(source) { Name = "clip" };
+
+        await playlist.AddItemsAsync(new[] { media });
+        await playlist.SaveAsync();
+
+        await Assert.That(playlistService.SavedPlaylists).IsNotEmpty();
+        PlaylistRecordDto saved = playlistService.SavedPlaylists[^1];
+        await Assert.That(saved.Items).HasSingleItem();
+        await Assert.That(saved.Items[0].Token).IsEqualTo(@"token:D:\Videos\clip.mp4");
+        await Assert.That(source.Token).IsEqualTo(@"token:D:\Videos\clip.mp4");
+        await Assert.That(filesService.EnsuredSources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task SaveAsync_DuplicateFileBackedItems_EnsuresEachFileOnce()
+    {
+        var filesService = new FakeFilesService();
+        var playlistService = new FakePlaylistService();
+        var playlist = new PlaylistViewModel(
+            playlistService,
+            new FakePlaylistThumbnailService(),
+            null!,
+            filesService,
+            NullLogger<PlaylistViewModel>.Instance,
+            new WeakReferenceMessenger())
+        {
+            Name = "Videos"
+        };
+        var source = new FileMediaSource(@"D:\Videos\clip.mp4");
+        var media = new MediaViewModel(source) { Name = "clip" };
+
+        await playlist.AddItemsAsync(new[] { media, media });
+        await playlist.SaveAsync();
+
+        PlaylistRecordDto saved = playlistService.SavedPlaylists[^1];
+        await Assert.That(saved.Items.Count).IsEqualTo(2);
+        await Assert.That(saved.Items[0].Token).IsEqualTo(@"token:D:\Videos\clip.mp4");
+        await Assert.That(saved.Items[1].Token).IsEqualTo(@"token:D:\Videos\clip.mp4");
+        await Assert.That(filesService.EnsuredSources).HasSingleItem();
+    }
+
+    [Test]
+    public async Task Load_FileBackedItems_AttachesPersistedAccessTokenWithoutEnsuringTokens()
+    {
+        var filesService = new FakeFilesService();
+        var mediaFactory = new MediaViewModelFactory(new MediaSourceFactory(filesService), new LibraryContext());
+        var playlist = new PlaylistViewModel(
+            null!,
+            new FakePlaylistThumbnailService(),
+            mediaFactory,
+            filesService,
+            NullLogger<PlaylistViewModel>.Instance,
+            new WeakReferenceMessenger());
+        var dto = new PlaylistRecordDto
+        {
+            Id = Guid.NewGuid().ToString(),
+            DisplayName = "Offline Videos",
+            LastUpdated = DateTimeOffset.UtcNow,
+            Items =
+            [
+                new RawMediaRecordDto { Path = @"D:\Videos\clip.mp4", Token = "saved_token" }
+            ]
+        };
+
+        playlist.Load(dto);
+
+        await Assert.That(playlist.Items).HasSingleItem();
+        var source = playlist.Items[0].Media.Source as FileMediaSource;
+        await Assert.That(source).IsNotNull();
+        await Assert.That(source!.Token).IsEqualTo("saved_token");
+        // Loading must only attach the persisted token; access is resolved lazily on playback.
+        await Assert.That(filesService.EnsuredSources).IsEmpty();
     }
 
     [Test]
@@ -132,7 +281,7 @@ public class PlaylistViewModelTests
     public async Task PlayCommand_DuplicateEntryClicked_StartsQueueAtClickedIndex()
     {
         var messenger = new WeakReferenceMessenger();
-        var playlist = new PlaylistViewModel(null!, new FakePlaylistThumbnailService(), null!, NullLogger<PlaylistViewModel>.Instance, messenger)
+        var playlist = new PlaylistViewModel(null!, new FakePlaylistThumbnailService(), null!, null!, NullLogger<PlaylistViewModel>.Instance, messenger)
         {
             Name = "Favorites"
         };
@@ -288,6 +437,7 @@ public class PlaylistViewModelTests
                     null!,
                     thumbnails,
                     mediaFactory,
+                    null!,
                     NullLogger<PlaylistViewModel>.Instance,
                     new WeakReferenceMessenger());
                 playlist.Load(dto);
@@ -355,6 +505,7 @@ public class PlaylistViewModelTests
                     null!,
                     thumbnails,
                     mediaFactory,
+                    null!,
                     NullLogger<PlaylistViewModel>.Instance,
                     new WeakReferenceMessenger());
                 playlist.Load(dto);

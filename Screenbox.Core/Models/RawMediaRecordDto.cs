@@ -1,5 +1,6 @@
 using System;
 using Screenbox.Core.Enums;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.ViewModels;
 
 namespace Screenbox.Core.Models;
@@ -7,6 +8,12 @@ namespace Screenbox.Core.Models;
 public sealed record class RawMediaRecordDto
 {
     public string Path { get; set; } = string.Empty;
+
+    /// <summary>
+    /// WinRT access token (from the FutureAccessList or MostRecentlyUsedList) that preserves
+    /// file access across app sessions. Only applicable to file-backed media items.
+    /// </summary>
+    public string? Token { get; set; }
 
     public string Title { get; set; } = string.Empty;
 
@@ -52,6 +59,7 @@ public sealed record class RawMediaRecordDto
         return new RawMediaRecordDto
         {
             Path = media.Location,
+            Token = media.Source is IFileMediaSource fileSource ? fileSource.Token : null,
             Title = media.Name,
             MediaType = media.MediaType,
             DateAdded = media.DateAdded,

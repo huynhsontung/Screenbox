@@ -229,7 +229,7 @@ public sealed class DatabaseServiceTests
             LastUpdated = DateTimeOffset.UtcNow,
             Items =
             [
-                new RawMediaRecordDto { Path = @"C:\Media\track1.mp3", Title = "Track 1" },
+                new RawMediaRecordDto { Path = @"C:\Media\track1.mp3", Title = "Track 1", Token = "token_track1" },
                 new RawMediaRecordDto { Path = @"C:\Media\track2.mp3", Title = "Track 2" },
             ]
         };
@@ -244,12 +244,15 @@ public sealed class DatabaseServiceTests
         await Assert.That(loaded.DisplayName).IsEqualTo("My Favorites");
         await Assert.That(loaded.Items.Count).IsEqualTo(2);
         await Assert.That(loaded.Items[0].Path).IsEqualTo(@"C:\Media\track1.mp3");
+        await Assert.That(loaded.Items[0].Token).IsEqualTo("token_track1");
         await Assert.That(loaded.Items[1].Path).IsEqualTo(@"C:\Media\track2.mp3");
+        await Assert.That(loaded.Items[1].Token).IsNull();
 
         // 3. List Playlists
         List<PlaylistRecordDto> playlists = await dbService.ListPlaylistsAsync();
         await Assert.That(playlists).HasSingleItem();
         await Assert.That(playlists[0].Id).IsEqualTo("pl_001");
+        await Assert.That(playlists[0].Items[0].Token).IsEqualTo("token_track1");
 
         // 4. Delete Playlist
         await dbService.DeletePlaylistAsync("pl_001");
@@ -410,7 +413,7 @@ public sealed class DatabaseServiceTests
         string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
         using var connection = OpenNonPooledConnection(dbPath);
         long userVersion = ReadUserVersion(connection);
-        await Assert.That(userVersion).IsEqualTo(1L);
+        await Assert.That(userVersion).IsEqualTo(2L);
     }
 
     [Test]
@@ -455,7 +458,7 @@ public sealed class DatabaseServiceTests
     [Test]
     public async Task InitializeAsync_PlaylistsTableWithExtraColumn_DoesNotDropPlaylistData()
     {
-        foreach (int initialVersion in new[] { 0, 2 })
+        foreach (int initialVersion in new[] { 0, 1, 2 })
         {
             using var fixture = new TestDirectoryFixture();
             var initialDbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
@@ -485,9 +488,63 @@ public sealed class DatabaseServiceTests
             await Assert.That(playlist.Items.Count).IsEqualTo(2);
 
             using var verifyConnection = OpenNonPooledConnection(dbPath);
-            long expectedVersion = initialVersion == 0 ? 1L : 2L;
-            await Assert.That(ReadUserVersion(verifyConnection)).IsEqualTo(expectedVersion);
+            await Assert.That(ReadUserVersion(verifyConnection)).IsEqualTo(2L);
         }
+    }
+
+    [Test]
+    public async Task InitializeAsync_Version1PlaylistItemsSchema_AddsTokenColumnAndPreservesItems()
+    {
+        using var fixture = new TestDirectoryFixture();
+        string dbPath = Path.Combine(fixture.DirectoryPath, "screenbox.db");
+        using (var connection = OpenNonPooledConnection(dbPath))
+        {
+            ExecuteNonQuery(connection, """
+                CREATE TABLE playlists (
+                    id           TEXT PRIMARY KEY,
+                    display_name TEXT    NOT NULL,
+                    last_updated INTEGER NOT NULL
+                );
+                """);
+            ExecuteNonQuery(connection, """
+                CREATE TABLE playlist_items (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    playlist_id TEXT    NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    path        TEXT    NOT NULL,
+                    sort_order  INTEGER NOT NULL
+                );
+                """);
+            ExecuteNonQuery(connection, "INSERT INTO playlists (id, display_name, last_updated) VALUES ('pl_v1', 'Legacy Playlist', 1000);");
+            ExecuteNonQuery(connection, "INSERT INTO playlist_items (playlist_id, path, sort_order) VALUES ('pl_v1', 'D:\\Videos\\old.mp4', 0);");
+            ExecuteNonQuery(connection, "PRAGMA user_version = 1;");
+        }
+
+        var dbService = new DatabaseService(NullLogger<DatabaseService>.Instance)
+        {
+            DbFolderPath = fixture.DirectoryPath,
+        };
+        await dbService.InitializeAsync();
+
+        PlaylistRecordDto? loaded = await dbService.LoadPlaylistAsync("pl_v1");
+        await Assert.That(loaded).IsNotNull();
+        await Assert.That(loaded!.DisplayName).IsEqualTo("Legacy Playlist");
+        await Assert.That(loaded.Items.Count).IsEqualTo(1);
+        await Assert.That(loaded.Items[0].Path).IsEqualTo(@"D:\Videos\old.mp4");
+        await Assert.That(loaded.Items[0].Token).IsNull();
+
+        loaded.Items[0].Token = "token_after_migration";
+        await dbService.SavePlaylistAsync(loaded);
+
+        PlaylistRecordDto? reloaded = await dbService.LoadPlaylistAsync("pl_v1");
+        await Assert.That(reloaded).IsNotNull();
+        await Assert.That(reloaded!.Items[0].Token).IsEqualTo("token_after_migration");
+
+        using var verifyConnection = OpenNonPooledConnection(dbPath);
+        await Assert.That(ReadUserVersion(verifyConnection)).IsEqualTo(2L);
+        using var columnCmd = verifyConnection.CreateCommand();
+        columnCmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('playlist_items') WHERE name='token';";
+        long hasTokenColumn = (long)(columnCmd.ExecuteScalar() ?? 0L);
+        await Assert.That(hasTokenColumn).IsEqualTo(1L);
     }
 
     [Test]
@@ -511,7 +568,7 @@ public sealed class DatabaseServiceTests
 
         using (var connection = OpenNonPooledConnection(dbPath))
         {
-            await Assert.That(ReadUserVersion(connection)).IsEqualTo(1L);
+            await Assert.That(ReadUserVersion(connection)).IsEqualTo(2L);
         }
 
         await dbService.SavePlaylistAsync(CreateSamplePlaylist("pl_after_corrupt", "Recovered DB"));

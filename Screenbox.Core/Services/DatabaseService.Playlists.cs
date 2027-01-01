@@ -40,21 +40,23 @@ public sealed partial class DatabaseService
         {
             cmd.CommandText = """
                 INSERT INTO playlist_items
-                    (playlist_id, path, sort_order)
+                    (playlist_id, path, sort_order, token)
                 VALUES
-                    (@pid, @path, @order);
+                    (@pid, @path, @order, @token);
                 """;
 
             var p = cmd.Parameters;
             p.AddWithValue("@pid", playlist.Id);
             var pPath = p.Add("@path", SqliteType.Text);
             var pOrder = p.Add("@order", SqliteType.Integer);
+            var pToken = p.Add("@token", SqliteType.Text);
 
             for (int i = 0; i < playlist.Items.Count; i++)
             {
                 RawMediaRecordDto item = playlist.Items[i];
                 pPath.Value = item.Path;
                 pOrder.Value = i;
+                pToken.Value = (object?)item.Token ?? DBNull.Value;
                 cmd.ExecuteNonQuery();
             }
         }
@@ -125,6 +127,24 @@ public sealed partial class DatabaseService
     }
 
     /// <inheritdoc/>
+    public async Task<HashSet<string>> GetPlaylistTokensAsync()
+    {
+        await EnsureInitializedAsync();
+        using var connection = CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT DISTINCT token FROM playlist_items WHERE token IS NOT NULL AND token <> '';";
+
+        var tokens = new HashSet<string>(StringComparer.Ordinal);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            tokens.Add(reader.GetString(0));
+        }
+
+        return tokens;
+    }
+
+    /// <inheritdoc/>
     public async Task DeletePlaylistAsync(string id)
     {
         await EnsureInitializedAsync();
@@ -155,6 +175,7 @@ public sealed partial class DatabaseService
             items.Add(new RawMediaRecordDto
             {
                 Path = path,
+                Token = reader.IsDBNull(19) ? null : reader.GetString(19),
                 Title = reader.IsDBNull(1) ? fallbackTitle : reader.GetString(1),
                 MediaType = (MediaPlaybackType)(reader.IsDBNull(2) ? (int)MediaPlaybackType.Unknown : reader.GetInt32(2)),
                 DateAdded = reader.IsDBNull(3) ? default : new DateTimeOffset(reader.GetInt64(3), TimeSpan.Zero),
@@ -183,7 +204,8 @@ public sealed partial class DatabaseService
         SELECT pi.path,
                mr.title, mr.media_type, mr.date_added, mr.duration_ticks, mr.year,
                mr.artist, mr.album, mr.album_artist, mr.composers, mr.genre, mr.track_number,
-               mr.subtitle, mr.producers, mr.writers, mr.bitrate, mr.width, mr.height, mr.video_bitrate
+               mr.subtitle, mr.producers, mr.writers, mr.bitrate, mr.width, mr.height, mr.video_bitrate,
+               pi.token
         FROM playlist_items pi
         LEFT JOIN media_records mr ON mr.path = pi.path
         WHERE pi.playlist_id = @pid

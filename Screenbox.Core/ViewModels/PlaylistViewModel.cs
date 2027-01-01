@@ -15,6 +15,7 @@ using Screenbox.Core.Enums;
 using Screenbox.Core.Factories;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
+using Screenbox.Core.MediaSources;
 using Screenbox.Core.Models;
 using Screenbox.Core.Services;
 using Windows.System;
@@ -55,6 +56,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     private readonly IPlaylistService _playlistService;
     private readonly IPlaylistThumbnailService _thumbnailService;
     private readonly MediaViewModelFactory _mediaFactory;
+    private readonly IFilesService _filesService;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _playlistSaveTimer;
     private readonly DispatcherQueueTimer _collageTimer;
@@ -64,8 +66,9 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         IPlaylistService playlistService,
         IPlaylistThumbnailService thumbnailService,
         MediaViewModelFactory mediaFactory,
+        IFilesService filesService,
         ILogger<PlaylistViewModel> logger)
-        : this(playlistService, thumbnailService, mediaFactory, logger, WeakReferenceMessenger.Default)
+        : this(playlistService, thumbnailService, mediaFactory, filesService, logger, WeakReferenceMessenger.Default)
     {
     }
 
@@ -73,6 +76,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         IPlaylistService playlistService,
         IPlaylistThumbnailService thumbnailService,
         MediaViewModelFactory mediaFactory,
+        IFilesService filesService,
         ILogger<PlaylistViewModel> logger,
         IMessenger messenger)
         : base(messenger)
@@ -80,6 +84,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         _playlistService = playlistService;
         _thumbnailService = thumbnailService;
         _mediaFactory = mediaFactory;
+        _filesService = filesService;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
         _playlistSaveTimer = _dispatcherQueue.CreateTimer();
@@ -250,7 +255,7 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
     public async Task SaveAsync()
     {
         LastUpdated = DateTimeOffset.Now;
-        var persistentPlaylist = ToPersistentPlaylist();
+        var persistentPlaylist = await ToPersistentPlaylistAsync();
         await _playlistService.SavePlaylistAsync(persistentPlaylist);
     }
 
@@ -491,15 +496,46 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
         }
     }
 
-    private PlaylistRecordDto ToPersistentPlaylist()
+    private async Task<PlaylistRecordDto> ToPersistentPlaylistAsync()
     {
+        PlaylistItemViewModel[] itemsSnapshot = Items.ToArray();
+
+        // Duplicate entries share one canonical MediaViewModel/FileMediaSource. Ensure each file
+        // once so a duplicate can never request a second future access token for the same file.
+        IFileMediaSource[] fileSources = itemsSnapshot
+            .Select(item => item.Media.Source)
+            .OfType<IFileMediaSource>()
+            .Distinct()
+            .ToArray();
+
+        if (fileSources.Length > 0)
+        {
+            await Task.WhenAll(fileSources.Select(EnsureFileAccessAsync));
+        }
+
+        RawMediaRecordDto[] records = itemsSnapshot
+            .Select(item => RawMediaRecordDto.FromMediaViewModel(item.Media))
+            .ToArray();
+
         return new PlaylistRecordDto
         {
             Id = _id.ToString(),
             DisplayName = Name,
             LastUpdated = LastUpdated,
-            Items = Items.Select(item => RawMediaRecordDto.FromMediaViewModel(item.Media)).ToList()
+            Items = records.ToList()
         };
+    }
+
+    private async Task EnsureFileAccessAsync(IFileMediaSource fileSource)
+    {
+        try
+        {
+            await _filesService.EnsureFileAccessTokenAsync(fileSource);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist file access for a playlist item in '{PlaylistId}'.", Id);
+        }
     }
 
     private MediaViewModel ToMediaViewModel(RawMediaRecordDto record, AlbumViewModelFactory albumFactory, ArtistViewModelFactory artistFactory)
@@ -546,6 +582,11 @@ public sealed partial class PlaylistViewModel : ObservableRecipient,
             {
                 media.DateAdded = record.DateAdded.ToLocalTime();
             }
+        }
+
+        if (!string.IsNullOrEmpty(record.Token) && media.Source is IFileMediaSource fileSource)
+        {
+            fileSource.Token = record.Token;
         }
 
         return media;
