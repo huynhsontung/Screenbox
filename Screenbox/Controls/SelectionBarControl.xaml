@@ -5,7 +5,6 @@
     xmlns:behaviors="using:Screenbox.Behaviors"
     xmlns:contract13NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,13)"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:extensions="using:Screenbox.Extensions"
     xmlns:helpers="using:Screenbox.Helpers"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Screenbox.Controls"
@@ -63,14 +62,15 @@
                         ToolTipService.ToolTip="{x:Bind CheckBoxIsChecked, Converter={StaticResource CheckBoxToSelectionToolTipConverter}, Mode=OneWay}" />
                     <TextBlock Padding="4,5,0,0" Text="•" />
                     <Button
+                        x:Name="CloseButton"
                         MinHeight="{StaticResource CheckBoxHeight}"
                         Padding="4,5,4,6"
                         VerticalContentAlignment="Top"
-                        extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.ClearSelection}"
                         AutomationProperties.Name="{x:Bind strings:Resources.ClearSelection}"
                         BorderThickness="0"
                         Command="{x:Bind CloseButtonCommand}"
-                        Content="{x:Bind strings:Resources.Clear}">
+                        Content="{x:Bind strings:Resources.Clear}"
+                        ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.ClearSelection, CloseButton.KeyboardAccelerators[0])}">
                         <Button.Resources>
                             <!--  Override the style of the button to match a hyperlink, except for the hover foreground to provide better feedback.  -->
                             <ResourceDictionary>

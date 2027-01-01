@@ -7,13 +7,13 @@
     xmlns:converters="using:Screenbox.Converters"
     xmlns:ctAnimations="using:CommunityToolkit.WinUI.Animations"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:extensions="using:Screenbox.Extensions"
     xmlns:helpers="using:Screenbox.Helpers"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:Screenbox.Core.Models"
     xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
     xmlns:sbuc="using:Screenbox.UI.Controls"
+    xmlns:sbui="using:Screenbox.UI"
     xmlns:strings="using:Screenbox.Strings"
     xmlns:templates="using:Screenbox.Templates"
     xmlns:triggers="using:Screenbox.Triggers"
@@ -101,35 +101,38 @@
             </sbuc:NavigationViewEx.PaneSearchButtonKeyboardAccelerators>
             <muxc:NavigationView.MenuItems>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Home}"
+                    x:Name="HomeNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemHomeKey}"
                     AutomationProperties.AutomationId="HomeNavItem"
                     Icon="Home"
                     KeyTipPlacementMode="Right"
-                    Tag="home">
+                    Tag="home"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.Home, HomeNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.KeyboardAccelerators>
                         <KeyboardAccelerator Key="H" Modifiers="Control" />
                     </muxc:NavigationViewItem.KeyboardAccelerators>
                     <TextBlock x:Name="HomeNavItemText" Text="{x:Bind strings:Resources.Home}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MusicLibrary}"
+                    x:Name="MusicNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemMusicKey}"
                     AutomationProperties.AutomationId="MusicNavItem"
                     Icon="Audio"
                     KeyTipPlacementMode="Right"
-                    Tag="music">
+                    Tag="music"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.MusicLibrary, MusicNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.KeyboardAccelerators>
                         <KeyboardAccelerator Key="U" Modifiers="Control" />
                     </muxc:NavigationViewItem.KeyboardAccelerators>
                     <TextBlock x:Name="MusicNavItemText" Text="{x:Bind strings:Resources.MusicLibrary}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.VideoLibrary}"
+                    x:Name="VideosNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemVideosKey}"
                     AutomationProperties.AutomationId="VideosNavItem"
                     KeyTipPlacementMode="Right"
-                    Tag="videos">
+                    Tag="videos"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.VideoLibrary, VideosNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.Icon>
                         <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource MoviesGlyph}" />
                     </muxc:NavigationViewItem.Icon>
@@ -139,12 +142,13 @@
                     <TextBlock x:Name="VideosNavItemText" Text="{x:Bind strings:Resources.VideoLibrary}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Network}"
+                    x:Name="NetworkNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemNetworkKey}"
                     AutomationProperties.AutomationId="NetworkNavItem"
                     Icon="MapDrive"
                     KeyTipPlacementMode="Right"
-                    Tag="network">
+                    Tag="network"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.Network, NetworkNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.KeyboardAccelerators>
                         <KeyboardAccelerator Key="N" Modifiers="Control" />
                     </muxc:NavigationViewItem.KeyboardAccelerators>
@@ -152,11 +156,12 @@
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItemSeparator />
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.PlayQueue}"
+                    x:Name="QueueNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemQueueKey}"
                     AutomationProperties.AutomationId="PlayQueueNavItem"
                     KeyTipPlacementMode="Right"
-                    Tag="queue">
+                    Tag="queue"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.PlayQueue, QueueNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.Icon>
                         <FontIcon
                             x:Name="NavItemPlayQueueIcon"
@@ -169,11 +174,12 @@
                     <TextBlock x:Name="PlayQueueNavItemText" Text="{x:Bind strings:Resources.PlayQueue}" />
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Playlists}"
+                    x:Name="PlaylistsNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemPlaylistKey}"
                     AutomationProperties.AutomationId="PlaylistsNavItem"
                     KeyTipPlacementMode="Right"
-                    Tag="playlists">
+                    Tag="playlists"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.Playlists, PlaylistsNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.Icon>
                         <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{StaticResource PlaylistGlyph}" />
                     </muxc:NavigationViewItem.Icon>
@@ -186,11 +192,12 @@
             <muxc:NavigationView.FooterMenuItems>
                 <!--  Reimplement settings nav item to allow transition  -->
                 <muxc:NavigationViewItem
-                    extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.Settings}"
+                    x:Name="SettingsNavigationItem"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationItemSettingsKey}"
                     AutomationProperties.AutomationId="SettingsNavItem"
                     KeyTipPlacementMode="Right"
-                    Tag="settings">
+                    Tag="settings"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.Settings, SettingsNavigationItem.KeyboardAccelerators[0])}">
                     <muxc:NavigationViewItem.Icon>
                         <muxc:AnimatedIcon>
                             <animatedVisuals:AnimatedSettingsVisualSource />
@@ -209,7 +216,6 @@
             <muxc:NavigationView.AutoSuggestBox>
                 <AutoSuggestBox
                     x:Name="NavViewSearchBox"
-                    extensions:AcceleratorService.ToolTip="{x:Bind NavViewSearchBox.(AutomationProperties.Name)}"
                     AccessKey="{x:Bind strings:KeyboardResources.NavigationPaneAutoSuggestButtonKey}"
                     AccessKeyInvoked="NavViewSearchBox_OnAccessKeyInvoked"
                     AutomationProperties.Name="{x:Bind strings:Resources.SearchBoxToolTip}"
@@ -222,6 +228,7 @@
                     SuggestionChosen="NavViewSearchBox_OnSuggestionChosen"
                     Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     TextChanged="NavViewSearchBox_OnTextChanged"
+                    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.SearchBoxToolTip, NavViewSearchBox.KeyboardAccelerators[0])}"
                     UpdateTextOnSelect="False">
                     <AutoSuggestBox.KeyboardAccelerators>
                         <KeyboardAccelerator

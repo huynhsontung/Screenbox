@@ -5,8 +5,8 @@
     xmlns:controls="using:Screenbox.Controls"
     xmlns:converters="using:Screenbox.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:extensions="using:Screenbox.Extensions"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sbui="using:Screenbox.UI"
     xmlns:strings="using:Screenbox.Strings"
     d:DesignHeight="40"
     d:DesignWidth="256"
@@ -46,11 +46,11 @@
             x:Name="VolumeToggleButton"
             Grid.Column="0"
             Margin="0,0,4,0"
-            extensions:AcceleratorService.ToolTip="{x:Bind strings:Resources.MuteToggle(ViewModel.IsMute), Mode=OneWay}"
             AccessKey="{x:Bind strings:KeyboardResources.PlayerMuteKey}"
             AutomationProperties.Name="{x:Bind strings:Resources.MuteToggle(ViewModel.IsMute), Mode=OneWay}"
             IsChecked="{x:Bind ViewModel.IsMute, Mode=TwoWay}"
-            Style="{x:Bind VolumeToggleButtonStyle, Mode=OneWay}">
+            Style="{x:Bind VolumeToggleButtonStyle, Mode=OneWay}"
+            ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(VolumeToggleButton.(AutomationProperties.Name), VolumeToggleButton.KeyboardAccelerators[0]), Mode=OneWay}">
             <FontIcon
                 d:Glyph="&#xE994;"
                 Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(ViewModel.IsMute, ViewModel.Volume), Mode=OneWay}"

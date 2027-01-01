@@ -65,11 +65,11 @@ applyTo: '**/*.xaml'
 ```xml
 <Button
     x:Name="PlayPauseButton"
-    extensions:AcceleratorService.ToolTip="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
     AccessKey="{x:Bind strings:KeyboardResources.PlayerPlayPauseKey}"
     AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
     Command="{x:Bind ViewModel.PlayPauseCommand}"
-    Style="{StaticResource PlayerButtonStyle}">
+    Style="{StaticResource PlayerButtonStyle}"
+    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(PlayPauseButton.(AutomationProperties.Name), PlayPauseButton.KeyboardAccelerators[0]), Mode=OneWay}">
     <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.IsPlaying), Mode=OneWay}" />
     <Button.KeyboardAccelerators>
         <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
