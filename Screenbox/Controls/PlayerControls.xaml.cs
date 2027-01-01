@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Controls;
 using Screenbox.Core.ViewModels;
 using Screenbox.Helpers;
 using Screenbox.UI;
-using Windows.Media;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -138,46 +137,6 @@ public sealed partial class PlayerControls : UserControl
     {
         PlaybackSession.RotateVideoByCommand.Execute(-90);
         args.Handled = true;
-    }
-
-    private string GetPlayPauseButtonToolTip(bool isPlaying)
-    {
-        string text = ItemLabelHelper.GetPlayPauseLabel(isPlaying);
-        KeyboardAccelerator accelerator = PlayPauseButton.KeyboardAccelerators[0];
-
-        return ToolTipHelper.AppendKeyboardAccelerator(text, accelerator);
-    }
-
-    private string GetShuffleButtonToolTip(bool isShuffleEnabled)
-    {
-        string text = Strings.Resources.ShuffleMode(isShuffleEnabled);
-        KeyboardAccelerator accelerator = ShuffleButton.KeyboardAccelerators[0];
-
-        return ToolTipHelper.AppendKeyboardAccelerator(text, accelerator);
-    }
-
-    private string GetRepeatButtonToolTip(MediaPlaybackAutoRepeatMode repeatMode)
-    {
-        string text = Strings.Resources.RepeatMode(repeatMode);
-        KeyboardAccelerator accelerator = RepeatButton.KeyboardAccelerators[0];
-
-        return ToolTipHelper.AppendKeyboardAccelerator(text, accelerator);
-    }
-
-    private string GetCompactOverlayButtonToolTip(bool isCompact)
-    {
-        string text = Strings.Resources.CompactOverlayToggle(isCompact);
-        KeyboardAccelerator accelerator = CompactOverlayButton.KeyboardAccelerators[0];
-
-        return ToolTipHelper.AppendKeyboardAccelerator(text, accelerator);
-    }
-
-    private string GetFullscreenButtonToolTip(bool isFullscreen)
-    {
-        string text = Strings.Resources.FullscreenToggle(isFullscreen);
-        KeyboardAccelerator accelerator = FullscreenButton.KeyboardAccelerators[0];
-
-        return ToolTipHelper.AppendKeyboardAccelerator(text, accelerator);
     }
 
     private Visibility GetChapterVisibility(bool isEnabled, int count)

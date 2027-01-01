@@ -412,7 +412,7 @@
                 AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
                 Command="{x:Bind ViewModel.PlayPauseCommand}"
                 Style="{StaticResource PlayerButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind GetPlayPauseButtonToolTip(ViewModel.IsPlaying), Mode=OneWay}">
+                ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(PlayPauseButton.(AutomationProperties.Name), PlayPauseButton.KeyboardAccelerators[0]), Mode=OneWay}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.IsPlaying), Mode=OneWay}" />
                 <Button.KeyboardAccelerators>
                     <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
@@ -575,7 +575,7 @@
                 IsChecked="{x:Bind ViewModel.PlayQueue.ShuffleMode, Mode=TwoWay}"
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                 Style="{StaticResource PlayerToggleButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind GetShuffleButtonToolTip(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}">
+                ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(ShuffleButton.(AutomationProperties.Name), ShuffleButton.KeyboardAccelerators[0]), Mode=OneWay}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToShuffleGlyph(ViewModel.PlayQueue.ShuffleMode), Mode=OneWay}" />
                 <ToggleButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="S" Modifiers="Control" />
@@ -591,7 +591,7 @@
                 IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                 IsThreeState="True"
                 Style="{StaticResource PlayerToggleButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind GetRepeatButtonToolTip(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}">
+                ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(RepeatButton.(AutomationProperties.Name), RepeatButton.KeyboardAccelerators[0]), Mode=OneWay}">
                 <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToRepeatGlyph(ViewModel.PlayQueue.RepeatMode), Mode=OneWay}" />
                 <ToggleButton.KeyboardAccelerators>
                     <KeyboardAccelerator Key="R" Modifiers="Control" />
@@ -637,7 +637,7 @@
                 AutomationProperties.Name="{x:Bind strings:Resources.CompactOverlayToggle(ViewModel.IsCompact), Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleCompactLayoutCommand}"
                 Style="{StaticResource PlayerButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind GetCompactOverlayButtonToolTip(ViewModel.IsCompact), Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(CompactOverlayButton.(AutomationProperties.Name), CompactOverlayButton.KeyboardAccelerators[0]), Mode=OneWay}"
                 Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                 <FontIcon
                     x:Name="CompactOverlayButtonIcon"
@@ -656,7 +656,7 @@
                 AutomationProperties.Name="{x:Bind strings:Resources.FullscreenToggle(ViewModel.IsFullscreen), Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleFullscreenCommand}"
                 Style="{StaticResource PlayerButtonStyle}"
-                ToolTipService.ToolTip="{x:Bind GetFullscreenButtonToolTip(ViewModel.IsFullscreen), Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(FullscreenButton.(AutomationProperties.Name), FullscreenButton.KeyboardAccelerators[0]), Mode=OneWay}"
                 Visibility="{x:Bind helpers:DeviceInfoHelper.IsDesktop}">
                 <FontIcon
                     x:Name="FullscreenButtonIcon"

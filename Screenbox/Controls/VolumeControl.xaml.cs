@@ -3,7 +3,6 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using Screenbox.Core.Helpers;
 using Screenbox.Core.ViewModels;
-using Screenbox.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
@@ -108,13 +107,5 @@ public sealed partial class VolumeControl : UserControl
         }
 
         BoostIndicator.Width = targetWidth;
-    }
-
-    private string GetVolumeButtonToolTip(bool isMute)
-    {
-        string text = Strings.Resources.MuteToggle(isMute);
-        KeyboardAccelerator accelerator = VolumeToggleButton.KeyboardAccelerators[0];
-
-        return ToolTipHelper.AppendKeyboardAccelerator(text, accelerator);
     }
 }

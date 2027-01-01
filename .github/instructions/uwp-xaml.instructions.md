@@ -64,18 +64,15 @@ applyTo: '**/*.xaml'
 
 ```xml
 <Button
-    x:Name="VolumeButton"
-    Margin="0,0,4,0"
-    AccessKey="{x:Bind strings:KeyboardResources.PlayerVolumeButtonSliderKey}"
-    AutomationProperties.Name="{x:Bind strings:Resources.Volume}"
-    Flyout="{StaticResource VolumeControlFlyout}"
-    IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+    x:Name="PlayPauseButton"
+    AccessKey="{x:Bind strings:KeyboardResources.PlayerPlayPauseKey}"
+    AutomationProperties.Name="{x:Bind helpers:ItemLabelHelper.GetPlayPauseLabel(ViewModel.IsPlaying), Mode=OneWay}"
+    Command="{x:Bind ViewModel.PlayPauseCommand}"
     Style="{StaticResource PlayerButtonStyle}"
-    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(strings:Resources.Volume, VolumeButton.KeyboardAccelerators[0])}"
-    Visibility="Collapsed">
-    <FontIcon Glyph="{x:Bind converters:GlyphConverter.ToVolumeGlyph(VolumeControl.ViewModel.IsMute, VolumeControl.ViewModel.Volume), Mode=OneWay}" MirroredWhenRightToLeft="True" />
+    ToolTipService.ToolTip="{x:Bind sbui:ToolTipHelper.AppendKeyboardAccelerator(PlayPauseButton.(AutomationProperties.Name), PlayPauseButton.KeyboardAccelerators[0]), Mode=OneWay}">
+    <FontIcon FontFamily="{StaticResource ScreenboxSymbolThemeFontFamily}" Glyph="{x:Bind converters:GlyphConverter.ToPlayPauseGlyph(ViewModel.IsPlaying), Mode=OneWay}" />
     <Button.KeyboardAccelerators>
-        <KeyboardAccelerator Key="M" />
+        <KeyboardAccelerator Key="P" Invoked="PlayPauseKeyboardAccelerator_OnInvoked" />
     </Button.KeyboardAccelerators>
 </Button>
 ```
